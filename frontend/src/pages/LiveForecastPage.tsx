@@ -128,9 +128,9 @@ export const LiveForecastPage: React.FC = () => {
     ? [
         { label: 'Lag 168h (7d)', kwh: form.lag_168, fill: '#64748B' },
         { label: 'Lag 48h (2d)', kwh: form.lag_48, fill: '#64748B' },
-        { label: '24h Rolling Avg', kwh: form.rolling_mean_24, fill: '#3B82F6' },
-        { label: 'Lag 24h (1d)', kwh: form.lag_24, fill: '#22D3EE' },
-        { label: 'Predicted Next Hr', kwh: result.predicted_kwh, fill: '#22C55E' },
+        { label: '24h Rolling Avg', kwh: form.rolling_mean_24, fill: '#f59e0b' },
+        { label: 'Lag 24h (1d)', kwh: form.lag_24, fill: '#a1a1a6' },
+        { label: 'Predicted Next Hr', kwh: result.predicted_kwh, fill: '#4cc38a' },
       ]
     : [];
 
@@ -153,11 +153,11 @@ export const LiveForecastPage: React.FC = () => {
                   setForm(p.features);
                   setValidationError(null);
                 }}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-700/80 bg-[#101A2B] px-3 py-2 text-xs font-medium text-[#F8FAFC] transition hover:border-[#22D3EE] hover:text-[#22D3EE]"
+                className="inline-flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#19191b] px-3 py-2 text-xs font-medium text-[#ededed] transition hover:border-[#a1a1a6] hover:text-[#a1a1a6]"
               >
-                <Sparkles className="h-3.5 w-3.5 text-[#22D3EE]" />
+                <Sparkles className="h-3.5 w-3.5 text-[#a1a1a6]" />
                 <span>{p.name}</span>
-                <span className="font-mono text-[11px] text-[#94A3B8]">
+                <span className="font-mono text-xs text-[#85858b]">
                   (Actual: {p.actual_kwh} kWh)
                 </span>
               </button>
@@ -176,12 +176,12 @@ export const LiveForecastPage: React.FC = () => {
           <form onSubmit={handlePredict} className="space-y-5">
             {/* Lagged Demand */}
             <div>
-              <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-[#22D3EE]">
+              <h3 className="mb-2 text-xs font-semibold text-[#a1a1a6]">
                 Historical Consumption Lags (kWh)
               </h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block">
-                  <span className="text-xs font-medium text-[#F8FAFC]">
+                  <span className="text-xs font-medium text-[#ededed]">
                     Lag 24h (Same hour yesterday)
                   </span>
                   <input
@@ -190,12 +190,12 @@ export const LiveForecastPage: React.FC = () => {
                     min="0"
                     value={form.lag_24}
                     onChange={(e) => updateNumber('lag_24', e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-[#0B1220] px-3 py-2 font-mono text-sm text-[#F8FAFC] focus:border-[#3B82F6] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-white/[0.08] bg-[#141415] px-3 py-2 font-mono text-sm text-[#ededed] focus:border-[#f59e0b] focus:outline-none"
                   />
                 </label>
 
                 <label className="block">
-                  <span className="text-xs font-medium text-[#F8FAFC]">
+                  <span className="text-xs font-medium text-[#ededed]">
                     Lag 48h (Same hour 2 days ago)
                   </span>
                   <input
@@ -204,12 +204,12 @@ export const LiveForecastPage: React.FC = () => {
                     min="0"
                     value={form.lag_48}
                     onChange={(e) => updateNumber('lag_48', e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-[#0B1220] px-3 py-2 font-mono text-sm text-[#F8FAFC] focus:border-[#3B82F6] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-white/[0.08] bg-[#141415] px-3 py-2 font-mono text-sm text-[#ededed] focus:border-[#f59e0b] focus:outline-none"
                   />
                 </label>
 
                 <label className="block">
-                  <span className="text-xs font-medium text-[#F8FAFC]">
+                  <span className="text-xs font-medium text-[#ededed]">
                     Lag 168h (Same hour 7 days ago)
                   </span>
                   <input
@@ -218,12 +218,12 @@ export const LiveForecastPage: React.FC = () => {
                     min="0"
                     value={form.lag_168}
                     onChange={(e) => updateNumber('lag_168', e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-[#0B1220] px-3 py-2 font-mono text-sm text-[#F8FAFC] focus:border-[#3B82F6] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-white/[0.08] bg-[#141415] px-3 py-2 font-mono text-sm text-[#ededed] focus:border-[#f59e0b] focus:outline-none"
                   />
                 </label>
 
                 <label className="block">
-                  <span className="text-xs font-medium text-[#F8FAFC]">
+                  <span className="text-xs font-medium text-[#ededed]">
                     24h Rolling Mean (shifted 24h)
                   </span>
                   <input
@@ -232,7 +232,7 @@ export const LiveForecastPage: React.FC = () => {
                     min="0"
                     value={form.rolling_mean_24}
                     onChange={(e) => updateNumber('rolling_mean_24', e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-[#0B1220] px-3 py-2 font-mono text-sm text-[#F8FAFC] focus:border-[#3B82F6] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-white/[0.08] bg-[#141415] px-3 py-2 font-mono text-sm text-[#ededed] focus:border-[#f59e0b] focus:outline-none"
                   />
                 </label>
               </div>
@@ -240,12 +240,12 @@ export const LiveForecastPage: React.FC = () => {
 
             {/* Weather */}
             <div>
-              <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-[#22D3EE]">
+              <h3 className="mb-2 text-xs font-semibold text-[#a1a1a6]">
                 Meteorological Conditions
               </h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <label className="block">
-                  <span className="text-xs font-medium text-[#F8FAFC]">
+                  <span className="text-xs font-medium text-[#ededed]">
                     Temperature (°C)
                   </span>
                   <input
@@ -253,12 +253,12 @@ export const LiveForecastPage: React.FC = () => {
                     step="0.1"
                     value={form.temp}
                     onChange={(e) => updateNumber('temp', e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-[#0B1220] px-3 py-2 font-mono text-sm text-[#F8FAFC] focus:border-[#3B82F6] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-white/[0.08] bg-[#141415] px-3 py-2 font-mono text-sm text-[#ededed] focus:border-[#f59e0b] focus:outline-none"
                   />
                 </label>
 
                 <label className="block">
-                  <span className="text-xs font-medium text-[#F8FAFC]">
+                  <span className="text-xs font-medium text-[#ededed]">
                     Apparent Temp (°C)
                   </span>
                   <input
@@ -266,12 +266,12 @@ export const LiveForecastPage: React.FC = () => {
                     step="0.1"
                     value={form.apparent_temp}
                     onChange={(e) => updateNumber('apparent_temp', e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-[#0B1220] px-3 py-2 font-mono text-sm text-[#F8FAFC] focus:border-[#3B82F6] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-white/[0.08] bg-[#141415] px-3 py-2 font-mono text-sm text-[#ededed] focus:border-[#f59e0b] focus:outline-none"
                   />
                 </label>
 
                 <label className="block">
-                  <span className="text-xs font-medium text-[#F8FAFC]">
+                  <span className="text-xs font-medium text-[#ededed]">
                     Humidity (0.0 – 1.0)
                   </span>
                   <input
@@ -281,7 +281,7 @@ export const LiveForecastPage: React.FC = () => {
                     max="1"
                     value={form.humidity}
                     onChange={(e) => updateNumber('humidity', e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-[#0B1220] px-3 py-2 font-mono text-sm text-[#F8FAFC] focus:border-[#3B82F6] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-white/[0.08] bg-[#141415] px-3 py-2 font-mono text-sm text-[#ededed] focus:border-[#f59e0b] focus:outline-none"
                   />
                 </label>
               </div>
@@ -289,12 +289,12 @@ export const LiveForecastPage: React.FC = () => {
 
             {/* Calendar & Tariff */}
             <div>
-              <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-[#22D3EE]">
+              <h3 className="mb-2 text-xs font-semibold text-[#a1a1a6]">
                 Calendar, Tariff & Demographic Segment
               </h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <label className="block">
-                  <span className="text-xs font-medium text-[#F8FAFC]">
+                  <span className="text-xs font-medium text-[#ededed]">
                     UK Clock Hour (0–23)
                   </span>
                   <input
@@ -303,18 +303,18 @@ export const LiveForecastPage: React.FC = () => {
                     max="23"
                     value={form.hour}
                     onChange={(e) => updateNumber('hour', e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-[#0B1220] px-3 py-2 font-mono text-sm text-[#F8FAFC] focus:border-[#3B82F6] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-white/[0.08] bg-[#141415] px-3 py-2 font-mono text-sm text-[#ededed] focus:border-[#f59e0b] focus:outline-none"
                   />
                 </label>
 
                 <label className="block">
-                  <span className="text-xs font-medium text-[#F8FAFC]">
+                  <span className="text-xs font-medium text-[#ededed]">
                     Day of Week
                   </span>
                   <select
                     value={form.dayofweek}
                     onChange={(e) => updateNumber('dayofweek', e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-[#0B1220] px-3 py-2 text-sm text-[#F8FAFC] focus:border-[#3B82F6] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-white/[0.08] bg-[#141415] px-3 py-2 text-sm text-[#ededed] focus:border-[#f59e0b] focus:outline-none"
                   >
                     {DAY_LABELS.map((d, idx) => (
                       <option key={d} value={idx}>
@@ -325,13 +325,13 @@ export const LiveForecastPage: React.FC = () => {
                 </label>
 
                 <label className="block">
-                  <span className="text-xs font-medium text-[#F8FAFC]">
+                  <span className="text-xs font-medium text-[#ededed]">
                     UK Bank Holiday
                   </span>
                   <select
                     value={form.holiday}
                     onChange={(e) => updateNumber('holiday', e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-[#0B1220] px-3 py-2 text-sm text-[#F8FAFC] focus:border-[#3B82F6] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-white/[0.08] bg-[#141415] px-3 py-2 text-sm text-[#ededed] focus:border-[#f59e0b] focus:outline-none"
                   >
                     <option value={0}>0 — Regular Day</option>
                     <option value={1}>1 — Bank Holiday</option>
@@ -339,13 +339,13 @@ export const LiveForecastPage: React.FC = () => {
                 </label>
 
                 <label className="block">
-                  <span className="text-xs font-medium text-[#F8FAFC]">
+                  <span className="text-xs font-medium text-[#ededed]">
                     Tariff Contract
                   </span>
                   <select
                     value={form.is_tou}
                     onChange={(e) => updateNumber('is_tou', e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-[#0B1220] px-3 py-2 text-sm text-[#F8FAFC] focus:border-[#3B82F6] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-white/[0.08] bg-[#141415] px-3 py-2 text-sm text-[#ededed] focus:border-[#f59e0b] focus:outline-none"
                   >
                     <option value={1}>1 — Dynamic Time-of-Use</option>
                     <option value={0}>0 — Standard Flat</option>
@@ -353,7 +353,7 @@ export const LiveForecastPage: React.FC = () => {
                 </label>
 
                 <label className="block">
-                  <span className="text-xs font-medium text-[#F8FAFC]">
+                  <span className="text-xs font-medium text-[#ededed]">
                     Price Band
                   </span>
                   <select
@@ -364,7 +364,7 @@ export const LiveForecastPage: React.FC = () => {
                         price_band: e.target.value as DemandPredictionInput['price_band'],
                       }))
                     }
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-[#0B1220] px-3 py-2 text-sm text-[#F8FAFC] focus:border-[#3B82F6] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-white/[0.08] bg-[#141415] px-3 py-2 text-sm text-[#ededed] focus:border-[#f59e0b] focus:outline-none"
                   >
                     <option value="Normal">Normal</option>
                     <option value="High">High</option>
@@ -374,7 +374,7 @@ export const LiveForecastPage: React.FC = () => {
                 </label>
 
                 <label className="block">
-                  <span className="text-xs font-medium text-[#F8FAFC]">
+                  <span className="text-xs font-medium text-[#ededed]">
                     ACORN Segment
                   </span>
                   <select
@@ -385,7 +385,7 @@ export const LiveForecastPage: React.FC = () => {
                         acorn_group: e.target.value as DemandPredictionInput['acorn_group'],
                       }))
                     }
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-[#0B1220] px-3 py-2 text-sm text-[#F8FAFC] focus:border-[#3B82F6] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-white/[0.08] bg-[#141415] px-3 py-2 text-sm text-[#ededed] focus:border-[#f59e0b] focus:outline-none"
                   >
                     <option value="Affluent">Affluent</option>
                     <option value="Comfortable">Comfortable</option>
@@ -411,7 +411,7 @@ export const LiveForecastPage: React.FC = () => {
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#3B82F6] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:opacity-60"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#f59e0b] px-4 py-2 text-sm font-medium text-[#0f0f10] transition-colors duration-150 hover:bg-[#fbbf24] disabled:opacity-60"
             >
               {loading ? (
                 <>
@@ -435,24 +435,24 @@ export const LiveForecastPage: React.FC = () => {
             subtitle="Returned directly from FastAPI /predict & persisted to SQLite"
           >
             {!result ? (
-              <div className="flex min-h-[220px] flex-col items-center justify-center rounded-lg border border-dashed border-slate-700/80 p-6 text-center">
-                <Zap className="mb-2 h-7 w-7 text-[#3B82F6]" />
-                <p className="text-sm font-medium text-[#F8FAFC]">
+              <div className="flex min-h-[220px] flex-col items-center justify-center rounded-lg border border-dashed border-white/[0.08] p-6 text-center">
+                <Zap className="mb-2 h-7 w-7 text-[#f59e0b]" />
+                <p className="text-sm font-medium text-[#ededed]">
                   Ready for Inference
                 </p>
-                <p className="mt-1 text-xs text-[#94A3B8]">
+                <p className="mt-1 text-xs text-[#85858b]">
                   Adjust the 14 model features or load a real preset, then click
                   &ldquo;Predict Next-Hour Demand&rdquo;.
                 </p>
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="flex items-center justify-between rounded-xl border border-slate-700/80 bg-[#0B1220] p-4">
+                <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-[#141415] p-4">
                   <div>
-                    <p className="text-xs uppercase tracking-wider text-[#94A3B8]">
+                    <p className="text-xs text-[#85858b]">
                       Calibrated Forecast
                     </p>
-                    <p className="mt-1 font-mono text-3xl font-bold text-[#22D3EE]">
+                    <p className="mt-1 font-mono text-3xl font-medium text-[#a1a1a6]">
                       {result.predicted_kwh.toFixed(4)} kWh
                     </p>
                   </div>
@@ -465,29 +465,29 @@ export const LiveForecastPage: React.FC = () => {
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div className="rounded-lg border border-slate-800 bg-[#101A2B] p-3">
-                    <span className="text-[#94A3B8]">Raw LightGBM</span>
-                    <p className="mt-1 font-mono text-sm font-semibold text-[#F8FAFC]">
+                  <div className="rounded-lg border border-white/[0.08] bg-[#19191b] p-3">
+                    <span className="text-[#85858b]">Raw LightGBM</span>
+                    <p className="mt-1 font-mono text-sm font-semibold text-[#ededed]">
                       {result.raw_model_prediction.toFixed(4)} kWh
                     </p>
                   </div>
-                  <div className="rounded-lg border border-slate-800 bg-[#101A2B] p-3">
-                    <span className="text-[#94A3B8]">Seasonal Hour Bias</span>
-                    <p className="mt-1 font-mono text-sm font-semibold text-[#F8FAFC]">
+                  <div className="rounded-lg border border-white/[0.08] bg-[#19191b] p-3">
+                    <span className="text-[#85858b]">Seasonal Hour Bias</span>
+                    <p className="mt-1 font-mono text-sm font-semibold text-[#ededed]">
                       {result.hour_correction_applied >= 0 ? '+' : ''}
                       {result.hour_correction_applied.toFixed(4)} kWh
                     </p>
                   </div>
-                  <div className="rounded-lg border border-slate-800 bg-[#101A2B] p-3">
-                    <span className="text-[#94A3B8]">UK Clock Period</span>
-                    <p className="mt-1 font-medium text-[#F8FAFC]">
+                  <div className="rounded-lg border border-white/[0.08] bg-[#19191b] p-3">
+                    <span className="text-[#85858b]">UK Clock Period</span>
+                    <p className="mt-1 font-medium text-[#ededed]">
                       {String(result.hour).padStart(2, '0')}:00 (
                       {result.is_peak_period ? 'Peak 17–19h' : 'Off-Peak'})
                     </p>
                   </div>
-                  <div className="rounded-lg border border-slate-800 bg-[#101A2B] p-3">
-                    <span className="text-[#94A3B8]">Tariff & Model</span>
-                    <p className="mt-1 font-medium text-[#F8FAFC]">
+                  <div className="rounded-lg border border-white/[0.08] bg-[#19191b] p-3">
+                    <span className="text-[#85858b]">Tariff & Model</span>
+                    <p className="mt-1 font-medium text-[#ededed]">
                       {result.tariff_type} · {result.model_used}
                     </p>
                   </div>
@@ -511,18 +511,18 @@ export const LiveForecastPage: React.FC = () => {
               <div className="h-56 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={comparisonData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
-                    <XAxis dataKey="label" stroke="#94A3B8" fontSize={10} />
-                    <YAxis stroke="#94A3B8" fontSize={11} unit=" kWh" width={58} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                    <XAxis dataKey="label" stroke="#85858b" fontSize={10} />
+                    <YAxis stroke="#85858b" fontSize={11} unit=" kWh" width={58} />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: '#101A2B',
-                        borderColor: '#334155',
+                        backgroundColor: '#19191b',
+                        borderColor: 'rgba(255,255,255,0.12)',
                         borderRadius: '8px',
                         fontSize: '12px',
                       }}
                     />
-                    <ReferenceLine y={0.65} stroke="#F59E0B" strokeDasharray="3 3" />
+                    <ReferenceLine y={0.65} stroke="#f59e0b" strokeDasharray="3 3" />
                     <Bar dataKey="kwh" name="Demand (kWh)" radius={[4, 4, 0, 0]}>
                       {comparisonData.map((d) => (
                         <Cell key={d.label} fill={d.fill} />

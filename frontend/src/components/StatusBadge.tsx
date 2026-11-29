@@ -5,23 +5,33 @@ interface StatusBadgeProps {
   label?: string;
 }
 
-const STYLES: Record<StatusBadgeProps['status'], string> = {
-  Normal: 'bg-emerald-500/15 text-[#22C55E] border-emerald-500/30',
-  Online: 'bg-emerald-500/15 text-[#22C55E] border-emerald-500/30',
-  Elevated: 'bg-amber-500/15 text-[#F59E0B] border-amber-500/30',
-  Peak: 'bg-amber-500/15 text-[#F59E0B] border-amber-500/30',
-  Critical: 'bg-red-500/15 text-[#EF4444] border-red-500/30',
-  Offline: 'bg-red-500/15 text-[#EF4444] border-red-500/30',
-  'Off-Peak': 'bg-cyan-500/15 text-[#22D3EE] border-cyan-500/30',
+const DOT_STYLES: Record<StatusBadgeProps['status'], string> = {
+  Normal: 'bg-[#4cc38a]',
+  Online: 'bg-[#4cc38a]',
+  Elevated: 'bg-[#f59e0b]',
+  Peak: 'bg-[#f59e0b]',
+  Critical: 'bg-[#e5484d]',
+  Offline: 'bg-[#e5484d]',
+  'Off-Peak': 'bg-[#85858b]',
+};
+
+const TEXT_STYLES: Record<StatusBadgeProps['status'], string> = {
+  Normal: 'text-[#a1a1a6]',
+  Online: 'text-[#ededed]',
+  Elevated: 'text-[#f59e0b]',
+  Peak: 'text-[#f59e0b]',
+  Critical: 'text-[#e5484d]',
+  Offline: 'text-[#e5484d]',
+  'Off-Peak': 'text-[#85858b]',
 };
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, label }) => {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${STYLES[status]}`}
+      className={`inline-flex items-center gap-2 rounded-md border border-white/[0.08] bg-[#232325] px-2 py-1 font-mono text-xs font-normal leading-4 ${TEXT_STYLES[status]}`}
     >
-      <span className="h-1.5 w-1.5 rounded-full bg-current" />
-      {label ?? status}
+      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${DOT_STYLES[status]}`} />
+      <span>{label ?? status}</span>
     </span>
   );
 };

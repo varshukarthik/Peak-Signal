@@ -1,5 +1,4 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 
 interface CardProps {
   title?: string;
@@ -17,28 +16,25 @@ export const Card: React.FC<CardProps> = ({
   className = '',
 }) => {
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
-      className={`print-card rounded-xl border border-slate-800/80 bg-[#142238] p-5 shadow-sm ${className}`}
+    <section
+      className={`print-card rounded-xl border border-white/[0.08] bg-[#19191b] p-5 ${className}`}
     >
       {(title || subtitle || action) && (
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
-          <div>
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
             {title && (
-              <h2 className="text-base font-semibold tracking-tight text-[#F8FAFC]">
+              <h2 className="text-[15px] font-medium leading-6 text-[#ededed]">
                 {title}
               </h2>
             )}
             {subtitle && (
-              <p className="mt-0.5 text-xs text-[#94A3B8]">{subtitle}</p>
+              <p className="mt-1 text-xs leading-4 text-[#85858b]">{subtitle}</p>
             )}
           </div>
           {action && <div className="shrink-0">{action}</div>}
         </div>
       )}
       {children}
-    </motion.section>
+    </section>
   );
 };

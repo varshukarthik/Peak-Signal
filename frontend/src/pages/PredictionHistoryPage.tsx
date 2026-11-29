@@ -111,17 +111,17 @@ export const PredictionHistoryPage: React.FC = () => {
       >
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-[220px] flex-1">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#94A3B8]" />
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#85858b]" />
             <input
               type="text"
               placeholder="Search by price band, ACORN, or model..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && loadHistory()}
-              className="w-full rounded-lg border border-slate-700 bg-[#0B1220] py-2 pl-9 pr-3 text-xs text-[#F8FAFC] focus:border-[#3B82F6] focus:outline-none"
+              className="w-full rounded-lg border border-white/[0.08] bg-[#141415] py-2 pl-9 pr-3 text-xs text-[#ededed] focus:border-[#f59e0b] focus:outline-none"
             />
           </div>
-          <label className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-[#0B1220] px-3 py-2 text-xs text-[#F8FAFC]">
+          <label className="inline-flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#141415] px-3 py-2 text-xs text-[#ededed]">
             <input
               type="checkbox"
               checked={peakOnly}
@@ -129,7 +129,7 @@ export const PredictionHistoryPage: React.FC = () => {
                 setPage(0);
                 setPeakOnly(e.target.checked);
               }}
-              className="accent-[#F59E0B]"
+              className="accent-[#f59e0b]"
             />
             Peak Hours Only (17–19h)
           </label>
@@ -139,7 +139,7 @@ export const PredictionHistoryPage: React.FC = () => {
               setPage(0);
               loadHistory();
             }}
-            className="rounded-lg bg-[#3B82F6] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500"
+            className="rounded-lg bg-[#f59e0b] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500"
           >
             Search
           </button>
@@ -152,7 +152,7 @@ export const PredictionHistoryPage: React.FC = () => {
         <ErrorState message={error} onRetry={loadHistory} />
       ) : records.length === 0 ? (
         <Card>
-          <p className="py-12 text-center text-sm text-[#94A3B8]">
+          <p className="py-12 text-center text-sm text-[#85858b]">
             No prediction records found. Run a prediction on the Live Forecast page to persist records here.
           </p>
         </Card>
@@ -165,13 +165,13 @@ export const PredictionHistoryPage: React.FC = () => {
             <div className="h-56 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
-                  <XAxis dataKey="id" stroke="#94A3B8" fontSize={11} />
-                  <YAxis stroke="#94A3B8" fontSize={11} unit=" kWh" width={58} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                  <XAxis dataKey="id" stroke="#85858b" fontSize={11} />
+                  <YAxis stroke="#85858b" fontSize={11} unit=" kWh" width={58} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#101A2B',
-                      borderColor: '#334155',
+                      backgroundColor: '#19191b',
+                      borderColor: 'rgba(255,255,255,0.12)',
                       fontSize: '12px',
                     }}
                   />
@@ -180,14 +180,14 @@ export const PredictionHistoryPage: React.FC = () => {
                     type="monotone"
                     dataKey="predicted"
                     name="Predicted (kWh)"
-                    stroke="#3B82F6"
+                    stroke="#f59e0b"
                     strokeWidth={2}
                   />
                   <Line
                     type="monotone"
                     dataKey="actual"
                     name="Observed Actual (kWh)"
-                    stroke="#22C55E"
+                    stroke="#4cc38a"
                     strokeWidth={2}
                     connectNulls={false}
                   />
@@ -200,7 +200,7 @@ export const PredictionHistoryPage: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-800 text-[#94A3B8]">
+                  <tr className="border-b border-white/[0.08] text-[#85858b]">
                     <th className="py-2 pr-3 font-medium">ID</th>
                     <th className="py-2 pr-3 font-medium">Timestamp (UTC)</th>
                     <th className="py-2 pr-3 font-medium">Key Inputs</th>
@@ -211,21 +211,21 @@ export const PredictionHistoryPage: React.FC = () => {
                     <th className="py-2 font-medium">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60">
+                <tbody className="divide-y divide-white/[0.06]">
                   {records.map((r) => (
-                    <tr key={r.id} className="hover:bg-slate-800/30">
-                      <td className="py-2.5 pr-3 font-mono text-[#94A3B8]">#{r.id}</td>
-                      <td className="py-2.5 pr-3 font-mono text-[11px] text-[#94A3B8]">
+                    <tr key={r.id} className="hover:bg-[#232325]">
+                      <td className="py-2 pr-3 font-mono text-[#85858b]">#{r.id}</td>
+                      <td className="py-2 pr-3 font-mono text-xs text-[#85858b]">
                         {new Date(r.created_at).toLocaleString()}
                       </td>
-                      <td className="py-2.5 pr-3 text-[#94A3B8]">
+                      <td className="py-2 pr-3 text-[#85858b]">
                         Hr {String(r.input_features.hour).padStart(2, '0')} · {r.input_features.temp}°C ·{' '}
                         {r.input_features.price_band} · {r.input_features.acorn_group}
                       </td>
-                      <td className="py-2.5 pr-3 font-mono font-semibold text-[#22D3EE]">
+                      <td className="py-2 pr-3 font-mono font-semibold text-[#a1a1a6]">
                         {r.predicted_kwh.toFixed(4)} kWh
                       </td>
-                      <td className="py-2.5 pr-3 font-mono">
+                      <td className="py-2 pr-3 font-mono">
                         {editingId === r.id ? (
                           <div className="flex items-center gap-1">
                             <input
@@ -234,7 +234,7 @@ export const PredictionHistoryPage: React.FC = () => {
                               min="0"
                               value={actualInput}
                               onChange={(e) => setActualInput(e.target.value)}
-                              className="w-20 rounded border border-slate-600 bg-[#0B1220] px-1.5 py-1 text-xs"
+                              className="w-20 rounded border border-slate-600 bg-[#141415] px-1.5 py-1 text-xs"
                             />
                             <button
                               type="button"
@@ -245,7 +245,7 @@ export const PredictionHistoryPage: React.FC = () => {
                             </button>
                           </div>
                         ) : r.actual_kwh !== null ? (
-                          <span className="text-[#22C55E]">{r.actual_kwh.toFixed(4)} kWh</span>
+                          <span className="text-[#4cc38a]">{r.actual_kwh.toFixed(4)} kWh</span>
                         ) : (
                           <button
                             type="button"
@@ -253,24 +253,24 @@ export const PredictionHistoryPage: React.FC = () => {
                               setEditingId(r.id);
                               setActualInput(String(r.predicted_kwh));
                             }}
-                            className="text-[11px] text-[#3B82F6] hover:underline"
+                            className="text-xs text-[#f59e0b] hover:underline"
                           >
                             + Add Actual
                           </button>
                         )}
                       </td>
-                      <td className="py-2.5 pr-3 font-mono text-[#F59E0B]">
+                      <td className="py-2 pr-3 font-mono text-[#f59e0b]">
                         {r.absolute_error !== null ? `${r.absolute_error.toFixed(4)} kWh` : '—'}
                       </td>
-                      <td className="py-2.5 pr-3">
+                      <td className="py-2 pr-3">
                         <StatusBadge status={r.is_peak_period ? 'Peak' : 'Off-Peak'} />
                       </td>
-                      <td className="py-2.5">
+                      <td className="py-2">
                         <button
                           type="button"
                           onClick={() => handleDelete(r.id)}
                           title="Delete record"
-                          className="rounded p-1 text-[#94A3B8] hover:bg-red-500/15 hover:text-red-400"
+                          className="rounded p-1 text-[#85858b] hover:bg-red-500/15 hover:text-red-400"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -282,7 +282,7 @@ export const PredictionHistoryPage: React.FC = () => {
             </div>
 
             {/* Pagination */}
-            <div className="mt-4 flex items-center justify-between border-t border-slate-800 pt-3 text-xs text-[#94A3B8]">
+            <div className="mt-4 flex items-center justify-between border-t border-white/[0.08] pt-3 text-xs text-[#85858b]">
               <span>
                 Page {page + 1} of {totalPages}
               </span>
@@ -291,7 +291,7 @@ export const PredictionHistoryPage: React.FC = () => {
                   type="button"
                   disabled={page === 0}
                   onClick={() => setPage((p) => Math.max(0, p - 1))}
-                  className="rounded border border-slate-700 px-3 py-1 disabled:opacity-40"
+                  className="rounded border border-white/[0.08] px-3 py-1 disabled:opacity-40"
                 >
                   Previous
                 </button>
@@ -299,7 +299,7 @@ export const PredictionHistoryPage: React.FC = () => {
                   type="button"
                   disabled={page + 1 >= totalPages}
                   onClick={() => setPage((p) => p + 1)}
-                  className="rounded border border-slate-700 px-3 py-1 disabled:opacity-40"
+                  className="rounded border border-white/[0.08] px-3 py-1 disabled:opacity-40"
                 >
                   Next
                 </button>

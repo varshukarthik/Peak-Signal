@@ -99,7 +99,7 @@ export const ReportsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => window.print()}
-            className="no-print inline-flex items-center gap-2 rounded-lg bg-[#3B82F6] px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-500"
+            className="no-print inline-flex items-center gap-2 rounded-lg bg-[#f59e0b] px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-500"
           >
             <Printer className="h-3.5 w-3.5" />
             Export / Print PDF Report
@@ -107,89 +107,89 @@ export const ReportsPage: React.FC = () => {
         }
       >
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="rounded-xl border border-slate-800 bg-[#101A2B] p-4">
+          <div className="rounded-xl border border-white/[0.08] bg-[#19191b] p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-sm font-semibold text-[#F8FAFC]">
+                <h3 className="text-sm font-semibold text-[#ededed]">
                   Prediction History Report
                 </h3>
-                <p className="mt-1 text-xs text-[#94A3B8]">
+                <p className="mt-1 text-xs text-[#85858b]">
                   All {history.length} saved SQLite forecasts, inputs, and observed errors.
                 </p>
               </div>
-              <FileSpreadsheet className="h-5 w-5 text-[#22D3EE]" />
+              <FileSpreadsheet className="h-5 w-5 text-[#a1a1a6]" />
             </div>
             <button
               type="button"
               disabled={history.length === 0}
               onClick={exportPredictionHistory}
-              className="no-print mt-4 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#142238] px-3 py-1.5 text-xs font-medium text-[#F8FAFC] hover:border-[#22D3EE] disabled:opacity-40"
+              className="no-print mt-4 inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#232325] px-3 py-1.5 text-xs font-medium text-[#ededed] hover:border-[#a1a1a6] disabled:opacity-40"
             >
               <Download className="h-3.5 w-3.5" />
               Download CSV ({history.length} rows)
             </button>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-[#101A2B] p-4">
+          <div className="rounded-xl border border-white/[0.08] bg-[#19191b] p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-sm font-semibold text-[#F8FAFC]">
+                <h3 className="text-sm font-semibold text-[#ededed]">
                   Historical Demand Report
                 </h3>
-                <p className="mt-1 text-xs text-[#94A3B8]">
+                <p className="mt-1 text-xs text-[#85858b]">
                   24-hour demand profile aggregated across 180 London households (2013).
                 </p>
               </div>
-              <FileSpreadsheet className="h-5 w-5 text-[#3B82F6]" />
+              <FileSpreadsheet className="h-5 w-5 text-[#f59e0b]" />
             </div>
             <button
               type="button"
               onClick={exportHistoricalDemand}
-              className="no-print mt-4 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#142238] px-3 py-1.5 text-xs font-medium text-[#F8FAFC] hover:border-[#3B82F6]"
+              className="no-print mt-4 inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#232325] px-3 py-1.5 text-xs font-medium text-[#ededed] hover:border-[#f59e0b]"
             >
               <Download className="h-3.5 w-3.5" />
               Download CSV (24 hours)
             </button>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-[#101A2B] p-4">
+          <div className="rounded-xl border border-white/[0.08] bg-[#19191b] p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-sm font-semibold text-[#F8FAFC]">
+                <h3 className="text-sm font-semibold text-[#ededed]">
                   Model Evaluation Report
                 </h3>
-                <p className="mt-1 text-xs text-[#94A3B8]">
+                <p className="mt-1 text-xs text-[#85858b]">
                   October validation & Nov–Dec test metrics (MAE, RMSE, R², WAPE).
                 </p>
               </div>
-              <FileSpreadsheet className="h-5 w-5 text-[#22C55E]" />
+              <FileSpreadsheet className="h-5 w-5 text-[#4cc38a]" />
             </div>
             <button
               type="button"
               onClick={exportModelEvaluation}
-              className="no-print mt-4 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#142238] px-3 py-1.5 text-xs font-medium text-[#F8FAFC] hover:border-[#22C55E]"
+              className="no-print mt-4 inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#232325] px-3 py-1.5 text-xs font-medium text-[#ededed] hover:border-[#4cc38a]"
             >
               <Download className="h-3.5 w-3.5" />
               Download CSV (9 rows)
             </button>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-[#101A2B] p-4">
+          <div className="rounded-xl border border-white/[0.08] bg-[#19191b] p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-sm font-semibold text-[#F8FAFC]">
+                <h3 className="text-sm font-semibold text-[#ededed]">
                   Peak-Demand Report
                 </h3>
-                <p className="mt-1 text-xs text-[#94A3B8]">
+                <p className="mt-1 text-xs text-[#85858b]">
                   Recent 30-day peak-period (17:00–19:00) demand & threshold statuses.
                 </p>
               </div>
-              <FileSpreadsheet className="h-5 w-5 text-[#F59E0B]" />
+              <FileSpreadsheet className="h-5 w-5 text-[#f59e0b]" />
             </div>
             <button
               type="button"
               onClick={exportPeakReport}
-              className="no-print mt-4 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#142238] px-3 py-1.5 text-xs font-medium text-[#F8FAFC] hover:border-[#F59E0B]"
+              className="no-print mt-4 inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#232325] px-3 py-1.5 text-xs font-medium text-[#ededed] hover:border-[#f59e0b]"
             >
               <Download className="h-3.5 w-3.5" />
               Download CSV (30 days)
@@ -204,21 +204,21 @@ export const ReportsPage: React.FC = () => {
         subtitle="Included when exporting to PDF via browser print"
       >
         <div className="grid grid-cols-2 gap-4 text-xs sm:grid-cols-4">
-          <div className="rounded-lg border border-slate-800 bg-[#101A2B] p-3">
-            <span className="text-[#94A3B8]">Selected Model</span>
-            <p className="mt-1 font-semibold text-[#F8FAFC]">{insights.selected_model}</p>
+          <div className="rounded-lg border border-white/[0.08] bg-[#19191b] p-3">
+            <span className="text-[#85858b]">Selected Model</span>
+            <p className="mt-1 font-semibold text-[#ededed]">{insights.selected_model}</p>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-[#101A2B] p-3">
-            <span className="text-[#94A3B8]">Test House MAE</span>
-            <p className="mt-1 font-mono font-semibold text-[#22D3EE]">0.2427 kWh</p>
+          <div className="rounded-lg border border-white/[0.08] bg-[#19191b] p-3">
+            <span className="text-[#85858b]">Test House MAE</span>
+            <p className="mt-1 font-mono font-semibold text-[#a1a1a6]">0.2427 kWh</p>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-[#101A2B] p-3">
-            <span className="text-[#94A3B8]">Test Peak WAPE</span>
-            <p className="mt-1 font-mono font-semibold text-[#22C55E]">5.74%</p>
+          <div className="rounded-lg border border-white/[0.08] bg-[#19191b] p-3">
+            <span className="text-[#85858b]">Test Peak WAPE</span>
+            <p className="mt-1 font-mono font-semibold text-[#4cc38a]">5.74%</p>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-[#101A2B] p-3">
-            <span className="text-[#94A3B8]">Dataset Coverage</span>
-            <p className="mt-1 font-mono font-semibold text-[#F8FAFC]">
+          <div className="rounded-lg border border-white/[0.08] bg-[#19191b] p-3">
+            <span className="text-[#85858b]">Dataset Coverage</span>
+            <p className="mt-1 font-mono font-semibold text-[#ededed]">
               {overview.kpis.dataset_households} homes / 2013
             </p>
           </div>
