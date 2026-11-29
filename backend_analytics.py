@@ -268,7 +268,22 @@ class AnalyticsCache:
         """One-time ETL: reads hourly_2013_final.csv once and populates SQLite tables."""
         init_db()
         path = self._find_data_path()
-        df = pd.read_csv(path)
+        usecols = [
+            "timestamp", "household", "kwh", "is_tou", "acorn_group",
+            "holiday", "temp", "apparent_temp", "humidity", "price_band",
+        ]
+        dtypes = {
+            "household": "category",
+            "kwh": "float32",
+            "is_tou": "int8",
+            "acorn_group": "category",
+            "holiday": "int8",
+            "temp": "float32",
+            "apparent_temp": "float32",
+            "humidity": "float32",
+            "price_band": "category",
+        }
+        df = pd.read_csv(path, usecols=usecols, dtype=dtypes)
         df["timestamp"] = pd.to_datetime(df["timestamp"])
         ts_uk = df["timestamp"].dt.tz_localize("UTC").dt.tz_convert("Europe/London")
         df["hour"] = ts_uk.dt.hour
