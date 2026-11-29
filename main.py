@@ -217,6 +217,7 @@ def root():
 
 
 @app.get("/health")
+@app.get("/api/status")
 def health_check():
     """Liveness probe confirming model is loaded and ready for inference."""
     return {
