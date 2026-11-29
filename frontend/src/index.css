@@ -17,6 +17,28 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Recharts dark tooltip & hover cursor contrast */
+.recharts-default-tooltip {
+  background-color: #19191b !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  border-radius: 8px !important;
+  color: #ededed !important;
+}
+
+.recharts-tooltip-label {
+  color: #a1a1a6 !important;
+  margin-bottom: 4px;
+}
+
+.recharts-tooltip-item {
+  color: #ededed !important;
+}
+
+.recharts-tooltip-cursor {
+  fill: rgba(255, 255, 255, 0.06) !important;
+  stroke: rgba(255, 255, 255, 0.14) !important;
+}
+
 /* Subtle graphite scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

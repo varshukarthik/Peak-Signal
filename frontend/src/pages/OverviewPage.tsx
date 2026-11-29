@@ -218,7 +218,7 @@ export const OverviewPage: React.FC = () => {
                   dataKey="period"
                   stroke="#85858b"
                   fontSize={12}
-                  width={120}
+                  width={145}
                 />
                 <Tooltip contentStyle={TOOLTIP_STYLE} />
                 <Bar dataKey="mean_kwh" name="Mean kWh" radius={[0, 4, 4, 0]}>
