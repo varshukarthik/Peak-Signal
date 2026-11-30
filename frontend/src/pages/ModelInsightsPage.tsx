@@ -1,6 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
-import { Award, CheckCircle2 } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -17,13 +15,13 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { Award, BarChart2, BrainCircuit, Layers, TrendingUp } from 'lucide-react';
 import { Card } from '../components/Card';
 import { ErrorState, LoadingState } from '../components/LoadingState';
 import { extractApiError, getModelInsights } from '../services/api';
 import type { ModelInsightsResponse } from '../types';
 
 export const ModelInsightsPage: React.FC = () => {
-  const { refreshTick } = useOutletContext<{ refreshTick: number }>();
   const [data, setData] = useState<ModelInsightsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -43,159 +41,203 @@ export const ModelInsightsPage: React.FC = () => {
 
   useEffect(() => {
     loadInsights();
-  }, [refreshTick]);
+  }, []);
 
-  if (loading) return <LoadingState message="Loading model evaluation metrics & LightGBM feature importances..." />;
-  if (error || !data) {
-    return <ErrorState message={error ?? 'Failed to load model insights.'} onRetry={loadInsights} />;
+  if (loading) {
+    return <LoadingState message="Loading model benchmarks, feature importances & residuals..." />;
   }
+
+  if (error || !data) {
+    return (
+      <ErrorState
+        message={error ?? 'Failed to load model insights.'}
+        onRetry={loadInsights}
+      />
+    );
+  }
+
+  const tooltipStyle = {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#ECE8F8',
+    borderRadius: '14px',
+    fontSize: '12px',
+    color: '#11111C',
+    boxShadow: '0 8px 24px rgba(94, 42, 229, 0.08)',
+  };
 
   return (
     <div className="space-y-6">
-      {/* Why Was This Model Selected? */}
       <Card
-        title="Why Was This Model Selected?"
-        subtitle="Grounded in chronological October 2013 validation & Nov–Dec 2013 out-of-sample test results"
-        action={
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3 py-1 text-xs font-medium text-[#4cc38a]">
-            <Award className="h-3.5 w-3.5" />
-            {data.selected_model}
-          </span>
-        }
+        icon={BrainCircuit}
+        title={`Selected Architecture: ${data.selected_model} + October Hourly Residual Calibration`}
+        subtitle="Chronological train, validation, and held-out winter test splits across 1,576,800 smart-meter records"
       >
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="rounded-lg border border-white/[0.08] bg-[#19191b] p-4 text-xs leading-relaxed text-[#85858b]">
-            <div className="mb-1.5 flex items-center gap-1.5 font-semibold text-[#ededed]">
-              <CheckCircle2 className="h-4 w-4 text-[#4cc38a]" />
-              Lowest Validation Error
-            </div>
-            On the October 2013 validation split ({data.splits.validation.samples.toLocaleString()} samples),
-            LightGBM achieved the best House MAE (<span className="font-mono text-[#a1a1a6]">0.2012 kWh</span>),
-            RMSE (<span className="font-mono text-[#a1a1a6]">0.3764</span>), and R² (<span className="font-mono text-[#a1a1a6]">0.5678</span>),
-            outperforming Naive Last-Week, 4-Week Average, Ridge Regression, and Random Forest.
+        <div className="grid grid-cols-1 gap-6 divide-y divide-[#F1EEF9] sm:grid-cols-3 sm:divide-y-0 sm:divide-x">
+          <div>
+            <p className="text-xs font-bold text-[#5E2AE5]">
+              01. Training Split
+            </p>
+            <p className="mt-1 font-display text-base font-extrabold text-[#11111C]">
+              {data.splits.train.period}
+            </p>
+            <p className="mt-0.5 font-mono text-xs text-[#6E6D7A] tabular-nums">
+              {data.splits.train.samples.toLocaleString()} meter observations
+            </p>
           </div>
 
-          <div className="rounded-lg border border-white/[0.08] bg-[#19191b] p-4 text-xs leading-relaxed text-[#85858b]">
-            <div className="mb-1.5 flex items-center gap-1.5 font-semibold text-[#ededed]">
-              <CheckCircle2 className="h-4 w-4 text-[#4cc38a]" />
-              Strong Feeder & Peak Accuracy
-            </div>
-            After refitting on Jan–Oct (<span className="font-mono text-[#ededed]">1,280,294</span> rows) and
-            testing on Nov–Dec ({data.splits.test.samples.toLocaleString()} samples), LightGBM + October Hour
-            Calibration reduced Group WAPE to <span className="font-mono text-[#a1a1a6]">7.08%</span> and
-            Peak-Hour WAPE (17:00–19:00) to <span className="font-mono text-[#a1a1a6]">5.74%</span>.
+          <div className="pt-4 sm:pt-0 sm:pl-6">
+            <p className="text-xs font-bold text-[#5E2AE5]">
+              02. Validation &amp; Bias Calibration
+            </p>
+            <p className="mt-1 font-display text-base font-extrabold text-[#11111C]">
+              {data.splits.validation.period}
+            </p>
+            <p className="mt-0.5 font-mono text-xs text-[#6E6D7A] tabular-nums">
+              {data.splits.validation.samples.toLocaleString()} meter observations
+            </p>
           </div>
 
-          <div className="rounded-lg border border-white/[0.08] bg-[#19191b] p-4 text-xs leading-relaxed text-[#85858b]">
-            <div className="mb-1.5 flex items-center gap-1.5 font-semibold text-[#ededed]">
-              <CheckCircle2 className="h-4 w-4 text-[#4cc38a]" />
-              Winter Bias Calibration
-            </div>
-            Applying the 24-hour mean residual correction learned on October corrected systematic evening
-            under-prediction as daylight shortened into November–December, lifting Test R² to{' '}
-            <span className="font-mono text-[#a1a1a6]">0.6024</span>.
+          <div className="pt-4 sm:pt-0 sm:pl-6">
+            <p className="text-xs font-bold text-[#5E2AE5]">
+              03. Held-Out Winter Test Split
+            </p>
+            <p className="mt-1 font-display text-base font-extrabold text-[#5E2AE5]">
+              {data.splits.test.period}
+            </p>
+            <p className="mt-0.5 font-mono text-xs text-[#6E6D7A] tabular-nums">
+              {data.splits.test.samples.toLocaleString()} meter observations
+            </p>
           </div>
         </div>
       </Card>
 
-      {/* Model Comparison Tables */}
+      {/* Validation & Test Benchmark Leaderboards */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card
-          title="October 2013 Validation Leaderboard"
-          subtitle="Used for unbiased model selection (133,759 samples)"
+          icon={Award}
+          title="Model Selection Leaderboard (Oct Validation)"
+          subtitle="5 candidate architectures benchmarked on October 2013 validation split"
         >
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-white/[0.08] text-[#85858b]">
-                  <th className="py-2 pr-3 font-medium">Model</th>
-                  <th className="py-2 pr-3 font-medium">MAE</th>
-                  <th className="py-2 pr-3 font-medium">RMSE</th>
-                  <th className="py-2 pr-3 font-medium">R²</th>
-                  <th className="py-2 pr-3 font-medium">Group WAPE</th>
-                  <th className="py-2 font-medium">Peak WAPE</th>
+                <tr className="border-b border-[#F1EEF9] text-[#6E6D7A]">
+                  <th className="py-2.5 pr-3 font-semibold">Architecture</th>
+                  <th className="py-2.5 pr-3 font-semibold text-right">House MAE</th>
+                  <th className="py-2.5 pr-3 font-semibold text-right">House RMSE</th>
+                  <th className="py-2.5 pr-3 font-semibold text-right">House R²</th>
+                  <th className="py-2.5 pr-3 font-semibold text-right">Group WAPE</th>
+                  <th className="py-2.5 font-semibold text-right">Peak WAPE</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.06] font-mono">
-                {data.validation_leaderboard.map((row) => (
-                  <tr
-                    key={row.model}
-                    className={
-                      row.model === 'LightGBM'
-                        ? 'bg-[#f59e0b]/10 text-[#ededed]'
-                        : 'text-[#85858b]'
-                    }
-                  >
-                    <td className="py-2 pr-3 font-sans font-medium text-[#ededed]">
-                      {row.model}
-                    </td>
-                    <td className="py-2 pr-3">{row.house_mae.toFixed(4)}</td>
-                    <td className="py-2 pr-3">{row.house_rmse.toFixed(4)}</td>
-                    <td className="py-2 pr-3">{row.house_r2.toFixed(4)}</td>
-                    <td className="py-2 pr-3">{row.group_wape.toFixed(2)}%</td>
-                    <td className="py-2">{row.peak_wape.toFixed(2)}%</td>
-                  </tr>
-                ))}
+              <tbody className="divide-y divide-[#F5F2FC] font-mono tabular-nums">
+                {data.validation_leaderboard.map((row) => {
+                  const isWinner = row.model === 'LightGBM';
+                  return (
+                    <tr
+                      key={row.model}
+                      className={
+                        isWinner
+                          ? 'bg-[#F3EEFF] text-[#5E2AE5] font-bold'
+                          : 'text-[#3F3E4D] hover:bg-[#FAF9FE]'
+                      }
+                    >
+                      <td className="py-2.5 pr-3 font-sans flex items-center gap-1.5">
+                        {isWinner && <Award className="h-3.5 w-3.5 shrink-0 text-[#5E2AE5]" />}
+                        <span>{row.model}</span>
+                      </td>
+                      <td className="py-2.5 pr-3 text-right">{row.house_mae.toFixed(4)}</td>
+                      <td className="py-2.5 pr-3 text-right">{row.house_rmse.toFixed(4)}</td>
+                      <td className="py-2.5 pr-3 text-right">{row.house_r2.toFixed(4)}</td>
+                      <td className="py-2.5 pr-3 text-right">{row.group_wape.toFixed(2)}%</td>
+                      <td className="py-2.5 text-right">{row.peak_wape.toFixed(2)}%</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </Card>
 
         <Card
-          title="Nov–Dec 2013 Final Test Benchmark"
-          subtitle="Held-out winter evaluation after Jan–Oct refit (263,003 samples)"
+          icon={Award}
+          title="Final Held-Out Test Benchmark (Nov–Dec)"
+          subtitle="Refit on Jan–Oct + seasonal hourly residual calibration reduces Peak WAPE to 5.74%"
         >
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-white/[0.08] text-[#85858b]">
-                  <th className="py-2 pr-3 font-medium">Model</th>
-                  <th className="py-2 pr-3 font-medium">MAE</th>
-                  <th className="py-2 pr-3 font-medium">RMSE</th>
-                  <th className="py-2 pr-3 font-medium">R²</th>
-                  <th className="py-2 pr-3 font-medium">Group WAPE</th>
-                  <th className="py-2 font-medium">Peak WAPE</th>
+                <tr className="border-b border-[#F1EEF9] text-[#6E6D7A]">
+                  <th className="py-2.5 pr-3 font-semibold">Architecture</th>
+                  <th className="py-2.5 pr-3 font-semibold text-right">House MAE</th>
+                  <th className="py-2.5 pr-3 font-semibold text-right">House RMSE</th>
+                  <th className="py-2.5 pr-3 font-semibold text-right">House R²</th>
+                  <th className="py-2.5 pr-3 font-semibold text-right">Group WAPE</th>
+                  <th className="py-2.5 font-semibold text-right">Peak WAPE</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.06] font-mono">
-                {data.test_benchmark.map((row) => (
-                  <tr
-                    key={row.model}
-                    className={
-                      row.model.includes('Calibration')
-                        ? 'bg-emerald-500/10 text-[#ededed]'
-                        : 'text-[#85858b]'
-                    }
-                  >
-                    <td className="py-2 pr-3 font-sans font-medium text-[#ededed]">
-                      {row.model}
-                    </td>
-                    <td className="py-2 pr-3">{row.house_mae.toFixed(4)}</td>
-                    <td className="py-2 pr-3">{row.house_rmse.toFixed(4)}</td>
-                    <td className="py-2 pr-3">{row.house_r2.toFixed(4)}</td>
-                    <td className="py-2 pr-3">{row.group_wape.toFixed(2)}%</td>
-                    <td className="py-2">{row.peak_wape.toFixed(2)}%</td>
-                  </tr>
-                ))}
+              <tbody className="divide-y divide-[#F5F2FC] font-mono tabular-nums">
+                {data.test_benchmark.map((row) => {
+                  const isCalibrated = row.model.includes('Calibration');
+                  return (
+                    <tr
+                      key={row.model}
+                      className={
+                        isCalibrated
+                          ? 'bg-[#E6F7ED] text-[#15803D] font-bold'
+                          : 'text-[#3F3E4D] hover:bg-[#FAF9FE]'
+                      }
+                    >
+                      <td className="py-2.5 pr-3 font-sans flex items-center gap-1.5">
+                        {isCalibrated && (
+                          <Award className="h-3.5 w-3.5 shrink-0 text-[#15803D]" />
+                        )}
+                        <span>{row.model}</span>
+                      </td>
+                      <td className="py-2.5 pr-3 text-right">{row.house_mae.toFixed(4)}</td>
+                      <td className="py-2.5 pr-3 text-right">{row.house_rmse.toFixed(4)}</td>
+                      <td className="py-2.5 pr-3 text-right">{row.house_r2.toFixed(4)}</td>
+                      <td className="py-2.5 pr-3 text-right">{row.group_wape.toFixed(2)}%</td>
+                      <td className="py-2.5 text-right">{row.peak_wape.toFixed(2)}%</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </Card>
       </div>
 
-      {/* MAE, RMSE, R2 Charts */}
+      {/* MAE, RMSE, R2 Visual Comparisons */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card title="MAE Comparison (Validation)" subtitle="Lower is better (kWh)">
+        <Card
+          icon={BarChart2}
+          title="Validation MAE Comparison"
+          subtitle="Mean Absolute Error (kWh · lower is better)"
+        >
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.validation_leaderboard} layout="vertical" margin={{ left: 10 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                <XAxis type="number" stroke="#85858b" fontSize={10} />
-                <YAxis type="category" dataKey="model" stroke="#85858b" fontSize={10} width={105} />
-                <Tooltip contentStyle={{ backgroundColor: '#19191b', borderColor: 'rgba(255,255,255,0.12)', fontSize: '12px' }} />
-                <Bar dataKey="house_mae" name="House MAE (kWh)" radius={[0, 4, 4, 0]}>
+              <BarChart
+                data={data.validation_leaderboard}
+                layout="vertical"
+                margin={{ left: 10 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="#F0EDF9" />
+                <XAxis type="number" stroke="#8E8D9C" fontSize={10} />
+                <YAxis
+                  type="category"
+                  dataKey="model"
+                  stroke="#8E8D9C"
+                  fontSize={10}
+                  width={108}
+                />
+                <Tooltip contentStyle={tooltipStyle} />
+                <Bar dataKey="house_mae" name="House MAE (kWh)" radius={[0, 5, 5, 0]}>
                   {data.validation_leaderboard.map((m) => (
-                    <Cell key={m.model} fill={m.model === 'LightGBM' ? '#a1a1a6' : '#f59e0b'} />
+                    <Cell
+                      key={m.model}
+                      fill={m.model === 'LightGBM' ? '#5E2AE5' : '#C4B5FD'}
+                    />
                   ))}
                 </Bar>
               </BarChart>
@@ -203,17 +245,34 @@ export const ModelInsightsPage: React.FC = () => {
           </div>
         </Card>
 
-        <Card title="RMSE Comparison (Validation)" subtitle="Lower is better (kWh)">
+        <Card
+          icon={BarChart2}
+          title="Validation RMSE Comparison"
+          subtitle="Root Mean Squared Error (kWh · lower is better)"
+        >
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.validation_leaderboard} layout="vertical" margin={{ left: 10 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                <XAxis type="number" stroke="#85858b" fontSize={10} />
-                <YAxis type="category" dataKey="model" stroke="#85858b" fontSize={10} width={105} />
-                <Tooltip contentStyle={{ backgroundColor: '#19191b', borderColor: 'rgba(255,255,255,0.12)', fontSize: '12px' }} />
-                <Bar dataKey="house_rmse" name="House RMSE (kWh)" radius={[0, 4, 4, 0]}>
+              <BarChart
+                data={data.validation_leaderboard}
+                layout="vertical"
+                margin={{ left: 10 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="#F0EDF9" />
+                <XAxis type="number" stroke="#8E8D9C" fontSize={10} />
+                <YAxis
+                  type="category"
+                  dataKey="model"
+                  stroke="#8E8D9C"
+                  fontSize={10}
+                  width={108}
+                />
+                <Tooltip contentStyle={tooltipStyle} />
+                <Bar dataKey="house_rmse" name="House RMSE (kWh)" radius={[0, 5, 5, 0]}>
                   {data.validation_leaderboard.map((m) => (
-                    <Cell key={m.model} fill={m.model === 'LightGBM' ? '#a1a1a6' : '#f59e0b'} />
+                    <Cell
+                      key={m.model}
+                      fill={m.model === 'LightGBM' ? '#5E2AE5' : '#C4B5FD'}
+                    />
                   ))}
                 </Bar>
               </BarChart>
@@ -221,17 +280,34 @@ export const ModelInsightsPage: React.FC = () => {
           </div>
         </Card>
 
-        <Card title="R² Score Comparison (Validation)" subtitle="Higher is better (max 1.0)">
+        <Card
+          icon={TrendingUp}
+          title="Validation R² Score Comparison"
+          subtitle="Coefficient of Determination (higher is better)"
+        >
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.validation_leaderboard} layout="vertical" margin={{ left: 10 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                <XAxis type="number" domain={[0, 0.7]} stroke="#85858b" fontSize={10} />
-                <YAxis type="category" dataKey="model" stroke="#85858b" fontSize={10} width={105} />
-                <Tooltip contentStyle={{ backgroundColor: '#19191b', borderColor: 'rgba(255,255,255,0.12)', fontSize: '12px' }} />
-                <Bar dataKey="house_r2" name="House R²" radius={[0, 4, 4, 0]}>
+              <BarChart
+                data={data.validation_leaderboard}
+                layout="vertical"
+                margin={{ left: 10 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="#F0EDF9" />
+                <XAxis type="number" domain={[0, 0.7]} stroke="#8E8D9C" fontSize={10} />
+                <YAxis
+                  type="category"
+                  dataKey="model"
+                  stroke="#8E8D9C"
+                  fontSize={10}
+                  width={108}
+                />
+                <Tooltip contentStyle={tooltipStyle} />
+                <Bar dataKey="house_r2" name="House R²" radius={[0, 5, 5, 0]}>
                   {data.validation_leaderboard.map((m) => (
-                    <Cell key={m.model} fill={m.model === 'LightGBM' ? '#4cc38a' : '#f59e0b'} />
+                    <Cell
+                      key={m.model}
+                      fill={m.model === 'LightGBM' ? '#15803D' : '#C4B5FD'}
+                    />
                   ))}
                 </Bar>
               </BarChart>
@@ -240,88 +316,128 @@ export const ModelInsightsPage: React.FC = () => {
         </Card>
       </div>
 
-      {/* Scatter + Residual Histogram */}
+      {/* Feature Importance + Seasonal Residual Calibration Curve */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card
-          title="Actual vs Predicted Scatter (Nov–Dec Test Sample)"
-          subtitle="250 real out-of-sample test observations from MAC000010"
+          icon={Layers}
+          title="LightGBM Feature Importance (Split Count)"
+          subtitle="Extracted directly from best_model_pipeline.pkl — 24h rolling mean and 7-day lag dominate"
+        >
+          <div className="h-72 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={data.feature_importance}
+                layout="vertical"
+                margin={{ left: 16 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="#F0EDF9" />
+                <XAxis type="number" stroke="#8E8D9C" fontSize={10} />
+                <YAxis
+                  type="category"
+                  dataKey="feature"
+                  stroke="#8E8D9C"
+                  fontSize={10}
+                  width={115}
+                />
+                <Tooltip contentStyle={tooltipStyle} />
+                <Bar
+                  dataKey="importance"
+                  name="Split Count"
+                  fill="#5E2AE5"
+                  radius={[0, 5, 5, 0]}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+
+        <Card
+          icon={TrendingUp}
+          title="24-Hour Seasonal Residual Calibration Curve"
+          subtitle="October validation mean residual (kWh) added by UK clock hour to capture winter evening surge"
+        >
+          <div className="h-72 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={data.hour_correction_curve}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#F0EDF9" />
+                <XAxis dataKey="label" stroke="#8E8D9C" fontSize={10} minTickGap={12} />
+                <YAxis stroke="#8E8D9C" fontSize={11} unit=" kWh" width={65} />
+                <Tooltip contentStyle={tooltipStyle} />
+                <Legend wrapperStyle={{ fontSize: '12px' }} />
+                <ReferenceLine y={0} stroke="#8E8D9C" strokeDasharray="3 3" />
+                <Line
+                  type="monotone"
+                  dataKey="correction_kwh"
+                  name="Hourly Residual Adjustment (kWh)"
+                  stroke="#5E2AE5"
+                  strokeWidth={2.3}
+                  dot={{ r: 3, fill: '#5E2AE5' }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+      </div>
+
+      {/* Out-of-Sample Scatter + Residual Histogram */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Card
+          icon={TrendingUp}
+          title="Actual vs. Predicted Scatter (Nov–Dec Test)"
+          subtitle="250 out-of-sample test observations from household MAC000010"
         >
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <ScatterChart margin={{ top: 10, right: 16, bottom: 10, left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                <XAxis type="number" dataKey="actual" name="Actual" unit=" kWh" stroke="#85858b" fontSize={11} />
-                <YAxis type="number" dataKey="predicted" name="Predicted" unit=" kWh" stroke="#85858b" fontSize={11} />
-                <Tooltip
-                  cursor={{ strokeDasharray: '3 3' }}
-                  contentStyle={{ backgroundColor: '#19191b', borderColor: 'rgba(255,255,255,0.12)', fontSize: '12px' }}
+                <CartesianGrid strokeDasharray="3 3" stroke="#F0EDF9" />
+                <XAxis
+                  type="number"
+                  dataKey="actual"
+                  name="Actual"
+                  unit=" kWh"
+                  stroke="#8E8D9C"
+                  fontSize={11}
                 />
-                <Scatter name="Test Samples" data={data.scatter_sample} fill="#a1a1a6" fillOpacity={0.7} />
+                <YAxis
+                  type="number"
+                  dataKey="predicted"
+                  name="Predicted"
+                  unit=" kWh"
+                  stroke="#8E8D9C"
+                  fontSize={11}
+                />
+                <Tooltip cursor={{ strokeDasharray: '3 3' }} contentStyle={tooltipStyle} />
+                <Scatter
+                  name="Test Observations"
+                  data={data.scatter_sample}
+                  fill="#5E2AE5"
+                  fillOpacity={0.7}
+                />
               </ScatterChart>
             </ResponsiveContainer>
           </div>
         </Card>
 
         <Card
+          icon={BarChart2}
           title="Residual Error Distribution (Actual − Predicted)"
-          subtitle="Centered near zero across Nov–Dec test predictions"
+          subtitle="Tightly centered near 0.00 kWh across Nov–Dec test predictions"
         >
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.residual_histogram}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                <XAxis dataKey="midpoint" stroke="#85858b" fontSize={10} />
-                <YAxis stroke="#85858b" fontSize={11} />
-                <Tooltip contentStyle={{ backgroundColor: '#19191b', borderColor: 'rgba(255,255,255,0.12)', fontSize: '12px' }} />
-                <ReferenceLine x={0} stroke="#4cc38a" strokeDasharray="3 3" />
-                <Bar dataKey="count" name="Observations" fill="#f59e0b" radius={[3, 3, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
-      </div>
-
-      {/* Feature Importance + Hour Correction */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card
-          title="LightGBM Feature Importance (Split Count)"
-          subtitle="Extracted directly from trained best_model_pipeline.pkl"
-        >
-          <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.feature_importance} layout="vertical" margin={{ left: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                <XAxis type="number" stroke="#85858b" fontSize={10} />
-                <YAxis type="category" dataKey="feature" stroke="#85858b" fontSize={10} width={115} />
-                <Tooltip contentStyle={{ backgroundColor: '#19191b', borderColor: 'rgba(255,255,255,0.12)', fontSize: '12px' }} />
-                <Bar dataKey="importance" name="Split Importance" fill="#a1a1a6" radius={[0, 4, 4, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
-
-        <Card
-          title="Seasonal 24-Hour Residual Calibration Curve"
-          subtitle="October validation mean residual applied post-inference"
-        >
-          <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data.hour_correction_curve}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                <XAxis dataKey="label" stroke="#85858b" fontSize={10} minTickGap={12} />
-                <YAxis stroke="#85858b" fontSize={11} unit=" kWh" width={65} />
-                <Tooltip contentStyle={{ backgroundColor: '#19191b', borderColor: 'rgba(255,255,255,0.12)', fontSize: '12px' }} />
-                <Legend wrapperStyle={{ fontSize: '12px' }} />
-                <ReferenceLine y={0} stroke="#64748B" strokeDasharray="3 3" />
-                <Line
-                  type="monotone"
-                  dataKey="correction_kwh"
-                  name="Hour Bias Adjustment (kWh)"
-                  stroke="#f59e0b"
-                  strokeWidth={2}
-                  dot={{ r: 2.5 }}
+                <CartesianGrid strokeDasharray="3 3" stroke="#F0EDF9" />
+                <XAxis dataKey="midpoint" stroke="#8E8D9C" fontSize={10} />
+                <YAxis stroke="#8E8D9C" fontSize={11} />
+                <Tooltip contentStyle={tooltipStyle} />
+                <ReferenceLine x={0} stroke="#15803D" strokeDasharray="3 3" />
+                <Bar
+                  dataKey="count"
+                  name="Observations"
+                  fill="#7C3AED"
+                  radius={[4, 4, 0, 0]}
                 />
-              </LineChart>
+              </BarChart>
             </ResponsiveContainer>
           </div>
         </Card>

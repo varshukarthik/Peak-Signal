@@ -1,53 +1,91 @@
-import React, { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import {
   Activity,
   BarChart3,
+  Bell,
   BrainCircuit,
-  Calendar,
-  ChevronLeft,
-  ChevronRight,
-  FileText,
+  FileDown,
   Flame,
   History,
   Info,
-  LayoutDashboard,
-  Menu,
   RefreshCw,
-  Sliders,
-  X,
-  Zap,
 } from 'lucide-react';
-import { getHealth } from '../services/api';
-import { StatusBadge } from '../components/StatusBadge';
+import { getHealth, getModelInfo, getPeakLoadAnalytics } from '../services/api';
 
-const NAV_ITEMS = [
-  { to: '/', label: 'Overview', icon: LayoutDashboard },
-  { to: '/forecast', label: 'Live Forecast', icon: Zap },
-  { to: '/explorer', label: 'Demand Explorer', icon: BarChart3 },
-  { to: '/peak-load', label: 'Peak Load Analysis', icon: Flame },
-  { to: '/model-insights', label: 'Model Insights', icon: BrainCircuit },
-  { to: '/simulator', label: 'What-If Simulator', icon: Sliders },
-  { to: '/history', label: 'Prediction History', icon: History },
-  { to: '/reports', label: 'Reports', icon: FileText },
-  { to: '/about', label: 'About Project', icon: Info },
+const TOP_TABS = [
+  {
+    id: 'overview',
+    label: 'Overview',
+    to: '/',
+    matchPaths: ['/'],
+  },
+  {
+    id: 'forecast',
+    label: 'Forecast',
+    to: '/forecast',
+    matchPaths: ['/forecast'],
+  },
+  {
+    id: 'simulator',
+    label: 'Simulator',
+    to: '/simulator',
+    matchPaths: ['/simulator'],
+  },
+  {
+    id: 'analysis',
+    label: 'Analysis',
+    to: '/explorer',
+    matchPaths: ['/explorer', '/peak-load', '/model-insights'],
+    subTabs: [
+      { to: '/explorer', label: 'Demand Explorer', icon: BarChart3 },
+      { to: '/peak-load', label: 'Peak Load Thresholds', icon: Flame },
+      { to: '/model-insights', label: 'Model Insights & Benchmarks', icon: BrainCircuit },
+    ],
+  },
+  {
+    id: 'reports',
+    label: 'Reports',
+    to: '/reports',
+    matchPaths: ['/reports', '/history', '/about'],
+    subTabs: [
+      { to: '/reports', label: 'Exportable CSV & PDF Reports', icon: FileDown },
+      { to: '/history', label: 'Prediction History Ledger', icon: History },
+      { to: '/about', label: 'Architecture & Methodology', icon: Info },
+    ],
+  },
 ];
 
 export const DashboardLayout: React.FC = () => {
-  const [collapsed, setCollapsed] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
-  const [modelName, setModelName] = useState<string>('LightGBM');
+  const [modelName, setModelName] = useState<string>('Calibrated LightGBM');
   const [checking, setChecking] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
-  const location = useLocation();
+  const [showAlertsPopover, setShowAlertsPopover] = useState(false);
+  const [showProfilePopover, setShowProfilePopover] = useState(false);
+  const [alerts, setAlerts] = useState<
+    Array<{ date: string; peak_period_kwh: number; severity: string }>
+  >([]);
 
-  const checkApiHealth = async () => {
+  const location = useLocation();
+  const alertsRef = useRef<HTMLDivElement>(null);
+  const profileRef = useRef<HTMLDivElement>(null);
+
+  const checkBackend = async () => {
     setChecking(true);
     try {
-      const h = await getHealth();
-      setApiOnline(h.status === 'healthy' && h.model_loaded);
-      setModelName(`LightGBM · ${h.features_count} features`);
+      const [health, info, peakData] = await Promise.all([
+        getHealth(),
+        getModelInfo().catch(() => null),
+        getPeakLoadAnalytics({ elevated_threshold: 0.65, critical_threshold: 0.85 }).catch(
+          () => null
+        ),
+      ]);
+      setApiOnline(health.status === 'healthy' && health.model_loaded);
+      if (info?.model_name) setModelName(`Calibrated ${info.model_name}`);
+      if (peakData?.high_demand_alerts) {
+        setAlerts(peakData.high_demand_alerts.slice(0, 4));
+      }
     } catch {
       setApiOnline(false);
     } finally {
@@ -56,169 +94,254 @@ export const DashboardLayout: React.FC = () => {
   };
 
   useEffect(() => {
-    checkApiHealth();
-    const timer = setInterval(checkApiHealth, 30000);
-    return () => clearInterval(timer);
+    checkBackend();
   }, []);
 
   useEffect(() => {
-    setMobileOpen(false);
-  }, [location.pathname]);
-
-  const currentNav = NAV_ITEMS.find((n) => n.to === location.pathname) ?? NAV_ITEMS[0];
+    const handleClickOutside = (e: MouseEvent) => {
+      if (alertsRef.current && !alertsRef.current.contains(e.target as Node)) {
+        setShowAlertsPopover(false);
+      }
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setShowProfilePopover(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const handleGlobalRefresh = () => {
-    checkApiHealth();
+    checkBackend();
     setRefreshTick((t) => t + 1);
   };
 
-  return (
-    <div className="flex min-h-screen bg-[#141415] text-[#ededed]">
-      {/* Mobile Overlay */}
-      {mobileOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/60 lg:hidden"
-          onClick={() => setMobileOpen(false)}
-        />
-      )}
+  const activeTopTab =
+    TOP_TABS.find((t) =>
+      t.matchPaths.some((p) =>
+        p === '/' ? location.pathname === '/' : location.pathname.startsWith(p)
+      )
+    ) ?? TOP_TABS[0];
 
-      {/* Sidebar */}
-      <aside
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-white/[0.08] bg-[#0f0f10] transition-transform duration-200 lg:static ${
-          collapsed ? 'w-[72px]' : 'w-64'
-        } ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
+  return (
+    <div className="relative min-h-screen overflow-x-hidden bg-[#FAF9FE] text-[#11111C]">
+      {/* Soft Lavender Wave Ambient Backdrop at Top Right (Matches Screenshot) */}
+      <div
+        className="pointer-events-none absolute top-0 right-0 z-0 h-[420px] w-full overflow-hidden"
+        aria-hidden="true"
       >
-        {/* Brand */}
-        <div className="flex h-16 items-center justify-between border-b border-white/[0.08] px-4">
-          <div className="flex items-center gap-3 overflow-hidden">
-            <Activity className="h-4 w-4 shrink-0 text-[#f59e0b]" strokeWidth={1.5} />
-            {!collapsed && (
-              <div className="truncate">
-                <div className="text-[15px] font-medium leading-none tracking-tight text-[#ededed]">
-                  PeakSignal
+        <svg
+          viewBox="0 0 1440 420"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className="h-full w-full preserve-3d object-cover"
+          preserveAspectRatio="none"
+        >
+          <path
+            d="M720 310C900 310 990 85 1150 55C1280 30 1370 115 1440 75V420H720V310Z"
+            fill="url(#lavenderWaveGrad)"
+          />
+          <defs>
+            <linearGradient
+              id="lavenderWaveGrad"
+              x1="1150"
+              y1="40"
+              x2="1150"
+              y2="390"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop offset="0%" stopColor="#E6DEFF" stopOpacity="0.72" />
+              <stop offset="65%" stopColor="#EFEAFF" stopOpacity="0.4" />
+              <stop offset="100%" stopColor="#FAF9FE" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+
+      {/* Top Navigation Bar (Matches Screenshot Exactly) */}
+      <header className="no-print relative z-30 mx-auto flex h-20 max-w-[1320px] items-center justify-between gap-4 px-5 sm:px-8">
+        {/* Left: Rounded Violet Waveform Icon + PeakSignal Wordmark */}
+        <Link
+          to="/"
+          className="flex items-center gap-3 whitespace-nowrap shrink-0"
+        >
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#5E2AE5] text-white shadow-[0_4px_14px_rgba(94,42,229,0.35)]">
+            <Activity className="h-5 w-5" strokeWidth={2.25} />
+          </div>
+          <span className="font-display text-[20px] font-extrabold tracking-tight text-[#11111C]">
+            PeakSignal
+          </span>
+        </Link>
+
+        {/* Center: 5 Top Navigation Tabs (Active Tab has Soft Lavender Pill) */}
+        <nav className="flex items-center gap-1 sm:gap-2 overflow-x-auto py-1">
+          {TOP_TABS.map((tab) => {
+            const isActive = activeTopTab.id === tab.id;
+            return (
+              <Link
+                key={tab.id}
+                to={tab.to}
+                className={`rounded-full px-4 sm:px-5 py-2 text-[14px] transition-all duration-150 whitespace-nowrap shrink-0 ${
+                  isActive
+                    ? 'bg-[#EFEAFF] font-bold text-[#5E2AE5]'
+                    : 'font-semibold text-[#3F3E4D] hover:bg-[#F3F0FC] hover:text-[#11111C]'
+                }`}
+              >
+                {tab.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Right: Notification Bell with Purple Dot + Circular 'V' Avatar */}
+        <div className="flex items-center gap-3.5 shrink-0">
+          {/* Interactive High-Demand Alerts Bell */}
+          <div className="relative" ref={alertsRef}>
+            <button
+              type="button"
+              onClick={() => {
+                setShowAlertsPopover((v) => !v);
+                setShowProfilePopover(false);
+              }}
+              aria-label="Peak demand alerts"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full text-[#2D2C3A] transition-colors hover:bg-[#EFEAFF]"
+            >
+              <Bell className="h-5 w-5" strokeWidth={1.9} />
+              <span className="absolute top-2 right-2.5 h-2.5 w-2.5 rounded-full border-2 border-[#FAF9FE] bg-[#5E2AE5]" />
+            </button>
+
+            {showAlertsPopover && (
+              <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-[#ECE8F8] bg-white p-4 shadow-[0_12px_36px_rgba(17,17,28,0.1)] z-50">
+                <div className="flex items-center justify-between border-b border-[#F1EEF9] pb-2.5">
+                  <span className="text-xs font-bold text-[#11111C]">
+                    High-Demand Peak Alerts (17:00–19:00)
+                  </span>
+                  <Link
+                    to="/peak-load"
+                    onClick={() => setShowAlertsPopover(false)}
+                    className="text-xs font-semibold text-[#5E2AE5] hover:underline"
+                  >
+                    Thresholds →
+                  </Link>
                 </div>
-                <div className="mt-1 text-xs leading-none text-[#85858b]">
-                  Energy telemetry
+                <div className="mt-3 space-y-2.5">
+                  {alerts.length === 0 ? (
+                    <p className="text-xs text-[#6E6D7A]">
+                      No critical peak alerts recorded.
+                    </p>
+                  ) : (
+                    alerts.map((a) => (
+                      <div
+                        key={a.date}
+                        className="flex items-center justify-between rounded-xl bg-[#FAF9FE] px-3 py-2 text-xs"
+                      >
+                        <div>
+                          <p className="font-mono font-semibold text-[#11111C]">{a.date}</p>
+                          <p className="text-[11px] text-[#6E6D7A]">
+                            Evening Peak Avg: {a.peak_period_kwh.toFixed(3)} kWh
+                          </p>
+                        </div>
+                        <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-[11px] font-bold text-red-600">
+                          {a.severity}
+                        </span>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
             )}
           </div>
-          <button
-            onClick={() => setMobileOpen(false)}
-            className="rounded-lg p-1.5 text-[#85858b] transition-colors duration-150 hover:bg-[#232325] hover:text-[#ededed] lg:hidden"
-            aria-label="Close navigation"
-          >
-            <X className="h-4 w-4" strokeWidth={1.5} />
-          </button>
-        </div>
 
-        {/* Navigation Links */}
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-          {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              title={collapsed ? label : undefined}
-              className={({ isActive }) =>
-                `group flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-normal transition-colors duration-150 ${
-                  isActive
-                    ? 'bg-[#232325] font-medium text-[#ededed] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'text-[#a1a1a6] hover:bg-[#19191b] hover:text-[#ededed]'
-                }`
-              }
+          {/* Interactive Circular 'V' User Avatar */}
+          <div className="relative" ref={profileRef}>
+            <button
+              type="button"
+              onClick={() => {
+                setShowProfilePopover((v) => !v);
+                setShowAlertsPopover(false);
+              }}
+              aria-label="Workspace telemetry status"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-[#EFEAFF] font-display text-sm font-bold text-[#2D2C3A] transition-transform hover:scale-105"
             >
-              {({ isActive }) => (
-                <>
-                  <Icon
-                    className={`h-4 w-4 shrink-0 ${
-                      isActive ? 'text-[#f59e0b]' : 'text-[#85858b] group-hover:text-[#a1a1a6]'
-                    }`}
-                    strokeWidth={1.5}
-                  />
-                  {!collapsed && <span className="truncate">{label}</span>}
-                </>
-              )}
-            </NavLink>
-          ))}
-        </nav>
+              V
+            </button>
 
-        {/* Sidebar Footer Collapse Toggle */}
-        <div className="hidden border-t border-white/[0.08] p-3 lg:block">
-          <button
-            onClick={() => setCollapsed((c) => !c)}
-            className="flex h-8 w-full items-center justify-center gap-2 rounded-lg border border-white/[0.08] bg-[#19191b] px-3 text-xs font-normal text-[#a1a1a6] transition-colors duration-150 hover:bg-[#232325] hover:text-[#ededed]"
-          >
-            {collapsed ? (
-              <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
-            ) : (
-              <>
-                <ChevronLeft className="h-4 w-4" strokeWidth={1.5} />
-                <span>Collapse sidebar</span>
-              </>
+            {showProfilePopover && (
+              <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-[#ECE8F8] bg-white p-4 shadow-[0_12px_36px_rgba(17,17,28,0.1)] z-50">
+                <div className="border-b border-[#F1EEF9] pb-3">
+                  <p className="text-xs font-bold text-[#11111C]">
+                    PeakSignal Inference Engine
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#6E6D7A]">
+                    UK Power Networks Smart Meter Trial
+                  </p>
+                </div>
+
+                <div className="mt-3 space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#6E6D7A]">API Status</span>
+                    <span
+                      className={`font-semibold ${
+                        apiOnline ? 'text-[#15803D]' : 'text-red-600'
+                      }`}
+                    >
+                      {apiOnline ? 'Connected (SQLite)' : 'Offline'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#6E6D7A]">Active Model</span>
+                    <span className="font-semibold text-[#11111C]">{modelName}</span>
+                  </div>
+                </div>
+
+                <div className="mt-3.5 flex items-center gap-2 border-t border-[#F1EEF9] pt-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleGlobalRefresh();
+                      setShowProfilePopover(false);
+                    }}
+                    disabled={checking}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#EFEAFF] px-3 py-2 text-xs font-bold text-[#5E2AE5] hover:bg-[#E4DCFF]"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${checking ? 'animate-spin' : ''}`} />
+                    Refresh Telemetry
+                  </button>
+                </div>
+              </div>
             )}
-          </button>
+          </div>
         </div>
-      </aside>
+      </header>
 
-      {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Header */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-white/[0.08] bg-[#141415]/95 px-6 backdrop-blur-sm">
-          <div className="flex min-w-0 items-center gap-3">
-            <button
-              onClick={() => setMobileOpen(true)}
-              className="rounded-lg border border-white/[0.08] bg-[#19191b] p-2 text-[#a1a1a6] transition-colors duration-150 hover:text-[#ededed] lg:hidden"
-              aria-label="Open navigation"
-            >
-              <Menu className="h-4 w-4" strokeWidth={1.5} />
-            </button>
-            <div className="min-w-0">
-              <h1 className="truncate text-lg font-medium leading-6 text-[#ededed]">
-                {currentNav.label}
-              </h1>
-              <p className="hidden truncate text-xs leading-4 text-[#85858b] sm:block">
-                London Smart Meter Trial · {modelName}
-              </p>
-            </div>
+      {/* Secondary Sub-Navigation Bar when inside 'Analysis' or 'Reports' */}
+      {activeTopTab.subTabs && (
+        <div className="no-print relative z-20 mx-auto max-w-[1320px] px-5 sm:px-8 pt-1 pb-2">
+          <div className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-[#ECE8F8] bg-white p-1.5 shadow-2xs">
+            {activeTopTab.subTabs.map(({ to, label, icon: Icon }) => {
+              const isSubActive = location.pathname.startsWith(to);
+              return (
+                <Link
+                  key={to}
+                  to={to}
+                  className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                    isSubActive
+                      ? 'bg-[#5E2AE5] text-white shadow-2xs'
+                      : 'text-[#5A5968] hover:bg-[#F5F2FF] hover:text-[#11111C]'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" strokeWidth={2} />
+                  <span>{label}</span>
+                </Link>
+              );
+            })}
           </div>
+        </div>
+      )}
 
-          <div className="flex items-center gap-3">
-            <div className="hidden items-center gap-2 rounded-lg border border-white/[0.08] bg-[#19191b] px-3 py-1.5 font-mono text-xs text-[#a1a1a6] md:flex">
-              <Calendar className="h-3.5 w-3.5 text-[#85858b]" strokeWidth={1.5} />
-              <span>Jan – Dec 2013</span>
-            </div>
-
-            <StatusBadge
-              status={apiOnline === true ? 'Online' : apiOnline === false ? 'Offline' : 'Elevated'}
-              label={
-                apiOnline === true
-                  ? 'API connected'
-                  : apiOnline === false
-                  ? 'API offline'
-                  : 'Checking API'
-              }
-            />
-
-            <button
-              onClick={handleGlobalRefresh}
-              disabled={checking}
-              title="Refresh API status & view"
-              className="inline-flex h-8 items-center gap-2 rounded-lg border border-white/[0.08] bg-[#19191b] px-3 text-xs font-medium text-[#ededed] transition-colors duration-150 hover:bg-[#232325] disabled:opacity-50"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 text-[#a1a1a6] ${checking ? 'animate-spin' : ''}`} strokeWidth={1.5} />
-              <span className="hidden sm:inline">Refresh</span>
-            </button>
-          </div>
-        </header>
-
-        {/* Page Body */}
-        <main className="flex-1 p-6">
-          <div className="mx-auto max-w-[1440px]">
-            <Outlet context={{ refreshTick, apiOnline }} />
-          </div>
-        </main>
-      </div>
+      {/* Main Content Container */}
+      <main className="relative z-10 mx-auto max-w-[1320px] px-5 pt-4 pb-14 sm:px-8">
+        <Outlet context={{ refreshTick, apiOnline, isDark: false }} />
+      </main>
     </div>
   );
 };

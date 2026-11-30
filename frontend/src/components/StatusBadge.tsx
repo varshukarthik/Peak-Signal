@@ -1,37 +1,58 @@
 import React from 'react';
+import { AlertTriangle, CheckCircle2, Clock, Flame, Wifi, WifiOff } from 'lucide-react';
 
 interface StatusBadgeProps {
   status: 'Normal' | 'Elevated' | 'Critical' | 'Online' | 'Offline' | 'Peak' | 'Off-Peak';
   label?: string;
 }
 
-const DOT_STYLES: Record<StatusBadgeProps['status'], string> = {
-  Normal: 'bg-[#4cc38a]',
-  Online: 'bg-[#4cc38a]',
-  Elevated: 'bg-[#f59e0b]',
-  Peak: 'bg-[#f59e0b]',
-  Critical: 'bg-[#e5484d]',
-  Offline: 'bg-[#e5484d]',
-  'Off-Peak': 'bg-[#85858b]',
-};
-
-const TEXT_STYLES: Record<StatusBadgeProps['status'], string> = {
-  Normal: 'text-[#a1a1a6]',
-  Online: 'text-[#ededed]',
-  Elevated: 'text-[#f59e0b]',
-  Peak: 'text-[#f59e0b]',
-  Critical: 'text-[#e5484d]',
-  Offline: 'text-[#e5484d]',
-  'Off-Peak': 'text-[#85858b]',
-};
-
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, label }) => {
+  const displayLabel = label ?? status;
+
+  if (status === 'Critical') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-600 whitespace-nowrap shrink-0">
+        <AlertTriangle className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+        <span>{displayLabel}</span>
+      </span>
+    );
+  }
+
+  if (status === 'Elevated' || status === 'Peak') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 whitespace-nowrap shrink-0">
+        <Flame className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+        <span>{displayLabel}</span>
+      </span>
+    );
+  }
+
+  if (status === 'Online' || status === 'Normal') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F7ED] px-2.5 py-1 text-xs font-semibold text-[#15803D] whitespace-nowrap shrink-0">
+        {status === 'Online' ? (
+          <Wifi className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+        ) : (
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+        )}
+        <span>{displayLabel}</span>
+      </span>
+    );
+  }
+
+  if (status === 'Offline') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-600 whitespace-nowrap shrink-0">
+        <WifiOff className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+        <span>{displayLabel}</span>
+      </span>
+    );
+  }
+
   return (
-    <span
-      className={`inline-flex items-center gap-2 rounded-md border border-white/[0.08] bg-[#232325] px-2 py-1 font-mono text-xs font-normal leading-4 ${TEXT_STYLES[status]}`}
-    >
-      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${DOT_STYLES[status]}`} />
-      <span>{label ?? status}</span>
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F3F1FA] px-2.5 py-1 text-xs font-semibold text-[#5E2AE5] whitespace-nowrap shrink-0">
+      <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+      <span>{displayLabel}</span>
     </span>
   );
 };
