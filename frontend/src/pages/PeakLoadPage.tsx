@@ -10,13 +10,15 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { AlertTriangle, BarChart2, Flame, Gauge, Sliders, TrendingDown } from 'lucide-react';
+import { AlertTriangle, BarChart2, Flame, Gauge, Sliders, TrendingDown, Users } from 'lucide-react';
 import { Card } from '../components/Card';
 import { KpiCard } from '../components/KpiCard';
 import { ErrorState, LoadingState } from '../components/LoadingState';
 import { StatusBadge } from '../components/StatusBadge';
 import { extractApiError, getPeakLoadAnalytics } from '../services/api';
+import { getPeakContributors } from '../services/portfolioApi';
 import type { PeakLoadResponse } from '../types';
+import type { PeakContributorsResponse } from '../types/portfolio';
 
 export const PeakLoadPage: React.FC = () => {
   const [elevated, setElevated] = useState(0.65);
@@ -24,6 +26,7 @@ export const PeakLoadPage: React.FC = () => {
   const [data, setData] = useState<PeakLoadResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [peakContributors, setPeakContributors] = useState<PeakContributorsResponse | null>(null);
 
   const loadPeakData = async () => {
     setLoading(true);
@@ -43,6 +46,7 @@ export const PeakLoadPage: React.FC = () => {
 
   useEffect(() => {
     loadPeakData();
+    getPeakContributors().then(setPeakContributors).catch(() => {});
   }, []);
 
   const tooltipStyle = {
@@ -294,8 +298,110 @@ export const PeakLoadPage: React.FC = () => {
               </div>
             )}
           </Card>
+
+          {/* Household-Level Peak Contribution Analysis */}
+          {peakContributors && peakContributors.top_contributors.length > 0 && (
+            <Card
+              icon={Users}
+              title="Household-Level Peak Contribution Analysis"
+              subtitle={`Top peak-contributing households in portfolio "${peakContributors.portfolio_name}" during 17:00–19:00 UK evening peak`}
+            >
+              {/* Summary insights */}
+              <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="rounded-xl bg-[#F9F7FF] p-3">
+                  <p className="text-[11px] font-semibold text-[#6E6D7A]">Portfolio Peak (17–19h)</p>
+                  <p className="font-display text-[18px] font-extrabold text-[#11111C] tabular-nums">
+                    {peakContributors.portfolio_coincident_peak_kw.toFixed(2)} <span className="text-xs font-semibold text-[#6E6D7A]">kW</span>
+                  </p>
+                </div>
+                <div className="rounded-xl bg-[#F9F7FF] p-3">
+                  <p className="text-[11px] font-semibold text-[#6E6D7A]">Households in Portfolio</p>
+                  <p className="font-display text-[18px] font-extrabold text-[#11111C] tabular-nums">{peakContributors.portfolio_household_count}</p>
+                </div>
+                <div className="rounded-xl bg-[#F9F7FF] p-3">
+                  <p className="text-[11px] font-semibold text-[#6E6D7A]">Top 15 Share of Peak</p>
+                  <p className="font-display text-[18px] font-extrabold text-[#11111C] tabular-nums">
+                    {peakContributors.top_contributors.slice(0, 15).reduce((s, c) => s + c.portfolio_peak_share_pct, 0).toFixed(1)} <span className="text-xs font-semibold text-[#6E6D7A]">%</span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#F1EEF9] text-[#6E6D7A]">
+                      <th className="py-2.5 pr-3 font-semibold w-10">Rank</th>
+                      <th className="py-2.5 pr-4 font-semibold">Household ID</th>
+                      <th className="py-2.5 pr-4 font-semibold">Acorn Group</th>
+                      <th className="py-2.5 pr-4 font-semibold">Tariff</th>
+                      <th className="py-2.5 pr-4 font-semibold text-right">Peak Draw (kW)</th>
+                      <th className="py-2.5 pr-4 font-semibold text-right">Portfolio Share</th>
+                      <th className="py-2.5 font-semibold text-right">Peak-to-Avg Ratio</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F5F2FC]">
+                    {peakContributors.top_contributors.slice(0, 15).map((c, i) => (
+                      <tr key={c.household_id} className="transition-colors hover:bg-[#FAF9FE]">
+                        <td className="py-2.5 pr-3">
+                          <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-extrabold ${
+                            i === 0 ? 'bg-[#FFF7E6] text-[#B45309]' :
+                            i === 1 ? 'bg-[#F5F3FB] text-[#5E2AE5]' :
+                            i === 2 ? 'bg-[#F0FFF4] text-[#15803D]' :
+                            'bg-[#F5F3FB] text-[#6E6D7A]'
+                          }`}>
+                            {i + 1}
+                          </span>
+                        </td>
+                        <td className="py-2.5 pr-4 font-mono text-[11px] font-semibold text-[#11111C] max-w-[160px] truncate">
+                          {c.household_id}
+                        </td>
+                        <td className="py-2.5 pr-4 text-[#5A5968]">{c.acorn_group ?? '—'}</td>
+                        <td className="py-2.5 pr-4 text-[#5A5968]">{c.tariff ?? '—'}</td>
+                        <td className="py-2.5 pr-4 font-mono font-bold tabular-nums text-right text-[#11111C]">
+                          {c.peak_draw_kw.toFixed(4)}
+                        </td>
+                        <td className="py-2.5 pr-4 text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            <div className="h-1.5 w-16 overflow-hidden rounded-full bg-[#EFEAFF]">
+                              <div
+                                className="h-1.5 rounded-full bg-[#5E2AE5]"
+                                style={{ width: `${Math.min(c.portfolio_peak_share_pct * 3, 100)}%` }}
+                              />
+                            </div>
+                            <span className="font-mono font-semibold tabular-nums text-[#5E2AE5]">
+                              {c.portfolio_peak_share_pct.toFixed(1)}%
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-2.5 font-mono font-bold tabular-nums text-right text-[#11111C]">
+                          {c.peak_to_average_ratio.toFixed(2)}x
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Insight bullets */}
+              <div className="mt-4 rounded-xl bg-[#F9F7FF] p-4 space-y-1.5">
+                <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#5E2AE5] mb-2">Key Insights</p>
+                {peakContributors.top_contributors.length > 0 && (
+                  <p className="text-[12px] text-[#3F3E4D]">
+                    • Household <span className="font-mono font-bold">{peakContributors.top_contributors[0].household_id.slice(0, 20)}…</span> is the highest peak contributor at {peakContributors.top_contributors[0].peak_draw_kw.toFixed(4)} kW ({peakContributors.top_contributors[0].portfolio_peak_share_pct.toFixed(1)}% of portfolio peak).
+                  </p>
+                )}
+                <p className="text-[12px] text-[#3F3E4D]">
+                  • Portfolio coincident peak during 17:00–19:00 is <span className="font-bold">{peakContributors.portfolio_coincident_peak_kw.toFixed(2)} kW</span> across {peakContributors.portfolio_household_count} households.
+                </p>
+                <p className="text-[12px] text-[#3F3E4D]">
+                  • High peak-to-average ratios (&gt;2x) indicate households with volatile intraday demand patterns requiring closer capacity monitoring.
+                </p>
+              </div>
+            </Card>
+          )}
         </>
       )}
     </div>
   );
 };
+

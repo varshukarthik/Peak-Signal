@@ -8,11 +8,23 @@
     --font-mono: 'IBM Plex Mono', monospace;
   }
 
+  html {
+    min-height: 100%;
+    overflow-x: hidden;
+    overflow-y: scroll;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: #FAF9FE;
     color: #11111C;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  #root {
+    min-height: 100vh;
   }
 
   h1, h2, h3, .font-display {

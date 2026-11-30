@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { DashboardLayout } from './layouts/DashboardLayout';
 import { OverviewPage } from './pages/OverviewPage';
+import { PortfolioPage } from './pages/PortfolioPage';
 import { LiveForecastPage } from './pages/LiveForecastPage';
 import { DemandExplorerPage } from './pages/DemandExplorerPage';
 import { PeakLoadPage } from './pages/PeakLoadPage';
@@ -16,6 +17,7 @@ export default function App() {
       <Routes>
         <Route element={<DashboardLayout />}>
           <Route path="/" element={<OverviewPage />} />
+          <Route path="/portfolio" element={<PortfolioPage />} />
           <Route path="/forecast" element={<LiveForecastPage />} />
           <Route path="/explorer" element={<DemandExplorerPage />} />
           <Route path="/peak-load" element={<PeakLoadPage />} />

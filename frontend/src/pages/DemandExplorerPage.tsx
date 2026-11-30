@@ -13,11 +13,13 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { BarChart3, Calendar, Filter, RotateCcw, Sparkles, TrendingUp } from 'lucide-react';
+import { BarChart3, Calendar, Filter, Home, RotateCcw, Sparkles, TrendingUp } from 'lucide-react';
 import { Card } from '../components/Card';
 import { ErrorState, LoadingState } from '../components/LoadingState';
 import { extractApiError, getExplorerAnalytics } from '../services/api';
+import { getHouseholdDemandProfile, getPortfolio } from '../services/portfolioApi';
 import type { ExplorerResponse } from '../types';
+import type { HouseholdDemandProfile } from '../types/portfolio';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -47,6 +49,13 @@ export const DemandExplorerPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Individual household profile state
+  const [portfolioHouseholds, setPortfolioHouseholds] = useState<string[]>([]);
+  const [selectedHousehold, setSelectedHousehold] = useState<string>('');
+  const [householdProfile, setHouseholdProfile] = useState<HouseholdDemandProfile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [hhSearch, setHhSearch] = useState('');
+
   const fetchExplorer = async (params?: {
     start_date?: string;
     end_date?: string;
@@ -74,7 +83,29 @@ export const DemandExplorerPage: React.FC = () => {
 
   useEffect(() => {
     fetchExplorer();
+    // Load portfolio households for the household profile dropdown
+    getPortfolio().then((p) => {
+      const ids = (p.household_ids ?? []) as string[];
+      setPortfolioHouseholds(ids);
+      if (ids.length > 0) {
+        setSelectedHousehold(ids[0]);
+        loadHouseholdProfile(ids[0]);
+      }
+    }).catch(() => {});
   }, []);
+
+  const loadHouseholdProfile = async (hhId: string) => {
+    if (!hhId) return;
+    setProfileLoading(true);
+    try {
+      const prof = await getHouseholdDemandProfile(hhId);
+      setHouseholdProfile(prof);
+    } catch {
+      setHouseholdProfile(null);
+    } finally {
+      setProfileLoading(false);
+    }
+  };
 
   const handleReset = () => {
     setStartDate('2013-01-01');
@@ -390,6 +421,141 @@ export const DemandExplorerPage: React.FC = () => {
             </Card>
           </div>
         </>
+      )}
+
+      {/* Individual Household Demand Profile */}
+      {portfolioHouseholds.length > 0 && (
+        <Card
+          icon={Home}
+          title="Individual Household Demand Profile"
+          subtitle="Compare a single household's 24-hour diurnal consumption curve against the active portfolio average"
+        >
+          {/* Household selector */}
+          <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <label className="mb-1.5 block text-xs font-semibold text-[#3F3E4D]">
+                Select Household (from active portfolio — {portfolioHouseholds.length} total)
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Search household ID…"
+                  value={hhSearch}
+                  onChange={(e) => setHhSearch(e.target.value)}
+                  className="w-48 rounded-xl border border-[#E4DFF3] bg-white px-3 py-2 text-xs font-medium text-[#11111C] placeholder:text-[#A5A4B0] focus:outline-none focus:ring-2 focus:ring-[#5E2AE5]/30"
+                />
+                <select
+                  value={selectedHousehold}
+                  onChange={(e) => {
+                    setSelectedHousehold(e.target.value);
+                    loadHouseholdProfile(e.target.value);
+                  }}
+                  className="flex-1 rounded-xl border border-[#E4DFF3] bg-white px-3 py-2 text-xs font-medium text-[#11111C] focus:outline-none focus:ring-2 focus:ring-[#5E2AE5]/30"
+                >
+                  {portfolioHouseholds
+                    .filter((id) => !hhSearch || id.toLowerCase().includes(hhSearch.toLowerCase()))
+                    .map((id) => (
+                      <option key={id} value={id}>{id}</option>
+                    ))}
+                </select>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => loadHouseholdProfile(selectedHousehold)}
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#5E2AE5] to-[#733EF5] px-4 py-2 text-xs font-bold text-white shadow-[0_6px_18px_rgba(94,42,229,0.25)] transition-all hover:brightness-105 whitespace-nowrap"
+            >
+              <TrendingUp className="h-3.5 w-3.5" />
+              Load Profile
+            </button>
+          </div>
+
+          {profileLoading ? (
+            <div className="py-8 text-center text-xs text-[#6E6D7A]">Loading household profile…</div>
+          ) : householdProfile ? (
+            <>
+              {/* Classification badges */}
+              <div className="mb-4 flex flex-wrap gap-2">
+                <span className={`inline-flex items-center rounded-full px-3 py-1 text-[11px] font-bold ${
+                  householdProfile.classification.vs_portfolio === 'Higher' ? 'bg-[#FFF7E6] text-[#B45309]' : 'bg-[#E5F7ED] text-[#15803D]'
+                }`}>
+                  {householdProfile.classification.vs_portfolio} than Portfolio Avg
+                </span>
+                {householdProfile.classification.is_peak_contributor && (
+                  <span className="inline-flex items-center rounded-full bg-[#FEF2F2] px-3 py-1 text-[11px] font-bold text-[#DC2626]">
+                    High Peak Contributor
+                  </span>
+                )}
+                <span className={`inline-flex items-center rounded-full px-3 py-1 text-[11px] font-bold ${
+                  householdProfile.classification.demand_pattern === 'Variable' ? 'bg-[#FFF7E6] text-[#B45309]' : 'bg-[#EEF2FF] text-[#4F46E5]'
+                }`}>
+                  {householdProfile.classification.demand_pattern} Consumption
+                </span>
+              </div>
+
+              {/* 24h chart */}
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart
+                    data={householdProfile.hourly_profile.map((h) => ({
+                      hour: `${String(h.hour).padStart(2, '0')}:00`,
+                      household: h.household_kwh,
+                      portfolio_avg: h.portfolio_avg_kwh,
+                    }))}
+                    margin={{ top: 8, right: 16, left: 0, bottom: 4 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#F0EDF9" />
+                    <XAxis dataKey="hour" stroke="#8E8D9C" fontSize={11} minTickGap={18} />
+                    <YAxis stroke="#8E8D9C" fontSize={11} unit=" kWh" width={60} />
+                    <Tooltip contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#ECE8F8', borderRadius: '14px', fontSize: '12px', color: '#11111C' }} />
+                    <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '12px' }} />
+                    <Line
+                      type="monotone"
+                      dataKey="household"
+                      name="Household Demand"
+                      stroke="#5E2AE5"
+                      strokeWidth={2.4}
+                      dot={false}
+                      activeDot={{ r: 4, fill: '#5E2AE5' }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="portfolio_avg"
+                      name="Portfolio Average"
+                      stroke="#A78BFA"
+                      strokeWidth={1.8}
+                      strokeDasharray="5 4"
+                      dot={false}
+                      activeDot={{ r: 4, fill: '#A78BFA' }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+
+              {/* Stats row */}
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-xl bg-[#F9F7FF] p-3">
+                  <p className="text-[11px] font-semibold text-[#6E6D7A]">Daily Mean</p>
+                  <p className="font-display text-[16px] font-extrabold text-[#11111C] tabular-nums">{householdProfile.stats.daily_mean_kwh.toFixed(4)} <span className="text-[10px] font-normal text-[#6E6D7A]">kWh</span></p>
+                </div>
+                <div className="rounded-xl bg-[#F9F7FF] p-3">
+                  <p className="text-[11px] font-semibold text-[#6E6D7A]">Peak Hour</p>
+                  <p className="font-display text-[16px] font-extrabold text-[#11111C] tabular-nums">{String(householdProfile.stats.peak_hour).padStart(2, '0')}:00</p>
+                </div>
+                <div className="rounded-xl bg-[#F9F7FF] p-3">
+                  <p className="text-[11px] font-semibold text-[#6E6D7A]">Peak Demand</p>
+                  <p className="font-display text-[16px] font-extrabold text-[#11111C] tabular-nums">{householdProfile.stats.peak_kwh.toFixed(4)} <span className="text-[10px] font-normal text-[#6E6D7A]">kWh</span></p>
+                </div>
+                <div className="rounded-xl bg-[#F9F7FF] p-3">
+                  <p className="text-[11px] font-semibold text-[#6E6D7A]">Peak-to-Avg Ratio</p>
+                  <p className="font-display text-[16px] font-extrabold text-[#11111C] tabular-nums">{householdProfile.stats.peak_to_mean_ratio.toFixed(2)}x</p>
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="py-8 text-center text-xs text-[#6E6D7A]">Select a household above to view its 24-hour demand profile.</p>
+          )}
+        </Card>
       )}
     </div>
   );

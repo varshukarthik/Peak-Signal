@@ -21,6 +21,12 @@ const TOP_TABS = [
     matchPaths: ['/'],
   },
   {
+    id: 'portfolio',
+    label: 'Portfolio',
+    to: '/portfolio',
+    matchPaths: ['/portfolio'],
+  },
+  {
     id: 'forecast',
     label: 'Forecast',
     to: '/forecast',
@@ -123,7 +129,7 @@ export const DashboardLayout: React.FC = () => {
     ) ?? TOP_TABS[0];
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[#FAF9FE] text-[#11111C]">
+    <div className="relative min-h-screen w-full bg-[#FAF9FE] text-[#11111C]">
       {/* Soft Lavender Wave Ambient Backdrop at Top Right (Matches Screenshot) */}
       <div
         className="pointer-events-none absolute top-0 right-0 z-0 h-[420px] w-full overflow-hidden"
@@ -339,7 +345,7 @@ export const DashboardLayout: React.FC = () => {
       )}
 
       {/* Main Content Container */}
-      <main className="relative z-10 mx-auto max-w-[1320px] px-5 pt-4 pb-14 sm:px-8">
+      <main className="relative z-10 mx-auto max-w-[1320px] px-5 pt-4 pb-28 sm:px-8">
         <Outlet context={{ refreshTick, apiOnline, isDark: false }} />
       </main>
     </div>

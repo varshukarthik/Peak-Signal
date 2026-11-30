@@ -14,19 +14,26 @@ import {
   YAxis,
 } from 'recharts';
 import {
+  AlertTriangle,
   BarChart2,
   Calendar,
   ChevronDown,
+  Gauge,
   Home,
   Layers,
+  ShieldCheck,
   Sliders,
   SlidersHorizontal,
   TrendingUp,
+  Users,
   Zap,
 } from 'lucide-react';
 import { ErrorState, LoadingState } from '../components/LoadingState';
+import { KpiCard } from '../components/KpiCard';
 import { extractApiError, getOverviewAnalytics } from '../services/api';
+import { getCapacityAdequacy, getPortfolioInsights } from '../services/portfolioApi';
 import type { OverviewResponse } from '../types';
+import type { CapacityAdequacyResponse, PortfolioInsights } from '../types/portfolio';
 
 export const OverviewPage: React.FC = () => {
   const { refreshTick } = useOutletContext<{ refreshTick: number }>();
@@ -35,13 +42,29 @@ export const OverviewPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [horizonHours, setHorizonHours] = useState<24 | 48 | 72>(72);
+  const [portfolioInsights, setPortfolioInsights] = useState<PortfolioInsights | null>(null);
+  const [capacityData, setCapacityData] = useState<CapacityAdequacyResponse | null>(null);
 
   const loadData = async () => {
     setLoading(true);
     setError(null);
     try {
-      const overview = await getOverviewAnalytics();
-      setData(overview);
+      const [overview, portfolio, capacity] = await Promise.allSettled([
+        getOverviewAnalytics(),
+        getPortfolioInsights(),
+        getCapacityAdequacy(),
+      ]);
+      if (overview.status === 'fulfilled') {
+        setData(overview.value);
+      } else {
+        throw overview.reason;
+      }
+      if (portfolio.status === 'fulfilled') {
+        setPortfolioInsights(portfolio.value);
+      }
+      if (capacity.status === 'fulfilled') {
+        setCapacityData(capacity.value);
+      }
     } catch (err) {
       setError(extractApiError(err));
     } finally {
@@ -457,6 +480,144 @@ export const OverviewPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Residential Manager — Household Portfolio Capacity Strip */}
+      {portfolioInsights && (
+        <section className="space-y-4 pt-4 border-t border-[#ECE8F8]">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#5E2AE5]">
+                RESIDENTIAL MANAGER
+              </p>
+              <h2 className="font-display text-xl font-extrabold tracking-tight text-[#11111C]">
+                Monitored Portfolio Capacity
+              </h2>
+            </div>
+            <Link
+              to="/portfolio"
+              className="inline-flex items-center gap-2 self-start rounded-xl bg-[#EFEAFF] px-4 py-2 text-xs font-bold text-[#5E2AE5] shadow-2xs transition-all hover:bg-[#E3DAFF] whitespace-nowrap"
+            >
+              <Users className="h-3.5 w-3.5" />
+              Manage Household Portfolio ({portfolioInsights.monitored_households} / {portfolioInsights.total_available}) →
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+            <KpiCard
+              title="Monitored Households"
+              value={String(portfolioInsights.monitored_households)}
+              unit={`/ ${portfolioInsights.total_available}`}
+              subtitle={`${portfolioInsights.coverage_pct}% of total trial`}
+              icon={Home}
+              accentColor="purple"
+            />
+            <KpiCard
+              title="Est. Aggregate Peak"
+              value={portfolioInsights.est_aggregate_peak_kwh.toFixed(1)}
+              unit="kWh"
+              subtitle="5:00–8:00 PM peak demand"
+              icon={Zap}
+              accentColor="amber"
+            />
+            <KpiCard
+              title="Portfolio Coverage"
+              value={`${portfolioInsights.coverage_pct}`}
+              unit="%"
+              subtitle={portfolioInsights.portfolio_name}
+              icon={Users}
+              accentColor="green"
+            />
+            <KpiCard
+              title="Per-Household Peak Avg"
+              value={portfolioInsights.per_hh_peak_avg_kwh.toFixed(3)}
+              unit="kWh"
+              subtitle="Per meter peak load"
+              icon={TrendingUp}
+              accentColor="blue"
+            />
+          </div>
+
+          {/* Capacity Adequacy Card */}
+          {capacityData && (() => {
+            const statusConfig = {
+              Sufficient: { bg: 'bg-[#E5F7ED]', text: 'text-[#15803D]', bar: 'bg-[#22C55E]', icon: ShieldCheck },
+              'Limited Headroom': { bg: 'bg-[#FFF7E6]', text: 'text-[#B45309]', bar: 'bg-[#F59E0B]', icon: AlertTriangle },
+              Exceeded: { bg: 'bg-[#FEF2F2]', text: 'text-[#DC2626]', bar: 'bg-[#EF4444]', icon: AlertTriangle },
+            } as const;
+            const status = capacityData.status as keyof typeof statusConfig;
+            const cfg = statusConfig[status] ?? statusConfig['Sufficient'];
+            const StatusIcon = cfg.icon;
+            const utilPct = Math.min(capacityData.utilization_pct, 100);
+
+            return (
+              <div className="rounded-[20px] border border-[#ECE8F8] bg-white p-5 sm:p-6 shadow-[0_4px_16px_rgba(94,42,229,0.04)]">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EFEAFF] text-[#5E2AE5]">
+                      <Gauge className="h-4 w-4" strokeWidth={2.2} />
+                    </div>
+                    <div>
+                      <h3 className="font-display text-[14px] font-bold text-[#11111C]">Capacity Adequacy</h3>
+                      <p className="text-[12px] text-[#6E6D7A]">{capacityData.portfolio_name}</p>
+                    </div>
+                  </div>
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${cfg.bg} ${cfg.text}`}>
+                    <StatusIcon className="h-3.5 w-3.5" strokeWidth={2.2} />
+                    {capacityData.status}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 mb-4">
+                  <div className="rounded-xl bg-[#F9F7FF] p-3">
+                    <p className="text-[11px] font-semibold text-[#6E6D7A] mb-1">Allocated Capacity</p>
+                    <p className="font-display text-[18px] font-extrabold text-[#11111C] tabular-nums">{capacityData.allocated_capacity_kw.toFixed(1)} <span className="text-xs font-semibold text-[#6E6D7A]">kW</span></p>
+                  </div>
+                  <div className="rounded-xl bg-[#F9F7FF] p-3">
+                    <p className="text-[11px] font-semibold text-[#6E6D7A] mb-1">Coincident Peak</p>
+                    <p className="font-display text-[18px] font-extrabold text-[#11111C] tabular-nums">{capacityData.coincident_peak_kw.toFixed(2)} <span className="text-xs font-semibold text-[#6E6D7A]">kW</span></p>
+                  </div>
+                  <div className="rounded-xl bg-[#F9F7FF] p-3">
+                    <p className="text-[11px] font-semibold text-[#6E6D7A] mb-1">Remaining Headroom</p>
+                    <p className={`font-display text-[18px] font-extrabold tabular-nums ${capacityData.headroom_kw < 0 ? 'text-[#DC2626]' : 'text-[#11111C]'}`}>{capacityData.headroom_kw.toFixed(2)} <span className="text-xs font-semibold text-[#6E6D7A]">kW</span></p>
+                  </div>
+                  <div className="rounded-xl bg-[#F9F7FF] p-3">
+                    <p className="text-[11px] font-semibold text-[#6E6D7A] mb-1">Utilization</p>
+                    <p className="font-display text-[18px] font-extrabold text-[#11111C] tabular-nums">{capacityData.utilization_pct.toFixed(1)} <span className="text-xs font-semibold text-[#6E6D7A]">%</span></p>
+                  </div>
+                </div>
+
+                {/* Utilization Progress Bar */}
+                <div>
+                  <div className="flex justify-between text-[11px] font-semibold text-[#6E6D7A] mb-1.5">
+                    <span>Capacity Utilization</span>
+                    <span>{capacityData.utilization_pct.toFixed(1)}% of {capacityData.allocated_capacity_kw.toFixed(0)} kW</span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-[#EFEAFF]">
+                    <div
+                      className={`h-2 rounded-full transition-all ${cfg.bar}`}
+                      style={{ width: `${utilPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* Alerts */}
+                {capacityData.alerts && capacityData.alerts.length > 0 && (
+                  <div className="mt-3 space-y-1.5">
+                    {capacityData.alerts.map((alert, i) => (
+                      <div key={i} className="flex items-start gap-2 rounded-lg bg-[#FFF7E6] px-3 py-2">
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B45309]" strokeWidth={2.2} />
+                        <p className="text-[12px] font-medium text-[#92400E]">
+                          {typeof alert === 'string' ? alert : alert.message}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+        </section>
+      )}
     </div>
   );
 };

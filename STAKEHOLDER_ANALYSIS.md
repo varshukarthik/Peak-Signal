@@ -31,6 +31,7 @@ In an evaluation against Problem Statement #15, Option C scored **47.5 / 50**, o
 
 ### 2.1 Persona Definition
 * **Title:** Residential Energy & Microgrid Capacity Planner (Smart Household & Housing Cluster Manager).
+
 * **Environment:** Smart homes, multi-dwelling residential buildings, social housing estates, or residential microgrids equipped with smart meters, rooftop solar, and home battery energy storage systems (BESS).
 * **Primary Mandate:** Ensure the household or residential cluster maintains power reliability during critical daily peak demand windows (17:00–19:00 UK local time) while minimizing contracted grid connection costs and avoiding capacity breach penalties.
 

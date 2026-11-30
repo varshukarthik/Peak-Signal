@@ -11,6 +11,8 @@ import {
 } from 'recharts';
 import { ArrowRight, Play, RotateCcw, SlidersHorizontal, TrendingUp } from 'lucide-react';
 import { Card } from '../components/Card';
+import { ScenarioSelector } from '../components/ScenarioSelector';
+import { ScenarioHistory } from '../components/ScenarioHistory';
 import { extractApiError, predictDemand } from '../services/api';
 import type {
   DemandPredictionInput,
@@ -378,6 +380,10 @@ export const WhatIfSimulatorPage: React.FC = () => {
           )}
         </Card>
       </div>
+
+      {/* Residential Manager — Scenario-Based Demand Simulation & History */}
+      <ScenarioSelector />
+      <ScenarioHistory />
     </div>
   );
 };

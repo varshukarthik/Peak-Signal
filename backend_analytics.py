@@ -747,3 +747,935 @@ class AnalyticsCache:
 
 
 analytics_cache = AnalyticsCache()
+
+
+# ---------------------------------------------------------------------------
+# All 180 known household MAC IDs (sorted, deterministic fallback list)
+# ---------------------------------------------------------------------------
+_ALL_KNOWN_MAC_IDS: List[str] = [
+    "MAC000010","MAC000021","MAC000030","MAC000040","MAC000043","MAC000089",
+    "MAC000091","MAC000110","MAC000112","MAC000119","MAC000130","MAC000135",
+    "MAC000149","MAC000160","MAC000173","MAC000178","MAC000193","MAC000195",
+    "MAC000208","MAC000216","MAC000227","MAC000234","MAC000243","MAC000246",
+    "MAC000258","MAC000266","MAC000275","MAC000284","MAC000288","MAC000296",
+    "MAC000306","MAC000315","MAC000319","MAC000326","MAC000334","MAC000338",
+    "MAC000347","MAC000353","MAC000366","MAC000374","MAC000383","MAC000391",
+    "MAC000399","MAC000403","MAC000412","MAC000420","MAC000432","MAC000445",
+    "MAC000452","MAC000463","MAC000470","MAC000479","MAC000487","MAC000492",
+    "MAC000500","MAC000510","MAC000516","MAC000525","MAC000534","MAC000539",
+    "MAC000548","MAC000556","MAC000561","MAC000570","MAC000579","MAC000588",
+    "MAC000592","MAC000601","MAC000610","MAC000618","MAC000623","MAC000632",
+    "MAC000641","MAC000650","MAC000659","MAC000667","MAC000673","MAC000682",
+    "MAC000691","MAC000700","MAC000705","MAC000714","MAC000723","MAC000732",
+    "MAC000741","MAC000746","MAC000755","MAC000764","MAC000773","MAC000778",
+    "MAC000787","MAC000796","MAC000801","MAC000810","MAC000819","MAC000828",
+    "MAC000833","MAC000842","MAC000851","MAC000860","MAC000865","MAC000874",
+    "MAC000883","MAC000892","MAC000897","MAC000906","MAC000915","MAC000924",
+    "MAC000929","MAC000938","MAC000947","MAC000956","MAC000961","MAC000970",
+    "MAC001000","MAC001009","MAC001018","MAC001027","MAC001032","MAC001041",
+    "MAC001050","MAC001059","MAC001064","MAC001073","MAC001082","MAC001091",
+    "MAC001096","MAC001105","MAC001114","MAC001123","MAC001128","MAC001137",
+    "MAC001146","MAC001155","MAC001160","MAC001169","MAC001178","MAC001187",
+    "MAC001192","MAC001201","MAC001210","MAC001219","MAC001224","MAC001233",
+    "MAC001242","MAC001251","MAC001256","MAC001265","MAC001274","MAC001283",
+    "MAC001288","MAC001297","MAC001306","MAC001315","MAC001320","MAC001329",
+    "MAC001338","MAC001347","MAC001352","MAC001361","MAC001370","MAC001379",
+    "MAC001384","MAC001393","MAC001402","MAC001411","MAC001416","MAC001425",
+    "MAC001434","MAC001443","MAC001448","MAC001457","MAC005523",
+]
+
+_CSV_PATHS_FOR_HOUSEHOLDS = [
+    Path("data/processed/hourly_2013_final.csv"),
+    Path("../data/processed/hourly_2013_final.csv"),
+    Path("C:/Users/aditi/OneDrive/Desktop/Project/hourly_2013_final.csv"),
+]
+
+
+def _new_tables_init(conn: sqlite3.Connection) -> None:
+    """Add portfolio and scenario tables (idempotent + safe migrations)."""
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS household_ids (
+            household_id TEXT PRIMARY KEY,
+            acorn_group   TEXT,
+            is_tou        INTEGER
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS household_portfolios (
+            id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+            portfolio_name        TEXT    NOT NULL DEFAULT 'Default Portfolio',
+            household_count       INTEGER NOT NULL,
+            allocated_capacity_kw REAL    NOT NULL DEFAULT 50.0,
+            is_active             INTEGER NOT NULL DEFAULT 1,
+            created_at            TEXT    NOT NULL,
+            updated_at            TEXT    NOT NULL
+        )
+    """)
+    # Safe migration for existing DBs
+    cols = [r["name"] for r in conn.execute("PRAGMA table_info(household_portfolios)").fetchall()]
+    if "allocated_capacity_kw" not in cols:
+        conn.execute("ALTER TABLE household_portfolios ADD COLUMN allocated_capacity_kw REAL NOT NULL DEFAULT 50.0")
+    if "is_active" not in cols:
+        conn.execute("ALTER TABLE household_portfolios ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS portfolio_households (
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            portfolio_id INTEGER NOT NULL REFERENCES household_portfolios(id) ON DELETE CASCADE,
+            household_id TEXT    NOT NULL,
+            added_at     TEXT    NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE INDEX IF NOT EXISTS idx_portfolio_households
+        ON portfolio_households(portfolio_id)
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS scenario_runs (
+            id                       INTEGER PRIMARY KEY AUTOINCREMENT,
+            portfolio_id             INTEGER,
+            scenario_name            TEXT    NOT NULL,
+            scenario_type            TEXT    NOT NULL,
+            baseline_prediction      REAL    NOT NULL,
+            scenario_prediction      REAL    NOT NULL,
+            absolute_difference      REAL    NOT NULL,
+            percentage_difference    REAL    NOT NULL,
+            is_peak_period           INTEGER NOT NULL DEFAULT 0,
+            is_festival_adjustment   INTEGER NOT NULL DEFAULT 0,
+            festival_note            TEXT,
+            scenario_parameters_json TEXT    NOT NULL DEFAULT '{}',
+            result_metadata_json     TEXT    NOT NULL DEFAULT '{}',
+            created_at               TEXT    NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS household_hourly_profile (
+            household_id TEXT    NOT NULL,
+            hour         INTEGER NOT NULL,
+            mean_kwh     REAL    NOT NULL,
+            max_kwh      REAL    NOT NULL,
+            PRIMARY KEY (household_id, hour)
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS household_peak_stats (
+            household_id         TEXT PRIMARY KEY,
+            acorn_group          TEXT NOT NULL,
+            is_tou               INTEGER NOT NULL,
+            overall_mean_kwh     REAL NOT NULL,
+            peak_hour_mean_kwh   REAL NOT NULL,
+            max_kwh              REAL NOT NULL
+        )
+    """)
+
+
+# Extend init_db to create new tables
+_original_init_db = init_db
+
+
+def init_db() -> None:  # type: ignore[no-redef]
+    """Initialize all SQLite tables (original + portfolio/scenario)."""
+    _original_init_db()
+    conn = _get_conn()
+    try:
+        conn.execute("PRAGMA journal_mode=WAL;")
+        _new_tables_init(conn)
+        conn.commit()
+    finally:
+        conn.close()
+    seed_household_ids()
+    seed_household_profiles()
+
+
+# ---------------------------------------------------------------------------
+# Household ID seeding
+# ---------------------------------------------------------------------------
+def seed_household_ids() -> None:
+    """Populate household_ids table from CSV or fallback list (idempotent)."""
+    conn = _get_conn()
+    try:
+        count = conn.execute("SELECT COUNT(*) AS cnt FROM household_ids").fetchone()["cnt"]
+        if count > 0:
+            return  # Already seeded
+    finally:
+        conn.close()
+
+    # Try reading from CSV
+    rows: List[tuple] = []
+    for csv_path in _CSV_PATHS_FOR_HOUSEHOLDS:
+        if csv_path.exists():
+            try:
+                df = pd.read_csv(
+                    csv_path,
+                    usecols=["household", "acorn_group", "is_tou"],
+                    dtype={"household": "category", "acorn_group": "category", "is_tou": "int8"},
+                )
+                uniq = df.drop_duplicates("household").sort_values("household")
+                rows = [
+                    (str(r["household"]), str(r["acorn_group"]), int(r["is_tou"]))
+                    for _, r in uniq.iterrows()
+                ]
+                break
+            except Exception as exc:
+                print(f"[seed_household_ids] CSV parse error at {csv_path}: {exc}")
+
+    # Fallback to hardcoded list
+    if not rows:
+        rows = [(mac_id, "Unknown", 0) for mac_id in sorted(_ALL_KNOWN_MAC_IDS)]
+
+    conn = _get_conn()
+    try:
+        conn.executemany(
+            "INSERT OR IGNORE INTO household_ids (household_id, acorn_group, is_tou) VALUES (?, ?, ?)",
+            rows,
+        )
+        conn.commit()
+        print(f"[seed_household_ids] Seeded {len(rows)} household IDs.")
+    finally:
+        conn.close()
+
+
+def seed_household_profiles() -> None:
+    """Precompute household diurnal profiles and peak statistics from CSV (idempotent)."""
+    conn = _get_conn()
+    try:
+        c1 = conn.execute("SELECT COUNT(*) AS cnt FROM household_hourly_profile").fetchone()["cnt"]
+        c2 = conn.execute("SELECT COUNT(*) AS cnt FROM household_peak_stats").fetchone()["cnt"]
+        if c1 >= 4320 and c2 >= 180:
+            return
+    finally:
+        conn.close()
+
+    csv_path = None
+    for p in _CSV_PATHS_FOR_HOUSEHOLDS:
+        if p.exists():
+            csv_path = p
+            break
+
+    if not csv_path:
+        return
+
+    try:
+        df = pd.read_csv(
+            csv_path,
+            usecols=["household", "timestamp", "kwh", "acorn_group", "is_tou"],
+            dtype={"household": "category", "kwh": "float32", "acorn_group": "category", "is_tou": "int8"},
+        )
+        df["timestamp"] = pd.to_datetime(df["timestamp"])
+        df["hour"] = df["timestamp"].dt.hour
+        df["is_peak"] = df["hour"].isin([17, 18, 19]).astype(int)
+
+        prof = df.groupby(["household", "hour"], as_index=False, observed=False).agg(
+            mean_kwh=("kwh", "mean"),
+            max_kwh=("kwh", "max"),
+        )
+        prof_rows = [
+            (str(r["household"]), int(r["hour"]), round(float(r["mean_kwh"]), 4), round(float(r["max_kwh"]), 4))
+            for _, r in prof.iterrows()
+        ]
+
+        meta = df.drop_duplicates("household")[["household", "acorn_group", "is_tou"]]
+        overall = df.groupby("household", as_index=False, observed=False).agg(
+            overall_mean_kwh=("kwh", "mean"),
+            max_kwh=("kwh", "max"),
+        )
+        peak = df[df["is_peak"] == 1].groupby("household", as_index=False, observed=False).agg(
+            peak_hour_mean_kwh=("kwh", "mean")
+        )
+        merged = meta.merge(overall, on="household").merge(peak, on="household")
+        stats_rows = [
+            (
+                str(r["household"]),
+                str(r["acorn_group"]),
+                int(r["is_tou"]),
+                round(float(r["overall_mean_kwh"]), 4),
+                round(float(r["peak_hour_mean_kwh"]), 4),
+                round(float(r["max_kwh"]), 4),
+            )
+            for _, r in merged.iterrows()
+        ]
+
+        conn = _get_conn()
+        try:
+            conn.executemany("INSERT OR REPLACE INTO household_hourly_profile VALUES (?, ?, ?, ?)", prof_rows)
+            conn.executemany("INSERT OR REPLACE INTO household_peak_stats VALUES (?, ?, ?, ?, ?, ?)", stats_rows)
+            conn.commit()
+            print(f"[seed_household_profiles] Seeded {len(prof_rows)} profiles and {len(stats_rows)} stats.")
+        finally:
+            conn.close()
+    except Exception as e:
+        print(f"[seed_household_profiles] Seeding error: {e}")
+
+
+# ---------------------------------------------------------------------------
+# Portfolio DB helpers
+# ---------------------------------------------------------------------------
+def get_all_household_ids() -> List[str]:
+    conn = _get_conn()
+    try:
+        rows = conn.execute("SELECT household_id FROM household_ids ORDER BY household_id").fetchall()
+        return [r["household_id"] for r in rows]
+    finally:
+        conn.close()
+
+
+def get_available_households_metadata() -> List[Dict[str, Any]]:
+    """Returns all available households with demographic segment and tariff type."""
+    conn = _get_conn()
+    try:
+        rows = conn.execute(
+            "SELECT household_id, acorn_group, is_tou FROM household_ids ORDER BY household_id"
+        ).fetchall()
+        return [
+            {
+                "household_id": str(r["household_id"]),
+                "acorn_group": str(r["acorn_group"]) if r["acorn_group"] else "Unknown",
+                "is_tou": int(r["is_tou"]) if r["is_tou"] is not None else 0,
+            }
+            for r in rows
+        ]
+    finally:
+        conn.close()
+
+
+def get_total_household_count() -> int:
+    conn = _get_conn()
+    try:
+        row = conn.execute("SELECT COUNT(*) AS cnt FROM household_ids").fetchone()
+        return int(row["cnt"]) if row else 0
+    finally:
+        conn.close()
+
+
+def get_all_portfolios() -> List[Dict[str, Any]]:
+    """Returns all saved portfolios with capacity and active status."""
+    conn = _get_conn()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM household_portfolios ORDER BY updated_at DESC"
+        ).fetchall()
+        result = []
+        for r in rows:
+            pid = int(r["id"])
+            hh_count = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM portfolio_households WHERE portfolio_id = ?",
+                (pid,),
+            ).fetchone()["cnt"]
+            result.append({
+                "id": pid,
+                "portfolio_name": r["portfolio_name"],
+                "household_count": int(hh_count),
+                "allocated_capacity_kw": float(r["allocated_capacity_kw"]) if "allocated_capacity_kw" in r.keys() and r["allocated_capacity_kw"] is not None else 50.0,
+                "is_active": bool(r["is_active"]) if "is_active" in r.keys() and r["is_active"] is not None else True,
+                "created_at": r["created_at"],
+                "updated_at": r["updated_at"],
+            })
+        return result
+    finally:
+        conn.close()
+
+
+def set_active_portfolio(portfolio_id: int) -> bool:
+    """Switches the active portfolio."""
+    conn = _get_conn()
+    try:
+        exists = conn.execute("SELECT id FROM household_portfolios WHERE id = ?", (portfolio_id,)).fetchone()
+        if not exists:
+            return False
+        conn.execute("UPDATE household_portfolios SET is_active = 0")
+        conn.execute("UPDATE household_portfolios SET is_active = 1 WHERE id = ?", (portfolio_id,))
+        conn.commit()
+        return True
+    finally:
+        conn.close()
+
+
+def delete_portfolio(portfolio_id: int) -> bool:
+    """Deletes a portfolio and all its household mappings."""
+    conn = _get_conn()
+    try:
+        cur = conn.execute("DELETE FROM household_portfolios WHERE id = ?", (portfolio_id,))
+        conn.execute("DELETE FROM portfolio_households WHERE portfolio_id = ?", (portfolio_id,))
+        conn.commit()
+        # If deleted active portfolio, activate most recent remaining
+        rem = conn.execute("SELECT id FROM household_portfolios ORDER BY updated_at DESC LIMIT 1").fetchone()
+        if rem:
+            conn.execute("UPDATE household_portfolios SET is_active = 1 WHERE id = ?", (rem["id"],))
+            conn.commit()
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def get_active_portfolio() -> Optional[Dict[str, Any]]:
+    conn = _get_conn()
+    try:
+        row = conn.execute(
+            "SELECT * FROM household_portfolios WHERE is_active = 1 ORDER BY updated_at DESC LIMIT 1"
+        ).fetchone()
+        if row is None:
+            row = conn.execute(
+                "SELECT * FROM household_portfolios ORDER BY updated_at DESC LIMIT 1"
+            ).fetchone()
+        if row is None:
+            return None
+        portfolio_id = int(row["id"])
+        hh_rows = conn.execute(
+            "SELECT household_id FROM portfolio_households WHERE portfolio_id = ? ORDER BY household_id",
+            (portfolio_id,),
+        ).fetchall()
+        cap = float(row["allocated_capacity_kw"]) if "allocated_capacity_kw" in row.keys() and row["allocated_capacity_kw"] is not None else 50.0
+        return {
+            "id": portfolio_id,
+            "portfolio_name": row["portfolio_name"],
+            "household_count": int(row["household_count"]),
+            "allocated_capacity_kw": cap,
+            "is_active": bool(row["is_active"]) if "is_active" in row.keys() and row["is_active"] is not None else True,
+            "household_ids": [r["household_id"] for r in hh_rows],
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+        }
+    finally:
+        conn.close()
+
+
+def create_portfolio(
+    name: str,
+    count: int,
+    household_ids: List[str],
+    capacity_kw: float = 50.0,
+) -> Dict[str, Any]:
+    now = datetime.now(timezone.utc).isoformat()
+    conn = _get_conn()
+    try:
+        # Deactivate others so newly created becomes active
+        conn.execute("UPDATE household_portfolios SET is_active = 0")
+        cur = conn.execute(
+            """
+            INSERT INTO household_portfolios
+            (portfolio_name, household_count, allocated_capacity_kw, is_active, created_at, updated_at)
+            VALUES (?, ?, ?, 1, ?, ?)
+            """,
+            (name, count, float(capacity_kw), now, now),
+        )
+        portfolio_id = int(cur.lastrowid)
+        conn.executemany(
+            "INSERT INTO portfolio_households (portfolio_id, household_id, added_at) VALUES (?, ?, ?)",
+            [(portfolio_id, hid, now) for hid in household_ids],
+        )
+        conn.commit()
+        return {
+            "id": portfolio_id,
+            "portfolio_name": name,
+            "household_count": count,
+            "allocated_capacity_kw": float(capacity_kw),
+            "is_active": True,
+            "household_ids": household_ids,
+            "created_at": now,
+            "updated_at": now,
+        }
+    finally:
+        conn.close()
+
+
+def update_portfolio(
+    portfolio_id: int,
+    name: str,
+    count: int,
+    household_ids: List[str],
+    capacity_kw: Optional[float] = None,
+) -> Optional[Dict[str, Any]]:
+    now = datetime.now(timezone.utc).isoformat()
+    conn = _get_conn()
+    try:
+        row = conn.execute("SELECT * FROM household_portfolios WHERE id = ?", (portfolio_id,)).fetchone()
+        if row is None:
+            return None
+        current_cap = float(row["allocated_capacity_kw"]) if "allocated_capacity_kw" in row.keys() and row["allocated_capacity_kw"] is not None else 50.0
+        final_cap = float(capacity_kw) if capacity_kw is not None else current_cap
+
+        conn.execute(
+            """
+            UPDATE household_portfolios
+            SET portfolio_name = ?, household_count = ?, allocated_capacity_kw = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (name, count, final_cap, now, portfolio_id),
+        )
+        conn.execute("DELETE FROM portfolio_households WHERE portfolio_id = ?", (portfolio_id,))
+        conn.executemany(
+            "INSERT INTO portfolio_households (portfolio_id, household_id, added_at) VALUES (?, ?, ?)",
+            [(portfolio_id, hid, now) for hid in household_ids],
+        )
+        conn.commit()
+        return {
+            "id": portfolio_id,
+            "portfolio_name": name,
+            "household_count": count,
+            "allocated_capacity_kw": final_cap,
+            "household_ids": household_ids,
+            "updated_at": now,
+        }
+    finally:
+        conn.close()
+
+
+def get_portfolio_capacity_adequacy(portfolio_id: Optional[int] = None) -> Dict[str, Any]:
+    """
+    Calculates residential portfolio capacity adequacy:
+    - Headroom H = C - P (kW)
+    - Utilization U = (P / C) * 100 (%)
+    - Status: Sufficient / Limited Headroom / Exceeded
+    - Units: kWh for hourly energy; kW for hourly average power.
+    """
+    portfolio = get_active_portfolio() if portfolio_id is None else None
+    if portfolio_id is not None:
+        conn = _get_conn()
+        try:
+            row = conn.execute("SELECT * FROM household_portfolios WHERE id = ?", (portfolio_id,)).fetchone()
+            if row:
+                hh_rows = conn.execute(
+                    "SELECT household_id FROM portfolio_households WHERE portfolio_id = ?",
+                    (portfolio_id,),
+                ).fetchall()
+                portfolio = {
+                    "id": int(row["id"]),
+                    "portfolio_name": row["portfolio_name"],
+                    "household_count": int(row["household_count"]),
+                    "allocated_capacity_kw": float(row["allocated_capacity_kw"] or 50.0),
+                    "household_ids": [r["household_id"] for r in hh_rows],
+                }
+        finally:
+            conn.close()
+
+    total_avail = get_total_household_count() or 180
+    monitored_count = portfolio["household_count"] if portfolio else total_avail
+    allocated_cap = portfolio["allocated_capacity_kw"] if portfolio else 50.0
+    p_name = portfolio["portfolio_name"] if portfolio else "All Households"
+    h_ids = portfolio["household_ids"] if portfolio and portfolio.get("household_ids") else get_all_household_ids()
+
+    # Calculate coincident peak for this specific portfolio from household_peak_stats
+    conn = _get_conn()
+    try:
+        placeholders = ",".join("?" for _ in h_ids)
+        row = conn.execute(
+            f"SELECT COALESCE(SUM(peak_hour_mean_kwh), 0) AS peak_sum, COALESCE(AVG(peak_hour_mean_kwh), 0) AS peak_avg FROM household_peak_stats WHERE household_id IN ({placeholders})",
+            h_ids,
+        ).fetchone()
+        coincident_peak_kw = round(float(row["peak_sum"]), 2)
+        if coincident_peak_kw == 0.0:
+            # Fallback scaling if stats not yet seeded
+            coincident_peak_kw = round(0.7264 * monitored_count, 2)
+
+        per_hh_peak_avg_kw = round(float(row["peak_avg"]) if row["peak_avg"] else (coincident_peak_kw / max(1, monitored_count)), 3)
+
+        headroom_kw = round(allocated_cap - coincident_peak_kw, 2)
+        utilization_pct = round((coincident_peak_kw / allocated_cap * 100), 1) if allocated_cap > 0 else 100.0
+
+        if coincident_peak_kw > allocated_cap:
+            status = "Exceeded"
+            status_desc = f"Capacity Exceeded — Peak demand ({coincident_peak_kw} kW) exceeds allocated capacity ({allocated_cap} kW) by {abs(headroom_kw)} kW."
+        elif utilization_pct >= 85.0:
+            status = "Limited Headroom"
+            status_desc = f"Limited Headroom — Portfolio utilizes {utilization_pct}% of allocated {allocated_cap} kW capacity."
+        else:
+            status = "Sufficient"
+            status_desc = f"Sufficient Capacity — {headroom_kw} kW headroom remaining ({utilization_pct}% utilization)."
+
+        alerts = []
+        if status == "Exceeded":
+            alerts.append({
+                "severity": "Critical",
+                "type": "capacity_exceeded",
+                "message": f"Coincident peak demand ({coincident_peak_kw} kW) exceeds the configured capacity limit of {allocated_cap} kW.",
+                "remedy": "Consider demand response curtailment or expanding allocated microgrid capacity."
+            })
+        elif status == "Limited Headroom":
+            alerts.append({
+                "severity": "Warning",
+                "type": "limited_headroom",
+                "message": f"Peak demand utilization is at {utilization_pct}%, leaving only {headroom_kw} kW of safety headroom.",
+                "remedy": "Monitor evening ramp-up between 17:00 and 19:00 closely."
+            })
+
+        return {
+            "portfolio_id": portfolio["id"] if portfolio else None,
+            "portfolio_name": p_name,
+            "monitored_households": monitored_count,
+            "total_available": total_avail,
+            "coverage_pct": round((monitored_count / total_avail) * 100, 1),
+            "allocated_capacity_kw": allocated_cap,
+            "coincident_peak_kw": coincident_peak_kw,
+            "per_hh_peak_avg_kw": per_hh_peak_avg_kw,
+            "headroom_kw": headroom_kw,
+            "utilization_pct": utilization_pct,
+            "status": status,
+            "status_description": status_desc,
+            "alerts": alerts,
+            "measurement_note": "Energy is recorded in 1-hour kWh intervals. For a 1-hour interval, 1 kWh of electrical energy corresponds to 1 kW of average power draw.",
+        }
+    finally:
+        conn.close()
+
+
+def get_portfolio_peak_contributors(portfolio_id: Optional[int] = None, limit: int = 15) -> Dict[str, Any]:
+    """
+    Ranks individual households in the active portfolio by their contribution to the coincident peak period (17:00–19:00).
+    """
+    portfolio = get_active_portfolio() if portfolio_id is None else None
+    if portfolio_id is not None:
+        conn = _get_conn()
+        try:
+            row = conn.execute("SELECT * FROM household_portfolios WHERE id = ?", (portfolio_id,)).fetchone()
+            if row:
+                hh_rows = conn.execute("SELECT household_id FROM portfolio_households WHERE portfolio_id = ?", (portfolio_id,)).fetchall()
+                portfolio = {"id": int(row["id"]), "household_ids": [r["household_id"] for r in hh_rows], "household_count": int(row["household_count"])}
+        finally:
+            conn.close()
+
+    h_ids = portfolio["household_ids"] if portfolio and portfolio.get("household_ids") else get_all_household_ids()
+
+    conn = _get_conn()
+    try:
+        placeholders = ",".join("?" for _ in h_ids)
+        total_peak_row = conn.execute(
+            f"SELECT COALESCE(SUM(peak_hour_mean_kwh), 0) AS total_peak FROM household_peak_stats WHERE household_id IN ({placeholders})",
+            h_ids,
+        ).fetchone()
+        portfolio_total_peak = float(total_peak_row["total_peak"]) or 1.0
+
+        rows = conn.execute(
+            f"""
+            SELECT household_id, acorn_group, is_tou, overall_mean_kwh, peak_hour_mean_kwh, max_kwh
+            FROM household_peak_stats
+            WHERE household_id IN ({placeholders})
+            ORDER BY peak_hour_mean_kwh DESC
+            LIMIT ?
+            """,
+            h_ids + [limit],
+        ).fetchall()
+
+        contributors = []
+        for rank, r in enumerate(rows, 1):
+            pk = float(r["peak_hour_mean_kwh"])
+            ov = float(r["overall_mean_kwh"])
+            share = round((pk / portfolio_total_peak) * 100, 2)
+            ratio = round(pk / ov, 2) if ov > 0 else 1.0
+            contributors.append({
+                "rank": rank,
+                "household_id": r["household_id"],
+                "acorn_group": r["acorn_group"],
+                "tariff": "Dynamic ToU" if r["is_tou"] == 1 else "Standard Flat",
+                "peak_draw_kw": round(pk, 3),
+                "overall_mean_kw": round(ov, 3),
+                "max_observed_kw": round(float(r["max_kwh"]), 3),
+                "peak_to_average_ratio": ratio,
+                "portfolio_peak_share_pct": share,
+            })
+
+        top_share = round(sum(c["portfolio_peak_share_pct"] for c in contributors[:5]), 1)
+        insights = [
+            f"UK Peak Period (17:00–19:00) drives the highest coincident stress across the {len(h_ids)} portfolio households.",
+            f"The top 5 peak-demand households contribute {top_share}% of the total portfolio peak demand.",
+            f"{contributors[0]['household_id']} is the highest single peak contributor at {contributors[0]['peak_draw_kw']} kW average draw ({contributors[0]['portfolio_peak_share_pct']}% of portfolio).",
+        ] if contributors else ["No household statistics available."]
+
+        return {
+            "portfolio_household_count": len(h_ids),
+            "portfolio_coincident_peak_kw": round(portfolio_total_peak, 2),
+            "portfolio_name": portfolio.get("portfolio_name", "Active Portfolio") if portfolio else "All Households",
+            "total_households": len(h_ids),
+            "portfolio_peak_kw": round(portfolio_total_peak, 2),
+            "contributors": contributors,
+            "top_contributors": contributors,
+            "insights": insights,
+        }
+    finally:
+        conn.close()
+
+
+def get_household_demand_profile(household_id: str, portfolio_id: Optional[int] = None) -> Dict[str, Any]:
+    """
+    Returns the 24-hour diurnal load curve for an individual household alongside the portfolio average.
+    """
+    conn = _get_conn()
+    try:
+        # 1. Individual household hourly curve
+        rows = conn.execute(
+            "SELECT hour, mean_kwh, max_kwh FROM household_hourly_profile WHERE household_id = ? ORDER BY hour",
+            (household_id,),
+        ).fetchall()
+        if not rows:
+            return {"found": False, "error": f"Household {household_id} not found."}
+
+        stats_row = conn.execute(
+            "SELECT * FROM household_peak_stats WHERE household_id = ?",
+            (household_id,),
+        ).fetchone()
+
+        # 2. Portfolio mean hourly curve
+        portfolio = get_active_portfolio() if portfolio_id is None else None
+        h_ids = portfolio["household_ids"] if portfolio and portfolio.get("household_ids") else get_all_household_ids()
+        placeholders = ",".join("?" for _ in h_ids)
+
+        port_rows = conn.execute(
+            f"SELECT hour, AVG(mean_kwh) AS port_mean FROM household_hourly_profile WHERE household_id IN ({placeholders}) GROUP BY hour ORDER BY hour",
+            h_ids,
+        ).fetchall()
+        port_means = {int(r["hour"]): round(float(r["port_mean"]), 4) for r in port_rows}
+
+        hourly_series = []
+        for r in rows:
+            h = int(r["hour"])
+            hh_mean = round(float(r["mean_kwh"]), 4)
+            p_mean = port_means.get(h, hh_mean)
+            hourly_series.append({
+                "hour": h,
+                "label": f"{h:02d}:00",
+                "household_kwh": hh_mean,
+                "portfolio_avg_kwh": p_mean,
+                "is_peak": h in [17, 18, 19],
+            })
+
+        hh_overall = float(stats_row["overall_mean_kwh"]) if stats_row else 0.5
+        hh_peak = float(stats_row["peak_hour_mean_kwh"]) if stats_row else 0.7
+        hh_max = float(stats_row["max_kwh"]) if stats_row else 1.0
+        hh_peak_hour = int(stats_row["peak_hour"]) if stats_row and "peak_hour" in stats_row.keys() else 18
+        port_overall = sum(port_means.values()) / max(1, len(port_means))
+
+        # Classification
+        if hh_overall > port_overall * 1.15:
+            vs_portfolio = "Higher"
+        elif hh_overall < port_overall * 0.85:
+            vs_portfolio = "Lower"
+        else:
+            vs_portfolio = "Similar"
+
+        is_peak_contributor = hh_peak > hh_overall * 1.4
+        hh_values = [float(r["mean_kwh"]) for r in rows]
+        demand_pattern = "Variable" if (max(hh_values) - min(hh_values)) > hh_overall else "Consistent"
+
+        classifications = []
+        if hh_overall > port_overall * 1.15:
+            classifications.append("Higher than Portfolio Average")
+        elif hh_overall < port_overall * 0.85:
+            classifications.append("Lower than Portfolio Average")
+        else:
+            classifications.append("Representative Consumption")
+        if is_peak_contributor:
+            classifications.append("High Peak Contributor")
+        else:
+            classifications.append("Flat Load Profile")
+
+        return {
+            "found": True,
+            "household_id": household_id,
+            "acorn_group": str(stats_row["acorn_group"]) if stats_row else "Unknown",
+            "tariff": "Dynamic ToU" if stats_row and stats_row["is_tou"] == 1 else "Standard Flat",
+            "stats": {
+                "daily_mean_kwh": round(hh_overall, 4),
+                "peak_hour": hh_peak_hour,
+                "peak_kwh": round(hh_peak, 4),
+                "peak_to_mean_ratio": round(hh_peak / hh_overall, 2) if hh_overall > 0 else 1.0,
+            },
+            "classification": {
+                "vs_portfolio": vs_portfolio,
+                "is_peak_contributor": is_peak_contributor,
+                "demand_pattern": demand_pattern,
+            },
+            # Legacy flat fields preserved for compatibility
+            "overall_mean_kw": round(hh_overall, 3),
+            "peak_hour_mean_kw": round(hh_peak, 3),
+            "max_observed_kw": round(hh_max, 3),
+            "portfolio_mean_kw": round(port_overall, 3),
+            "classifications": classifications,
+            "hourly_profile": hourly_series,
+        }
+    finally:
+        conn.close()
+
+
+def generate_capacity_planning_report(portfolio_id: Optional[int] = None) -> Dict[str, Any]:
+    """Compiles an executive residential portfolio capacity planning report."""
+    adequacy = get_portfolio_capacity_adequacy(portfolio_id)
+    contributors = get_portfolio_peak_contributors(portfolio_id, limit=10)
+    conn = _get_conn()
+    try:
+        # Load 5 latest scenario runs for context
+        runs = conn.execute(
+            "SELECT * FROM scenario_runs ORDER BY id DESC LIMIT 5"
+        ).fetchall()
+        scenarios_summary = [
+            {
+                "name": r["scenario_name"],
+                "type": r["scenario_type"],
+                "baseline_kwh": round(float(r["baseline_prediction"]), 3),
+                "scenario_kwh": round(float(r["scenario_prediction"]), 3),
+                "delta_pct": round(float(r["percentage_difference"]), 1),
+                "is_illustrative": bool(r["is_festival_adjustment"]),
+            }
+            for r in runs
+        ]
+
+        return {
+            "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+            "portfolio": adequacy,
+            "peak_analysis": contributors,
+            "recent_scenarios": scenarios_summary,
+            "methodology": {
+                "dataset": "London Smart Meter Trial (180 residential households, 2013)",
+                "interval": "Hourly energy observations (kWh) treated as average power (kW) over the 1-hour interval",
+                "peak_definition": "UK local clock hours 17:00–19:00 (5:00–8:00 PM)",
+                "coincident_aggregation": "Calculated by summing simultaneous demands at identical clock timestamps, preventing non-coincident peak inflation",
+            },
+        }
+    finally:
+        conn.close()
+
+
+def get_portfolio_insights(portfolio_id: Optional[int] = None) -> Dict[str, Any]:
+    """
+    Returns aggregate demand analytics scaled to the configured portfolio size.
+    Uses explorer_agg (all households) and applies a ratio = portfolio_count / total_households.
+    """
+    total_available = get_total_household_count() or 180
+
+    portfolio = get_active_portfolio() if portfolio_id is None else None
+    if portfolio_id is not None:
+        conn = _get_conn()
+        try:
+            row = conn.execute("SELECT * FROM household_portfolios WHERE id = ?", (portfolio_id,)).fetchone()
+            portfolio = dict(row) if row else None
+        finally:
+            conn.close()
+
+    monitored = portfolio["household_count"] if portfolio else total_available
+    ratio = monitored / total_available if total_available > 0 else 1.0
+    coverage_pct = round(ratio * 100, 1)
+
+    conn = _get_conn()
+    try:
+        # Aggregate peak-period (17-19h) mean per household from explorer_agg
+        peak_row = conn.execute(
+            "SELECT SUM(sum_kwh)/SUM(row_count) AS peak_avg FROM explorer_agg WHERE is_peak = 1"
+        ).fetchone()
+        per_hh_peak_avg = round(float(peak_row["peak_avg"] or 0.0), 4)
+
+        # Estimated aggregate peak = per-household avg * monitored count
+        est_aggregate_peak = round(per_hh_peak_avg * monitored, 2)
+
+        # Daily mean per household (all hours)
+        daily_row = conn.execute(
+            "SELECT SUM(sum_kwh)/SUM(row_count) AS daily_avg FROM explorer_agg"
+        ).fetchone()
+        per_hh_daily_avg = round(float(daily_row["daily_avg"] or 0.0), 4)
+
+        insights = [
+            f"Portfolio covers {monitored} of {total_available} available households ({coverage_pct}%).",
+            f"Per-household peak-period average: {per_hh_peak_avg} kWh (UK peak 17:00–19:00).",
+            f"Estimated aggregate portfolio peak: {est_aggregate_peak} kWh across {monitored} households.",
+            f"Per-household overall mean consumption: {per_hh_daily_avg} kWh/hour.",
+        ]
+
+        return {
+            "monitored_households": monitored,
+            "total_available": total_available,
+            "coverage_pct": coverage_pct,
+            "per_hh_peak_avg_kwh": per_hh_peak_avg,
+            "est_aggregate_peak_kwh": est_aggregate_peak,
+            "per_hh_daily_avg_kwh": per_hh_daily_avg,
+            "insights": insights,
+            "portfolio_name": portfolio["portfolio_name"] if portfolio else "All Households",
+        }
+    finally:
+        conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Scenario run DB helpers
+# ---------------------------------------------------------------------------
+def save_scenario_run(
+    scenario_name: str,
+    scenario_type: str,
+    baseline_prediction: float,
+    scenario_prediction: float,
+    is_peak_period: bool,
+    is_festival_adjustment: bool,
+    festival_note: Optional[str],
+    scenario_parameters: Dict[str, Any],
+    result_metadata: Dict[str, Any],
+    portfolio_id: Optional[int] = None,
+) -> int:
+    abs_diff = round(scenario_prediction - baseline_prediction, 4)
+    pct_diff = round((abs_diff / baseline_prediction * 100), 2) if baseline_prediction != 0 else 0.0
+    now = datetime.now(timezone.utc).isoformat()
+    conn = _get_conn()
+    try:
+        cur = conn.execute(
+            """
+            INSERT INTO scenario_runs (
+                portfolio_id, scenario_name, scenario_type,
+                baseline_prediction, scenario_prediction,
+                absolute_difference, percentage_difference,
+                is_peak_period, is_festival_adjustment, festival_note,
+                scenario_parameters_json, result_metadata_json, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                portfolio_id, scenario_name, scenario_type,
+                float(baseline_prediction), float(scenario_prediction),
+                abs_diff, pct_diff,
+                1 if is_peak_period else 0,
+                1 if is_festival_adjustment else 0,
+                festival_note,
+                json.dumps(scenario_parameters),
+                json.dumps(result_metadata),
+                now,
+            ),
+        )
+        conn.commit()
+        return int(cur.lastrowid)
+    finally:
+        conn.close()
+
+
+def get_scenario_history(limit: int = 50, offset: int = 0) -> Dict[str, Any]:
+    conn = _get_conn()
+    try:
+        total = int(conn.execute("SELECT COUNT(*) AS cnt FROM scenario_runs").fetchone()["cnt"])
+        rows = conn.execute(
+            "SELECT * FROM scenario_runs ORDER BY id DESC LIMIT ? OFFSET ?",
+            (limit, offset),
+        ).fetchall()
+        records = []
+        for r in rows:
+            records.append({
+                "id": int(r["id"]),
+                "portfolio_id": r["portfolio_id"],
+                "scenario_name": r["scenario_name"],
+                "scenario_type": r["scenario_type"],
+                "baseline_prediction": round(float(r["baseline_prediction"]), 4),
+                "scenario_prediction": round(float(r["scenario_prediction"]), 4),
+                "absolute_difference": round(float(r["absolute_difference"]), 4),
+                "percentage_difference": round(float(r["percentage_difference"]), 2),
+                "is_peak_period": bool(r["is_peak_period"]),
+                "is_festival_adjustment": bool(r["is_festival_adjustment"]),
+                "festival_note": r["festival_note"],
+                "scenario_parameters": json.loads(r["scenario_parameters_json"]),
+                "result_metadata": json.loads(r["result_metadata_json"]),
+                "created_at": r["created_at"],
+            })
+        return {"total": total, "records": records}
+    finally:
+        conn.close()
+
+
+def delete_scenario_run(run_id: int) -> bool:
+    conn = _get_conn()
+    try:
+        cur = conn.execute("DELETE FROM scenario_runs WHERE id = ?", (run_id,))
+        conn.commit()
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
