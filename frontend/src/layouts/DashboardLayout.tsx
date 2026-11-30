@@ -5,20 +5,13 @@ import {
   BarChart3,
   Bell,
   BrainCircuit,
-  ChevronDown,
-  ChevronUp,
-  Eye,
   FileDown,
   Flame,
   History,
   Info,
   RefreshCw,
-  Sparkles,
-  Zap,
 } from 'lucide-react';
 import { getHealth, getModelInfo, getPeakLoadAnalytics } from '../services/api';
-import { ElectricGrid3DBackground } from '../components/ElectricGrid3DBackground';
-import { ElectricCursorOverlay } from '../components/ElectricCursorOverlay';
 
 const TOP_TABS = [
   {
@@ -73,13 +66,6 @@ export const DashboardLayout: React.FC = () => {
   const [alerts, setAlerts] = useState<
     Array<{ date: string; peak_period_kwh: number; severity: string }>
   >([]);
-
-  // 3D Grid & Electric Cursor Interactive Controls
-  const [loadIntensity, setLoadIntensity] = useState<number>(1.0);
-  const [cursorElectricEnabled, setCursorElectricEnabled] = useState<boolean>(true);
-  const [cameraView, setCameraView] = useState<'horizon' | 'aerial' | 'substation'>('horizon');
-  const [dockCollapsed, setDockCollapsed] = useState<boolean>(true);
-  const [zen3DMode, setZen3DMode] = useState<boolean>(false);
 
   const location = useLocation();
   const alertsRef = useRef<HTMLDivElement>(null);
@@ -138,16 +124,6 @@ export const DashboardLayout: React.FC = () => {
 
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-[#FAF9FE] text-[#11111C]">
-      {/* Full-Bleed Interactive Three.js 3D Smart-Grid Substation & Demand Wave Background */}
-      <ElectricGrid3DBackground
-        loadIntensity={loadIntensity}
-        cursorArcsEnabled={cursorElectricEnabled}
-        cameraView={cameraView}
-      />
-
-      {/* Interactive High-Voltage Electric Lightning Cursor Overlay */}
-      <ElectricCursorOverlay enabled={cursorElectricEnabled} />
-
       {/* Soft Lavender Wave Ambient Backdrop at Top Right (Matches Screenshot) */}
       <div
         className="pointer-events-none absolute top-0 right-0 z-0 h-[420px] w-full overflow-hidden"
@@ -156,7 +132,7 @@ export const DashboardLayout: React.FC = () => {
         <svg
           viewBox="0 0 1440 420"
           fill="none"
-          xmlns="http://www.w3.org/4000/svg"
+          xmlns="http://www.w3.org/2000/svg"
           className="h-full w-full preserve-3d object-cover"
           preserveAspectRatio="none"
         >
@@ -173,8 +149,8 @@ export const DashboardLayout: React.FC = () => {
               y2="390"
               gradientUnits="userSpaceOnUse"
             >
-              <stop offset="0%" stopColor="#E6DEFF" stopOpacity="0.65" />
-              <stop offset="65%" stopColor="#EFEAFF" stopOpacity="0.32" />
+              <stop offset="0%" stopColor="#E6DEFF" stopOpacity="0.72" />
+              <stop offset="65%" stopColor="#EFEAFF" stopOpacity="0.4" />
               <stop offset="100%" stopColor="#FAF9FE" stopOpacity="0" />
             </linearGradient>
           </defs>
@@ -204,7 +180,6 @@ export const DashboardLayout: React.FC = () => {
               <Link
                 key={tab.id}
                 to={tab.to}
-                onClick={() => setZen3DMode(false)}
                 className={`rounded-full px-4 sm:px-5 py-2 text-[14px] transition-all duration-150 whitespace-nowrap shrink-0 ${
                   isActive
                     ? 'bg-[#EFEAFF] font-bold text-[#5E2AE5]'
@@ -339,7 +314,7 @@ export const DashboardLayout: React.FC = () => {
       </header>
 
       {/* Secondary Sub-Navigation Bar when inside 'Analysis' or 'Reports' */}
-      {activeTopTab.subTabs && !zen3DMode && (
+      {activeTopTab.subTabs && (
         <div className="no-print relative z-20 mx-auto max-w-[1320px] px-5 sm:px-8 pt-1 pb-2">
           <div className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-[#ECE8F8] bg-white p-1.5 shadow-2xs">
             {activeTopTab.subTabs.map(({ to, label, icon: Icon }) => {
@@ -363,107 +338,10 @@ export const DashboardLayout: React.FC = () => {
         </div>
       )}
 
-      {/* Main Content Container (Can be hidden temporarily via 3D Grid Inspect Zen Mode in bottom dock) */}
-      <main
-        className={`relative z-10 mx-auto max-w-[1320px] px-5 pt-4 pb-20 sm:px-8 transition-opacity duration-300 ${
-          zen3DMode ? 'pointer-events-none opacity-0' : 'opacity-100'
-        }`}
-      >
+      {/* Main Content Container */}
+      <main className="relative z-10 mx-auto max-w-[1320px] px-5 pt-4 pb-14 sm:px-8">
         <Outlet context={{ refreshTick, apiOnline, isDark: false }} />
       </main>
-
-      {/* Compact Collapsible Bottom-Center 3D Grid & Electric Cursor Control Dock (Zero backdrop-filter over WebGL) */}
-      <div
-        className="no-print fixed bottom-3 left-1/2 z-40 -translate-x-1/2 flex flex-col items-center"
-        style={{ maxWidth: 'min(820px, 94vw)' }}
-      >
-        <button
-          type="button"
-          onClick={() => setDockCollapsed((c) => !c)}
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#E2DAF8] bg-white px-3.5 py-1 text-[11px] font-bold text-[#5E2AE5] shadow-[0_4px_14px_rgba(94,42,229,0.12)] transition-transform hover:scale-105 whitespace-nowrap shrink-0"
-        >
-          <Zap className="h-3 w-3" strokeWidth={2.3} />
-          <span>3D Smart Grid &amp; Electric Cursor</span>
-          {dockCollapsed ? (
-            <ChevronUp className="h-3.5 w-3.5" />
-          ) : (
-            <ChevronDown className="h-3.5 w-3.5" />
-          )}
-        </button>
-
-        {!dockCollapsed && (
-          <div className="mt-1.5 flex flex-wrap items-center justify-center gap-4 rounded-2xl border border-[#E2DAF8] bg-white px-4 py-2.5 shadow-[0_10px_30px_rgba(94,42,229,0.14)] text-xs">
-            {/* Load Frequency Slider */}
-            <div className="flex items-center gap-2.5">
-              <span className="font-bold text-[#3F3E4D] whitespace-nowrap">
-                Grid Surge
-              </span>
-              <input
-                type="range"
-                min="0.5"
-                max="2.2"
-                step="0.1"
-                value={loadIntensity}
-                onChange={(e) => setLoadIntensity(Number(e.target.value))}
-                className="w-24"
-              />
-              <span className="font-mono font-bold text-[#5E2AE5] tabular-nums">
-                {(loadIntensity * 50).toFixed(0)} Hz
-              </span>
-            </div>
-
-            <span className="h-4 w-px bg-[#ECE8F8]" aria-hidden="true" />
-
-            {/* Camera View Selector */}
-            <div className="flex items-center gap-1 rounded-xl bg-[#F5F3FB] p-1">
-              {(['horizon', 'aerial', 'substation'] as const).map((view) => (
-                <button
-                  key={view}
-                  type="button"
-                  onClick={() => setCameraView(view)}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold capitalize transition-colors whitespace-nowrap shrink-0 ${
-                    cameraView === view
-                      ? 'bg-[#5E2AE5] text-white'
-                      : 'text-[#5A5968] hover:text-[#11111C]'
-                  }`}
-                >
-                  {view}
-                </button>
-              ))}
-            </div>
-
-            <span className="h-4 w-px bg-[#ECE8F8]" aria-hidden="true" />
-
-            {/* Electric Cursor Toggle */}
-            <button
-              type="button"
-              onClick={() => setCursorElectricEnabled((e) => !e)}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 ${
-                cursorElectricEnabled
-                  ? 'bg-[#EFEAFF] text-[#5E2AE5]'
-                  : 'bg-[#F5F3FB] text-[#6E6D7A]'
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              {cursorElectricEnabled ? 'Cursor Arcs: ON' : 'Cursor Arcs: OFF'}
-            </button>
-
-            {/* Inspect 3D Canvas Zen Mode Toggle */}
-            <button
-              type="button"
-              onClick={() => setZen3DMode((z) => !z)}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 ${
-                zen3DMode
-                  ? 'bg-[#5E2AE5] text-white'
-                  : 'border border-[#E4DFF3] bg-white text-[#1D1C2B] hover:bg-[#FAF8FF]'
-              }`}
-            >
-              <Eye className="h-3.5 w-3.5" />
-              {zen3DMode ? 'Show Dashboard' : 'Inspect 3D Grid'}
-            </button>
-          </div>
-        )}
-      </div>
     </div>
   );
 };
