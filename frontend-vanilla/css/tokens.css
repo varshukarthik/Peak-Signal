@@ -1,0 +1,65 @@
+/* ============================================================================
+   PeakSignal Clarity Design Tokens ("Winter Frost + Ember")
+   Single source of truth for all colors, typography, radii, and spacing.
+   No raw hex values are permitted anywhere else in CSS or JS.
+   ============================================================================ */
+
+:root {
+  /* Typography */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Bricolage Grotesque', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Surfaces and Text */
+  --bg: #F3F6F9;
+  --card: #FFFFFF;
+  --border: #C9D3DC;
+  --border-subtle: #DCE3EA;
+  --text: #0B1722;
+  --text-2: #3F5262;
+  --tint: #E1ECF4;
+
+  /* Data Colours (consistent meaning across every page) */
+  --actual: #0B3A5C;
+  --actual-fill: rgba(11, 58, 92, 0.08);
+  --forecast: #D9480F;
+  --forecast-text: #B23A0B;
+  --forecast-fill: rgba(217, 72, 15, 0.08);
+  --compare: #0F766E;
+  --baseline: #6B7C8A;
+  --baseline-text: #4A5A68;
+  --error-direction: #475569;
+
+  /* Status Colours (good / watch / poor meaning only; always icon + word) */
+  --good: #1B7F3B;
+  --good-tint: #E4F4E9;
+  --good-text: #14602C;
+
+  --watch: #B45309;
+  --watch-tint: #FDF0DC;
+  --watch-text: #7A3A06;
+
+  --poor: #B42318;
+  --poor-tint: #FCE8E6;
+  --poor-text: #8E1B12;
+
+  /* Load-Intensity Scale (heatmaps, demand-by-hour, intensity bars) */
+  --load-offpeak: #BFD9E6;
+  --load-low: #7FB3CC;
+  --load-mid: #F0CF7A;
+  --load-high: #E8913F;
+  --load-peak: #B83A14;
+
+  /* Chart helpers derived strictly from palette tokens */
+  --peak-band: rgba(240, 207, 122, 0.24);
+  --peak-band-border: rgba(180, 83, 9, 0.35);
+  --miss-band: rgba(217, 72, 15, 0.12);
+  --grid-line: rgba(201, 211, 220, 0.55);
+  --focus-ring: rgba(11, 58, 92, 0.25);
+
+  /* Radii & Elevation (flat, restrained; popover shadow only) */
+  --radius-card: 10px;
+  --radius-control: 8px;
+  --radius-pill: 9999px;
+  --shadow-popover: 0 8px 24px rgba(11, 23, 34, 0.12);
+}
