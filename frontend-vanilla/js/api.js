@@ -1,0 +1,246 @@
+/**
+ * PeakSignal Frontend API Client
+ * Module: js/api.js
+ *
+ * Centralizes ALL backend fetch() calls, AbortController timeouts,
+ * role headers (X-User-Id / X-User-Role), and FastAPI error parsing.
+ */
+
+// Local backend URL; for production deployment change to https://peak-signal.onrender.com
+const API_BASE_URL = "http://127.0.0.1:8000";
+
+const PREDICTION_TIMEOUT_MS = 60000;
+const DEFAULT_TIMEOUT_MS = 30000;
+
+/**
+ * Read active user identity & role from localStorage for API authorization headers.
+ */
+function getActiveActor() {
+  const role = localStorage.getItem("peaksignal_role") || "planner";
+  const userId = localStorage.getItem("peaksignal_user_id") || (role === "analyst" ? "2" : "1");
+  return { userId, role };
+}
+
+/**
+ * Extract a readable message from FastAPI HTTP or network/timeout errors.
+ */
+function extractApiError(err) {
+  if (!err) return "An unexpected error occurred.";
+  if (err.name === "AbortError") {
+    return "Request timed out while waiting for the PeakSignal FastAPI server.";
+  }
+  if (err.status === 403) {
+    return err.message || "Permission denied: analyst role is read-only. Switch to planner.";
+  }
+  return err.message || `Unable to reach PeakSignal API at ${API_BASE_URL}.`;
+}
+
+/**
+ * Build a URL with query parameters, omitting null/undefined/empty values.
+ */
+function buildApiUrl(path, params) {
+  const url = new URL(`${API_BASE_URL}${path}`);
+  if (params) {
+    Object.entries(params).forEach(([key, val]) => {
+      if (val !== undefined && val !== null && val !== "") {
+        url.searchParams.set(key, String(val));
+      }
+    });
+  }
+  return url.toString();
+}
+
+/**
+ * Execute a fetch() request with AbortController timeout and JSON error handling.
+ */
+async function apiRequest(path, options = {}) {
+  const { method = "GET", params = null, body = null, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
+  const controller = new AbortController();
+  const timerId = setTimeout(() => controller.abort(), timeoutMs);
+  const actor = getActiveActor();
+
+  const headers = {
+    "Content-Type": "application/json",
+    "X-User-Id": actor.userId,
+    "X-User-Role": actor.role,
+  };
+
+  try {
+    const response = await fetch(buildApiUrl(path, params), {
+      method,
+      headers,
+      body: body !== null ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+    const text = await response.text();
+    const data = text ? JSON.parse(text) : null;
+
+    if (!response.ok) {
+      let detail = `API error (${response.status}): ${response.statusText}`;
+      if (data && typeof data.detail === "string") {
+        detail = data.detail;
+      } else if (data && Array.isArray(data.detail)) {
+        detail = data.detail.map((d) => `${(d.loc || []).join(".")}: ${d.msg}`).join("; ");
+      }
+      const err = new Error(detail);
+      err.status = response.status;
+      throw err;
+    }
+    return data;
+  } finally {
+    clearTimeout(timerId);
+  }
+}
+
+/* ---------------- Health, Users & Model Info ---------------- */
+async function getHealth() {
+  return apiRequest("/api/status");
+}
+
+async function getUsers() {
+  return apiRequest("/api/users");
+}
+
+async function getModelInfo() {
+  return apiRequest("/model-info");
+}
+
+/* ---------------- Predictions & Presets ---------------- */
+async function predictDemand(payload, options = {}) {
+  const { saveHistory = true, source = "live_forecast" } = options;
+  return apiRequest("/predict", {
+    method: "POST",
+    params: { save_history: saveHistory, source },
+    body: payload,
+    timeoutMs: PREDICTION_TIMEOUT_MS,
+  });
+}
+
+async function predictBatch(records) {
+  return apiRequest("/predict/batch", {
+    method: "POST",
+    body: { records },
+    timeoutMs: PREDICTION_TIMEOUT_MS,
+  });
+}
+
+async function getSamplePresets() {
+  const data = await apiRequest("/analytics/presets");
+  return data.presets || [];
+}
+
+/* ---------------- Historical Analytics ---------------- */
+async function getOverviewAnalytics() {
+  return apiRequest("/analytics/overview");
+}
+
+async function getExplorerAnalytics(params) {
+  return apiRequest("/analytics/explorer", { params });
+}
+
+async function getPeakLoadAnalytics(params) {
+  return apiRequest("/analytics/peak-load", { params });
+}
+
+async function getModelInsights() {
+  return apiRequest("/analytics/model-insights");
+}
+
+/* ---------------- Prediction History CRUD ---------------- */
+async function getPredictionHistory(params) {
+  return apiRequest("/predictions/history", { params });
+}
+
+async function updatePredictionActual(id, actualKwh) {
+  return apiRequest(`/predictions/history/${id}/actual`, {
+    method: "PATCH",
+    body: { actual_kwh: actualKwh },
+  });
+}
+
+async function deletePredictionRecord(id) {
+  return apiRequest(`/predictions/history/${id}`, { method: "DELETE" });
+}
+
+async function clearPredictionHistory() {
+  return apiRequest("/predictions/history", { method: "DELETE" });
+}
+
+/* ---------------- Portfolio & Capacity ---------------- */
+async function getPortfolio() {
+  return apiRequest("/api/portfolio");
+}
+
+async function getAllPortfolios() {
+  return apiRequest("/api/portfolios");
+}
+
+async function activatePortfolio(id) {
+  return apiRequest(`/api/portfolios/${id}/activate`, { method: "POST" });
+}
+
+async function deletePortfolio(id) {
+  return apiRequest(`/api/portfolios/${id}`, { method: "DELETE" });
+}
+
+async function getAvailableHouseholds() {
+  return apiRequest("/api/portfolio/available-households");
+}
+
+async function savePortfolio(name, householdCount, existingId, householdIds, allocatedCapacityKw) {
+  const payload = {
+    portfolio_name: name,
+    household_count: householdCount !== undefined ? householdCount : (householdIds ? householdIds.length : 180),
+    household_ids: householdIds || undefined,
+    allocated_capacity_kw: allocatedCapacityKw !== undefined ? allocatedCapacityKw : 50.0,
+  };
+  if (existingId) {
+    return apiRequest(`/api/portfolio/${existingId}`, { method: "PUT", body: payload });
+  }
+  return apiRequest("/api/portfolio", { method: "POST", body: payload });
+}
+
+async function getPortfolioInsights() {
+  return apiRequest("/api/portfolio/insights");
+}
+
+async function getCapacityAdequacy(portfolioId) {
+  return apiRequest("/api/portfolio/capacity", {
+    params: portfolioId ? { portfolio_id: portfolioId } : null,
+  });
+}
+
+async function getPeakContributors(portfolioId, limit = 15) {
+  return apiRequest("/api/portfolio/peak-contributors", {
+    params: { portfolio_id: portfolioId || undefined, limit },
+  });
+}
+
+async function getHouseholdDemandProfile(householdId, portfolioId) {
+  return apiRequest(`/api/portfolio/households/${encodeURIComponent(householdId)}/profile`, {
+    params: portfolioId ? { portfolio_id: portfolioId } : null,
+  });
+}
+
+async function getCapacityPlanningReport(portfolioId) {
+  return apiRequest("/api/reports/capacity-plan", {
+    params: portfolioId ? { portfolio_id: portfolioId } : null,
+  });
+}
+
+/* ---------------- Scenarios ---------------- */
+async function runScenario(req) {
+  return apiRequest("/api/scenarios/run", {
+    method: "POST",
+    body: req,
+    timeoutMs: PREDICTION_TIMEOUT_MS,
+  });
+}
+
+async function getScenarioHistory(limit = 50, offset = 0) {
+  return apiRequest("/api/scenarios/history", { params: { limit, offset } });
+}
+
+async function deleteScenarioRun(id) {
+  return apiRequest(`/api/scenarios/history/${id}`, { method: "DELETE" });
+}

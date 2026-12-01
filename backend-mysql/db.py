@@ -1,0 +1,1033 @@
+"""
+PeakSignal MySQL 8 Database Layer
+Module: db.py
+
+Provides connection pooling, parameterized SQL helpers, role checks,
+normalized CRUD operations, and analytical queries using mysql-connector-python.
+No ORM is used so every SQL query is explicit and easy to inspect.
+"""
+
+import json
+import os
+from datetime import date, datetime, timezone
+from decimal import Decimal
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+import mysql.connector
+from mysql.connector import pooling
+
+
+def _load_env_file() -> None:
+    """Load key=value pairs from .env in this folder if not already set."""
+    env_path = Path(__file__).resolve().parent / ".env"
+    if not env_path.exists():
+        return
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip())
+
+
+_load_env_file()
+_POOL: Optional[pooling.MySQLConnectionPool] = None
+
+
+def _get_pool() -> pooling.MySQLConnectionPool:
+    """Create the MySQL connection pool lazily on first database access."""
+    global _POOL
+    if _POOL is None:
+        _POOL = pooling.MySQLConnectionPool(
+            pool_name="peaksignal_pool",
+            pool_size=8,
+            host=os.getenv("MYSQL_HOST", "127.0.0.1"),
+            port=int(os.getenv("MYSQL_PORT", "3306")),
+            user=os.getenv("MYSQL_USER", "root"),
+            password=os.getenv("MYSQL_PASSWORD", ""),
+            database=os.getenv("MYSQL_DATABASE", "peaksignal"),
+        )
+    return _POOL
+
+
+def get_connection():
+    """Borrow a pooled MySQL connection."""
+    return _get_pool().get_connection()
+
+
+def _to_float(val: Any, default: float = 0.0) -> float:
+    """Convert MySQL Decimal or numeric values safely to Python float."""
+    if val is None:
+        return default
+    return float(val) if isinstance(val, Decimal) else float(val)
+
+
+def _to_iso(val: Any) -> str:
+    """Format MySQL DATETIME/DATE values into clean ISO strings."""
+    if isinstance(val, (datetime, date)):
+        return val.isoformat()
+    return str(val) if val is not None else ""
+
+
+def _utc_now_naive() -> datetime:
+    """Return current UTC timestamp without tzinfo for MySQL DATETIME columns."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def fetch_one(sql: str, params: Tuple[Any, ...] = ()) -> Optional[Dict[str, Any]]:
+    """Execute a parameterized SELECT query and return one dict row or None."""
+    conn = get_connection()
+    try:
+        cur = conn.cursor(dictionary=True)
+        cur.execute(sql, params)
+        return cur.fetchone()
+    finally:
+        cur.close()
+        conn.close()
+
+
+def fetch_all(sql: str, params: Tuple[Any, ...] = ()) -> List[Dict[str, Any]]:
+    """Execute a parameterized SELECT query and return all rows as dicts."""
+    conn = get_connection()
+    try:
+        cur = conn.cursor(dictionary=True)
+        cur.execute(sql, params)
+        return cur.fetchall()
+    finally:
+        cur.close()
+        conn.close()
+
+
+def execute_write(sql: str, params: Tuple[Any, ...] = ()) -> Tuple[int, int]:
+    """Execute an INSERT/UPDATE/DELETE query and return (rowcount, lastrowid)."""
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute(sql, params)
+        conn.commit()
+        return cur.rowcount, cur.lastrowid
+    finally:
+        cur.close()
+        conn.close()
+
+
+def check_db_connection() -> bool:
+    """Verify MySQL connectivity with a lightweight query."""
+    try:
+        row = fetch_one("SELECT 1 AS ok")
+        return bool(row and row.get("ok") == 1)
+    except Exception:
+        return False
+
+
+# ---------------------------------------------------------------------------
+# Users & Role Authorization
+# ---------------------------------------------------------------------------
+def get_users() -> List[Dict[str, Any]]:
+    """Return all seeded planner and analyst users."""
+    rows = fetch_all("SELECT id, username, display_name, role FROM users ORDER BY id")
+    return [dict(r) for r in rows]
+
+
+def get_user_by_id(user_id: int) -> Optional[Dict[str, Any]]:
+    """Fetch a single user record by ID."""
+    return fetch_one("SELECT id, username, display_name, role FROM users WHERE id = %s", (user_id,))
+
+
+def is_planner_user(user_id: int) -> Tuple[bool, Optional[str]]:
+    """Check whether the given user_id exists and holds the 'planner' role."""
+    user = get_user_by_id(user_id)
+    if user is None:
+        return False, None
+    return user["role"] == "planner", str(user["role"])
+
+
+# ---------------------------------------------------------------------------
+# Prediction History CRUD (Normalized: prediction_history + prediction_inputs)
+# ---------------------------------------------------------------------------
+def save_prediction_record(
+    predicted_kwh: float,
+    raw_model_prediction: float,
+    hour_correction_applied: float,
+    is_peak_period: bool,
+    model_used: str,
+    input_data: Dict[str, Any],
+    source: str = "live_forecast",
+    actual_kwh: Optional[float] = None,
+    created_by: int = 1,
+) -> int:
+    """Insert a forecast header and its 14 normalized input features inside one transaction."""
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            INSERT INTO prediction_history (
+                created_by, created_at, source, predicted_kwh, raw_model_prediction,
+                hour_correction_applied, is_peak_period, model_used, actual_kwh
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                created_by, _utc_now_naive(), source, float(predicted_kwh),
+                float(raw_model_prediction), float(hour_correction_applied),
+                1 if is_peak_period else 0, model_used, actual_kwh,
+            ),
+        )
+        prediction_id = int(cur.lastrowid)
+        cur.execute(
+            """
+            INSERT INTO prediction_inputs (
+                prediction_id, lag_24, lag_48, lag_168, rolling_mean_24,
+                is_weekend, holiday, temp, apparent_temp, humidity,
+                is_tou, hour, dayofweek, price_band, acorn_group
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                prediction_id,
+                float(input_data["lag_24"]), float(input_data["lag_48"]),
+                float(input_data["lag_168"]), float(input_data["rolling_mean_24"]),
+                int(input_data["is_weekend"]), int(input_data["holiday"]),
+                float(input_data["temp"]), float(input_data["apparent_temp"]),
+                float(input_data["humidity"]), int(input_data["is_tou"]),
+                int(input_data["hour"]), int(input_data["dayofweek"]),
+                str(input_data["price_band"]), str(input_data["acorn_group"]),
+            ),
+        )
+        conn.commit()
+        return prediction_id
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+
+
+def _format_prediction_row(r: Dict[str, Any]) -> Dict[str, Any]:
+    """Map a joined prediction_history + prediction_inputs row to the API JSON shape."""
+    pred_val = _to_float(r["predicted_kwh"])
+    act_val = _to_float(r["actual_kwh"]) if r["actual_kwh"] is not None else None
+    abs_err = round(abs(act_val - pred_val), 4) if act_val is not None else None
+    return {
+        "id": int(r["id"]),
+        "created_at": _to_iso(r["created_at"]),
+        "created_by": int(r["created_by"]),
+        "source": r["source"],
+        "predicted_kwh": round(pred_val, 4),
+        "raw_model_prediction": round(_to_float(r["raw_model_prediction"]), 4),
+        "hour_correction_applied": round(_to_float(r["hour_correction_applied"]), 4),
+        "is_peak_period": bool(r["is_peak_period"]),
+        "model_used": r["model_used"],
+        "actual_kwh": round(act_val, 4) if act_val is not None else None,
+        "absolute_error": abs_err,
+        "input_features": {
+            "lag_24": _to_float(r["lag_24"]),
+            "lag_48": _to_float(r["lag_48"]),
+            "lag_168": _to_float(r["lag_168"]),
+            "rolling_mean_24": _to_float(r["rolling_mean_24"]),
+            "is_weekend": int(r["is_weekend"]),
+            "holiday": int(r["holiday"]),
+            "temp": _to_float(r["temp"]),
+            "apparent_temp": _to_float(r["apparent_temp"]),
+            "humidity": _to_float(r["humidity"]),
+            "is_tou": int(r["is_tou"]),
+            "hour": int(r["hour"]),
+            "dayofweek": int(r["dayofweek"]),
+            "price_band": r["price_band"],
+            "acorn_group": r["acorn_group"],
+        },
+    }
+
+
+def get_prediction_history(
+    limit: int = 100, offset: int = 0, search: str = "", peak_only: bool = False
+) -> Dict[str, Any]:
+    """Return paginated prediction history joined with normalized input features."""
+    clauses: List[str] = []
+    params: List[Any] = []
+    if peak_only:
+        clauses.append("ph.is_peak_period = 1")
+    if search.strip():
+        like = f"%{search.strip()}%"
+        clauses.append(
+            "(pi.acorn_group LIKE %s OR pi.price_band LIKE %s OR ph.model_used LIKE %s OR ph.source LIKE %s)"
+        )
+        params.extend([like, like, like, like])
+
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    count_sql = f"""
+        SELECT COUNT(*) AS cnt
+        FROM prediction_history ph
+        INNER JOIN prediction_inputs pi ON ph.id = pi.prediction_id
+        {where_sql}
+    """
+    total = int(fetch_one(count_sql, tuple(params))["cnt"])
+
+    query_sql = f"""
+        SELECT ph.*, pi.lag_24, pi.lag_48, pi.lag_168, pi.rolling_mean_24,
+               pi.is_weekend, pi.holiday, pi.temp, pi.apparent_temp, pi.humidity,
+               pi.is_tou, pi.hour, pi.dayofweek, pi.price_band, pi.acorn_group
+        FROM prediction_history ph
+        INNER JOIN prediction_inputs pi ON ph.id = pi.prediction_id
+        {where_sql}
+        ORDER BY ph.id DESC
+        LIMIT %s OFFSET %s
+    """
+    rows = fetch_all(query_sql, tuple(params + [limit, offset]))
+    return {"total": total, "records": [_format_prediction_row(r) for r in rows]}
+
+
+def update_prediction_actual(prediction_id: int, actual_kwh: float) -> bool:
+    """Record observed actual kWh on a saved prediction."""
+    rowcount, _ = execute_write(
+        "UPDATE prediction_history SET actual_kwh = %s WHERE id = %s",
+        (float(actual_kwh), prediction_id),
+    )
+    return rowcount > 0
+
+
+def delete_prediction_record(prediction_id: int) -> bool:
+    """Delete one prediction; ON DELETE CASCADE removes its prediction_inputs row."""
+    rowcount, _ = execute_write("DELETE FROM prediction_history WHERE id = %s", (prediction_id,))
+    return rowcount > 0
+
+
+def clear_prediction_history() -> int:
+    """Delete all saved prediction records."""
+    rowcount, _ = execute_write("DELETE FROM prediction_history")
+    return int(rowcount)
+
+
+# ---------------------------------------------------------------------------
+# Precomputed Analytics Snapshots, Explorer & Peak Load Queries
+# ---------------------------------------------------------------------------
+def get_analytics_snapshot(cache_key: str) -> Optional[Dict[str, Any]]:
+    """Fetch a precomputed JSON snapshot populated by seed.py."""
+    row = fetch_one("SELECT payload_json FROM analytics_snapshots WHERE cache_key = %s", (cache_key,))
+    if not row:
+        return None
+    payload = row["payload_json"]
+    return json.loads(payload) if isinstance(payload, str) else payload
+
+
+def _build_explorer_where(
+    start_date: Optional[str], end_date: Optional[str], tariff: str, acorn: str
+) -> Tuple[str, Tuple[Any, ...]]:
+    """Build parameterized WHERE clause for explorer_daily_hourly_agg filters."""
+    clauses: List[str] = []
+    params: List[Any] = []
+    if start_date:
+        clauses.append("obs_date >= %s")
+        params.append(start_date)
+    if end_date:
+        clauses.append("obs_date <= %s")
+        params.append(end_date)
+    if tariff == "tou":
+        clauses.append("is_tou = 1")
+    elif tariff == "flat":
+        clauses.append("is_tou = 0")
+    if acorn and acorn != "all":
+        clauses.append("acorn_group = %s")
+        params.append(acorn)
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    return where_sql, tuple(params)
+
+
+def get_explorer_analytics(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    tariff: str = "all",
+    acorn: str = "all",
+) -> Dict[str, Any]:
+    """Serve filtered hourly, daily, monthly, weekday/weekend, and 7x24 heatmap slices."""
+    where_sql, params = _build_explorer_where(start_date, end_date, tariff, acorn)
+    tot_row = fetch_one(f"SELECT COALESCE(SUM(row_count), 0) AS cnt FROM explorer_daily_hourly_agg {where_sql}", params)
+    rows_matched = int(tot_row["cnt"]) if tot_row else 0
+    if rows_matched == 0:
+        return {
+            "rows_matched": 0, "hourly": [], "daily": [], "monthly": [],
+            "weekday_vs_weekend": [], "heatmap": [],
+            "insights": ["No historical records match the selected filters."],
+        }
+
+    hourly_rows = fetch_all(
+        f"SELECT hour, SUM(sum_kwh)/SUM(row_count) AS mean_kwh FROM explorer_daily_hourly_agg {where_sql} GROUP BY hour ORDER BY hour",
+        params,
+    )
+    hourly = [{"hour": int(r["hour"]), "label": f"{int(r['hour']):02d}:00", "mean_kwh": round(_to_float(r["mean_kwh"]), 4)} for r in hourly_rows]
+
+    daily_rows = fetch_all(
+        f"SELECT obs_date, SUM(sum_kwh)/SUM(row_count) AS mean_kwh, MAX(max_kwh) AS max_kwh FROM explorer_daily_hourly_agg {where_sql} GROUP BY obs_date ORDER BY obs_date",
+        params,
+    )
+    if len(daily_rows) > 90:
+        daily_rows = daily_rows[:: max(1, len(daily_rows) // 90)]
+    daily = [{"date": _to_iso(r["obs_date"]), "mean_kwh": round(_to_float(r["mean_kwh"]), 4), "max_kwh": round(_to_float(r["max_kwh"]), 4)} for r in daily_rows]
+
+    monthly_rows = fetch_all(
+        f"SELECT month_label, SUM(sum_kwh)/SUM(row_count) AS mean_kwh, SUM(sum_kwh) AS total_kwh FROM explorer_daily_hourly_agg {where_sql} GROUP BY month_label ORDER BY month_label",
+        params,
+    )
+    monthly = [{"month": str(r["month_label"]), "mean_kwh": round(_to_float(r["mean_kwh"]), 4), "total_kwh": round(_to_float(r["total_kwh"]), 1)} for r in monthly_rows]
+
+    wd_rows = fetch_all(
+        f"""
+        SELECT hour,
+               SUM(CASE WHEN is_weekend = 0 THEN sum_kwh ELSE 0 END) / NULLIF(SUM(CASE WHEN is_weekend = 0 THEN row_count ELSE 0 END), 0) AS weekday_kwh,
+               SUM(CASE WHEN is_weekend = 1 THEN sum_kwh ELSE 0 END) / NULLIF(SUM(CASE WHEN is_weekend = 1 THEN row_count ELSE 0 END), 0) AS weekend_kwh
+        FROM explorer_daily_hourly_agg {where_sql}
+        GROUP BY hour ORDER BY hour
+        """,
+        params,
+    )
+    weekday_vs_weekend = [
+        {"hour": int(r["hour"]), "label": f"{int(r['hour']):02d}:00", "weekday_kwh": round(_to_float(r["weekday_kwh"]), 4), "weekend_kwh": round(_to_float(r["weekend_kwh"]), 4)}
+        for r in wd_rows
+    ]
+
+    day_names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    hm_rows = fetch_all(
+        f"SELECT dayofweek, hour, SUM(sum_kwh)/SUM(row_count) AS mean_kwh FROM explorer_daily_hourly_agg {where_sql} GROUP BY dayofweek, hour ORDER BY dayofweek, hour",
+        params,
+    )
+    heatmap = [
+        {"dayofweek": int(r["dayofweek"]), "day": day_names[int(r["dayofweek"])], "hour": int(r["hour"]), "mean_kwh": round(_to_float(r["mean_kwh"]), 4)}
+        for r in hm_rows
+    ]
+
+    peak_row = fetch_one(
+        f"""
+        SELECT
+            SUM(CASE WHEN is_peak = 1 THEN sum_kwh ELSE 0 END) / NULLIF(SUM(CASE WHEN is_peak = 1 THEN row_count ELSE 0 END), 0) AS peak_mean,
+            SUM(CASE WHEN is_peak = 0 THEN sum_kwh ELSE 0 END) / NULLIF(SUM(CASE WHEN is_peak = 0 THEN row_count ELSE 0 END), 0) AS off_mean
+        FROM explorer_daily_hourly_agg {where_sql}
+        """,
+        params,
+    )
+    peak_mean = _to_float(peak_row["peak_mean"]) if peak_row else 0.0
+    off_mean = _to_float(peak_row["off_mean"]) if peak_row else 0.0
+    ratio = round(peak_mean / off_mean, 2) if off_mean > 0 else 1.0
+    peak_hr = max(hourly, key=lambda x: x["mean_kwh"])
+    low_hr = min(hourly, key=lambda x: x["mean_kwh"])
+
+    insights = [
+        f"Highest average demand occurs at {peak_hr['label']} ({peak_hr['mean_kwh']:.3f} kWh/household), while lowest demand is at {low_hr['label']} ({low_hr['mean_kwh']:.3f} kWh).",
+        f"UK Peak hours (17:00-19:00) average {peak_mean:.3f} kWh, which is {ratio}x higher than off-peak hours ({off_mean:.3f} kWh).",
+        f"Filtered slice covers {rows_matched:,} hourly meter observations served from MySQL.",
+    ]
+    return {"rows_matched": rows_matched, "hourly": hourly, "daily": daily, "monthly": monthly, "weekday_vs_weekend": weekday_vs_weekend, "heatmap": heatmap, "insights": insights}
+
+
+def get_peak_load_analytics(elevated_threshold: float = 0.65, critical_threshold: float = 0.85) -> Dict[str, Any]:
+    """Classify 24-hour diurnal risk and recent 30-day evening peaks against thresholds."""
+    hourly_rows = fetch_all("SELECT hour, SUM(sum_kwh)/SUM(row_count) AS mean_kwh FROM explorer_daily_hourly_agg GROUP BY hour ORDER BY hour")
+    hourly_list = []
+    for r in hourly_rows:
+        mean_val = _to_float(r["mean_kwh"])
+        status = "Critical" if mean_val >= critical_threshold else "Elevated" if mean_val >= elevated_threshold else "Normal"
+        hourly_list.append({"hour": int(r["hour"]), "label": f"{int(r['hour']):02d}:00", "mean_kwh": round(mean_val, 4), "status": status})
+
+    daily_rows = fetch_all(
+        """
+        SELECT obs_date,
+               SUM(sum_kwh)/SUM(row_count) AS daily_mean_kwh,
+               MAX(max_kwh) AS single_household_max_kwh,
+               SUM(CASE WHEN is_peak = 1 THEN sum_kwh ELSE 0 END) / NULLIF(SUM(CASE WHEN is_peak = 1 THEN row_count ELSE 0 END), 0) AS peak_period_kwh
+        FROM explorer_daily_hourly_agg
+        GROUP BY obs_date
+        ORDER BY obs_date
+        """
+    )
+
+    recent_days = []
+    for r in daily_rows[-30:]:
+        pk = _to_float(r["peak_period_kwh"])
+        status = "Critical" if pk >= critical_threshold else "Elevated" if pk >= elevated_threshold else "Normal"
+        recent_days.append({
+            "date": _to_iso(r["obs_date"]),
+            "daily_mean_kwh": round(_to_float(r["daily_mean_kwh"]), 4),
+            "peak_period_kwh": round(pk, 4),
+            "single_household_max_kwh": round(_to_float(r["single_household_max_kwh"]), 3),
+            "status": status,
+        })
+
+    critical_count = sum(1 for r in daily_rows if _to_float(r["peak_period_kwh"]) >= critical_threshold)
+    elevated_count = sum(1 for r in daily_rows if elevated_threshold <= _to_float(r["peak_period_kwh"]) < critical_threshold)
+    sorted_peaks = sorted([r for r in daily_rows if _to_float(r["peak_period_kwh"]) >= elevated_threshold], key=lambda x: _to_float(x["peak_period_kwh"]), reverse=True)[:10]
+    alerts = [
+        {
+            "date": _to_iso(r["obs_date"]),
+            "peak_period_kwh": round(_to_float(r["peak_period_kwh"]), 4),
+            "daily_mean_kwh": round(_to_float(r["daily_mean_kwh"]), 4),
+            "severity": "Critical" if _to_float(r["peak_period_kwh"]) >= critical_threshold else "Elevated",
+        }
+        for r in sorted_peaks
+    ]
+
+    peak_hr = max(hourly_list, key=lambda x: x["mean_kwh"]) if hourly_list else {"mean_kwh": 0.0, "hour": 18}
+    low_hr = min(hourly_list, key=lambda x: x["mean_kwh"]) if hourly_list else {"mean_kwh": 0.0, "hour": 3}
+    single_max = max((_to_float(r["single_household_max_kwh"]) for r in daily_rows), default=0.0)
+
+    return {
+        "summary": {
+            "peak_hour_avg_kwh": peak_hr["mean_kwh"], "peak_hour": peak_hr["hour"],
+            "lowest_hour_avg_kwh": low_hr["mean_kwh"], "lowest_hour": low_hr["hour"],
+            "single_meter_max_kwh": round(single_max, 3),
+            "elevated_threshold": elevated_threshold, "critical_threshold": critical_threshold,
+            "critical_days_count": critical_count, "elevated_days_count": elevated_count,
+        },
+        "hourly_profile": hourly_list,
+        "daily_peaks_recent": recent_days,
+        "high_demand_alerts": alerts,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Households & Portfolio CRUD
+# ---------------------------------------------------------------------------
+def get_all_household_ids() -> List[str]:
+    """Return sorted list of all household IDs in the reference table."""
+    return [str(r["household_id"]) for r in fetch_all("SELECT household_id FROM households ORDER BY household_id")]
+
+
+def get_available_households_metadata() -> List[Dict[str, Any]]:
+    """Return all households with ACORN segment and ToU tariff flag."""
+    rows = fetch_all("SELECT household_id, acorn_group, is_tou FROM households ORDER BY household_id")
+    return [{"household_id": str(r["household_id"]), "acorn_group": str(r["acorn_group"]), "is_tou": int(r["is_tou"])} for r in rows]
+
+
+def get_total_household_count() -> int:
+    """Count total reference households."""
+    row = fetch_one("SELECT COUNT(*) AS cnt FROM households")
+    return int(row["cnt"]) if row else 0
+
+
+def _hydrate_portfolio(row: Dict[str, Any]) -> Dict[str, Any]:
+    """Load child household IDs for a portfolio row without duplicating household_count in DB."""
+    pid = int(row["id"])
+    hh_rows = fetch_all("SELECT household_id FROM portfolio_households WHERE portfolio_id = %s ORDER BY household_id", (pid,))
+    ids = [str(r["household_id"]) for r in hh_rows]
+    return {
+        "id": pid,
+        "portfolio_name": row["portfolio_name"],
+        "household_count": len(ids),
+        "allocated_capacity_kw": _to_float(row["allocated_capacity_kw"], 50.0),
+        "is_active": bool(row["is_active"]),
+        "created_by": int(row["created_by"]),
+        "household_ids": ids,
+        "created_at": _to_iso(row["created_at"]),
+        "updated_at": _to_iso(row["updated_at"]),
+    }
+
+
+def get_all_portfolios() -> List[Dict[str, Any]]:
+    """Return all saved portfolios with live member counts via LEFT JOIN."""
+    rows = fetch_all(
+        """
+        SELECT p.id, p.portfolio_name, p.allocated_capacity_kw, p.is_active,
+               p.created_by, p.created_at, p.updated_at,
+               COUNT(ph.household_id) AS household_count
+        FROM portfolios p
+        LEFT JOIN portfolio_households ph ON p.id = ph.portfolio_id
+        GROUP BY p.id
+        ORDER BY p.updated_at DESC
+        """
+    )
+    return [
+        {
+            "id": int(r["id"]),
+            "portfolio_name": r["portfolio_name"],
+            "household_count": int(r["household_count"]),
+            "allocated_capacity_kw": _to_float(r["allocated_capacity_kw"], 50.0),
+            "is_active": bool(r["is_active"]),
+            "created_by": int(r["created_by"]),
+            "created_at": _to_iso(r["created_at"]),
+            "updated_at": _to_iso(r["updated_at"]),
+        }
+        for r in rows
+    ]
+
+
+def get_portfolio_by_id(portfolio_id: int) -> Optional[Dict[str, Any]]:
+    """Return one portfolio with its household_ids list."""
+    row = fetch_one("SELECT * FROM portfolios WHERE id = %s", (portfolio_id,))
+    return _hydrate_portfolio(row) if row else None
+
+
+def get_active_portfolio() -> Optional[Dict[str, Any]]:
+    """Return the active portfolio (or most recently updated fallback)."""
+    row = fetch_one("SELECT * FROM portfolios WHERE is_active = 1 ORDER BY updated_at DESC LIMIT 1")
+    if row is None:
+        row = fetch_one("SELECT * FROM portfolios ORDER BY updated_at DESC LIMIT 1")
+    return _hydrate_portfolio(row) if row else None
+
+
+def set_active_portfolio(portfolio_id: int) -> bool:
+    """Atomically switch which portfolio is marked active."""
+    if not fetch_one("SELECT id FROM portfolios WHERE id = %s", (portfolio_id,)):
+        return False
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("UPDATE portfolios SET is_active = 0")
+        cur.execute("UPDATE portfolios SET is_active = 1 WHERE id = %s", (portfolio_id,))
+        conn.commit()
+        return True
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+
+
+def delete_portfolio(portfolio_id: int) -> bool:
+    """Delete a portfolio (CASCADE clears portfolio_households) and re-activate a remaining one."""
+    rowcount, _ = execute_write("DELETE FROM portfolios WHERE id = %s", (portfolio_id,))
+    if rowcount == 0:
+        return False
+    active = fetch_one("SELECT id FROM portfolios WHERE is_active = 1 LIMIT 1")
+    if not active:
+        fallback = fetch_one("SELECT id FROM portfolios ORDER BY updated_at DESC LIMIT 1")
+        if fallback:
+            execute_write("UPDATE portfolios SET is_active = 1 WHERE id = %s", (int(fallback["id"]),))
+    return True
+
+
+def create_portfolio(
+    name: str, household_ids: List[str], capacity_kw: float = 50.0, created_by: int = 1
+) -> Dict[str, Any]:
+    """Create a new active portfolio and link its households inside one transaction."""
+    now = _utc_now_naive()
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("UPDATE portfolios SET is_active = 0")
+        cur.execute(
+            "INSERT INTO portfolios (portfolio_name, allocated_capacity_kw, is_active, created_by, created_at, updated_at) VALUES (%s, %s, 1, %s, %s, %s)",
+            (name, float(capacity_kw), created_by, now, now),
+        )
+        portfolio_id = int(cur.lastrowid)
+        cur.executemany(
+            "INSERT INTO portfolio_households (portfolio_id, household_id, added_at) VALUES (%s, %s, %s)",
+            [(portfolio_id, hid, now) for hid in household_ids],
+        )
+        conn.commit()
+        return get_portfolio_by_id(portfolio_id) or {}
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+
+
+def update_portfolio(
+    portfolio_id: int, name: str, household_ids: List[str], capacity_kw: Optional[float] = None
+) -> Optional[Dict[str, Any]]:
+    """Update portfolio name, capacity, and household membership atomically."""
+    existing = fetch_one("SELECT allocated_capacity_kw FROM portfolios WHERE id = %s", (portfolio_id,))
+    if existing is None:
+        return None
+    final_cap = float(capacity_kw) if capacity_kw is not None else _to_float(existing["allocated_capacity_kw"], 50.0)
+    now = _utc_now_naive()
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "UPDATE portfolios SET portfolio_name = %s, allocated_capacity_kw = %s, updated_at = %s WHERE id = %s",
+            (name, final_cap, now, portfolio_id),
+        )
+        cur.execute("DELETE FROM portfolio_households WHERE portfolio_id = %s", (portfolio_id,))
+        cur.executemany(
+            "INSERT INTO portfolio_households (portfolio_id, household_id, added_at) VALUES (%s, %s, %s)",
+            [(portfolio_id, hid, now) for hid in household_ids],
+        )
+        conn.commit()
+        return get_portfolio_by_id(portfolio_id)
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Portfolio Capacity, Peak Contributors & Household Diurnal Analytics
+# ---------------------------------------------------------------------------
+def _resolve_portfolio_scope(portfolio_id: Optional[int]) -> Tuple[Optional[Dict[str, Any]], List[str]]:
+    """Resolve target portfolio and its household IDs (falls back to all households)."""
+    port = get_portfolio_by_id(portfolio_id) if portfolio_id is not None else get_active_portfolio()
+    h_ids = port["household_ids"] if port and port.get("household_ids") else get_all_household_ids()
+    return port, h_ids
+
+
+def get_portfolio_capacity_adequacy(portfolio_id: Optional[int] = None) -> Dict[str, Any]:
+    """Compute coincident peak (kW), headroom (H = C - P), utilization %, and alert status."""
+    port, h_ids = _resolve_portfolio_scope(portfolio_id)
+    total_avail = get_total_household_count() or 180
+    monitored = len(h_ids)
+    allocated_cap = port["allocated_capacity_kw"] if port else 50.0
+    p_name = port["portfolio_name"] if port else "All Households"
+
+    placeholders = ",".join(["%s"] * len(h_ids))
+    row = fetch_one(
+        f"SELECT COALESCE(SUM(peak_hour_mean_kwh), 0) AS peak_sum, COALESCE(AVG(peak_hour_mean_kwh), 0) AS peak_avg FROM household_peak_stats WHERE household_id IN ({placeholders})",
+        tuple(h_ids),
+    )
+    coincident_peak = round(_to_float(row["peak_sum"]) if row else 0.0, 2)
+    if coincident_peak == 0.0:
+        coincident_peak = round(0.7264 * monitored, 2)
+    per_hh_avg = round(_to_float(row["peak_avg"]) if row and row["peak_avg"] else (coincident_peak / max(1, monitored)), 3)
+
+    headroom = round(allocated_cap - coincident_peak, 2)
+    util_pct = round((coincident_peak / allocated_cap * 100), 1) if allocated_cap > 0 else 100.0
+
+    alerts: List[Dict[str, str]] = []
+    if coincident_peak > allocated_cap:
+        status = "Exceeded"
+        desc = f"Capacity Exceeded - Peak demand ({coincident_peak} kW) exceeds allocated capacity ({allocated_cap} kW) by {abs(headroom)} kW."
+        alerts.append({"severity": "Critical", "type": "capacity_exceeded", "message": f"Coincident peak demand ({coincident_peak} kW) exceeds the configured capacity limit of {allocated_cap} kW.", "remedy": "Consider demand response curtailment or expanding allocated microgrid capacity."})
+    elif util_pct >= 85.0:
+        status = "Limited Headroom"
+        desc = f"Limited Headroom - Portfolio utilizes {util_pct}% of allocated {allocated_cap} kW capacity."
+        alerts.append({"severity": "Warning", "type": "limited_headroom", "message": f"Peak demand utilization is at {util_pct}%, leaving only {headroom} kW of safety headroom.", "remedy": "Monitor evening ramp-up between 17:00 and 19:00 closely."})
+    else:
+        status = "Sufficient"
+        desc = f"Sufficient Capacity - {headroom} kW headroom remaining ({util_pct}% utilization)."
+
+    return {
+        "portfolio_id": port["id"] if port else None, "portfolio_name": p_name,
+        "monitored_households": monitored, "total_available": total_avail,
+        "coverage_pct": round((monitored / total_avail) * 100, 1),
+        "allocated_capacity_kw": allocated_cap, "coincident_peak_kw": coincident_peak,
+        "per_hh_peak_avg_kw": per_hh_avg, "headroom_kw": headroom,
+        "utilization_pct": util_pct, "status": status, "status_description": desc,
+        "alerts": alerts,
+        "measurement_note": "Energy is recorded in 1-hour kWh intervals (1 kWh over 1 h = 1 kW average power).",
+    }
+
+
+def get_portfolio_peak_contributors(portfolio_id: Optional[int] = None, limit: int = 15) -> Dict[str, Any]:
+    """Rank monitored households by evening peak (17:00-19:00) draw via JOIN with households."""
+    port, h_ids = _resolve_portfolio_scope(portfolio_id)
+    placeholders = ",".join(["%s"] * len(h_ids))
+    tot_row = fetch_one(
+        f"SELECT COALESCE(SUM(peak_hour_mean_kwh), 0) AS total_peak FROM household_peak_stats WHERE household_id IN ({placeholders})",
+        tuple(h_ids),
+    )
+    total_peak = _to_float(tot_row["total_peak"]) if tot_row else 1.0
+    total_peak = total_peak or 1.0
+
+    rows = fetch_all(
+        f"""
+        SELECT s.household_id, h.acorn_group, h.is_tou,
+               s.overall_mean_kwh, s.peak_hour_mean_kwh, s.max_kwh
+        FROM household_peak_stats s
+        INNER JOIN households h ON s.household_id = h.household_id
+        WHERE s.household_id IN ({placeholders})
+        ORDER BY s.peak_hour_mean_kwh DESC
+        LIMIT %s
+        """,
+        tuple(h_ids + [limit]),
+    )
+
+    contributors = []
+    for rank, r in enumerate(rows, 1):
+        pk = _to_float(r["peak_hour_mean_kwh"])
+        ov = _to_float(r["overall_mean_kwh"])
+        contributors.append({
+            "rank": rank, "household_id": r["household_id"],
+            "acorn_group": r["acorn_group"],
+            "tariff": "Dynamic ToU" if int(r["is_tou"]) == 1 else "Standard Flat",
+            "peak_draw_kw": round(pk, 3), "overall_mean_kw": round(ov, 3),
+            "max_observed_kw": round(_to_float(r["max_kwh"]), 3),
+            "peak_to_average_ratio": round(pk / ov, 2) if ov > 0 else 1.0,
+            "portfolio_peak_share_pct": round((pk / total_peak) * 100, 2),
+        })
+
+    top_share = round(sum(c["portfolio_peak_share_pct"] for c in contributors[:5]), 1)
+    insights = (
+        [
+            f"UK Peak Period (17:00-19:00) drives coincident stress across the {len(h_ids)} portfolio households.",
+            f"The top 5 peak-demand households contribute {top_share}% of total portfolio peak demand.",
+            f"{contributors[0]['household_id']} is the highest contributor at {contributors[0]['peak_draw_kw']} kW ({contributors[0]['portfolio_peak_share_pct']}%).",
+        ]
+        if contributors else ["No household statistics available."]
+    )
+    return {
+        "portfolio_household_count": len(h_ids),
+        "portfolio_coincident_peak_kw": round(total_peak, 2),
+        "portfolio_name": port["portfolio_name"] if port else "All Households",
+        "total_households": len(h_ids),
+        "portfolio_peak_kw": round(total_peak, 2),
+        "contributors": contributors, "top_contributors": contributors, "insights": insights,
+    }
+
+
+def get_household_demand_profile(household_id: str, portfolio_id: Optional[int] = None) -> Dict[str, Any]:
+    """Return a single household's 24-hour diurnal curve compared against the active portfolio mean."""
+    rows = fetch_all(
+        "SELECT hour, mean_kwh, max_kwh FROM household_hourly_profiles WHERE household_id = %s ORDER BY hour",
+        (household_id,),
+    )
+    if not rows:
+        return {"found": False, "error": f"Household {household_id} not found."}
+
+    stats_row = fetch_one(
+        """
+        SELECT s.*, h.acorn_group, h.is_tou
+        FROM household_peak_stats s
+        INNER JOIN households h ON s.household_id = h.household_id
+        WHERE s.household_id = %s
+        """,
+        (household_id,),
+    )
+    _, h_ids = _resolve_portfolio_scope(portfolio_id)
+    placeholders = ",".join(["%s"] * len(h_ids))
+    port_rows = fetch_all(
+        f"SELECT hour, AVG(mean_kwh) AS port_mean FROM household_hourly_profiles WHERE household_id IN ({placeholders}) GROUP BY hour ORDER BY hour",
+        tuple(h_ids),
+    )
+    port_means = {int(r["hour"]): round(_to_float(r["port_mean"]), 4) for r in port_rows}
+
+    hourly_series = [
+        {"hour": int(r["hour"]), "label": f"{int(r['hour']):02d}:00", "household_kwh": round(_to_float(r["mean_kwh"]), 4), "portfolio_avg_kwh": port_means.get(int(r["hour"]), round(_to_float(r["mean_kwh"]), 4)), "is_peak": int(r["hour"]) in (17, 18, 19)}
+        for r in rows
+    ]
+    hh_overall = _to_float(stats_row["overall_mean_kwh"], 0.5) if stats_row else 0.5
+    hh_peak = _to_float(stats_row["peak_hour_mean_kwh"], 0.7) if stats_row else 0.7
+    hh_max = _to_float(stats_row["max_kwh"], 1.0) if stats_row else 1.0
+    port_overall = sum(port_means.values()) / max(1, len(port_means))
+    peak_row = max(hourly_series, key=lambda x: x["household_kwh"])
+
+    vs_portfolio = "Higher" if hh_overall > port_overall * 1.15 else "Lower" if hh_overall < port_overall * 0.85 else "Similar"
+    is_peak_contrib = hh_peak > hh_overall * 1.4
+    vals = [x["household_kwh"] for x in hourly_series]
+    demand_pattern = "Variable" if (max(vals) - min(vals)) > hh_overall else "Consistent"
+    classifications = [
+        f"{vs_portfolio} than Portfolio Average" if vs_portfolio != "Similar" else "Representative Consumption",
+        "High Peak Contributor" if is_peak_contrib else "Flat Load Profile",
+    ]
+
+    return {
+        "found": True, "household_id": household_id,
+        "acorn_group": str(stats_row["acorn_group"]) if stats_row else "Unknown",
+        "tariff": "Dynamic ToU" if stats_row and int(stats_row["is_tou"]) == 1 else "Standard Flat",
+        "stats": {"daily_mean_kwh": round(hh_overall, 4), "peak_hour": peak_row["hour"], "peak_kwh": round(hh_peak, 4), "peak_to_mean_ratio": round(hh_peak / hh_overall, 2) if hh_overall > 0 else 1.0},
+        "classification": {"vs_portfolio": vs_portfolio, "is_peak_contributor": is_peak_contrib, "demand_pattern": demand_pattern},
+        "overall_mean_kw": round(hh_overall, 3), "peak_hour_mean_kw": round(hh_peak, 3),
+        "max_observed_kw": round(hh_max, 3), "portfolio_mean_kw": round(port_overall, 3),
+        "classifications": classifications, "hourly_profile": hourly_series,
+    }
+
+
+def get_portfolio_insights(portfolio_id: Optional[int] = None) -> Dict[str, Any]:
+    """Compute portfolio coverage and scaled evening peak estimate."""
+    total_avail = get_total_household_count() or 180
+    port, h_ids = _resolve_portfolio_scope(portfolio_id)
+    monitored = len(h_ids)
+    coverage_pct = round((monitored / total_avail) * 100, 1)
+
+    peak_row = fetch_one("SELECT SUM(sum_kwh)/SUM(row_count) AS peak_avg FROM explorer_daily_hourly_agg WHERE is_peak = 1")
+    daily_row = fetch_one("SELECT SUM(sum_kwh)/SUM(row_count) AS daily_avg FROM explorer_daily_hourly_agg")
+    per_hh_peak = round(_to_float(peak_row["peak_avg"]) if peak_row else 0.0, 4)
+    per_hh_daily = round(_to_float(daily_row["daily_avg"]) if daily_row else 0.0, 4)
+    est_peak = round(per_hh_peak * monitored, 2)
+
+    return {
+        "monitored_households": monitored, "total_available": total_avail,
+        "coverage_pct": coverage_pct, "per_hh_peak_avg_kwh": per_hh_peak,
+        "est_aggregate_peak_kwh": est_peak, "per_hh_daily_avg_kwh": per_hh_daily,
+        "portfolio_name": port["portfolio_name"] if port else "All Households",
+        "insights": [
+            f"Portfolio covers {monitored} of {total_avail} available households ({coverage_pct}%).",
+            f"Per-household peak-period average: {per_hh_peak} kWh (UK peak 17:00-19:00).",
+            f"Estimated aggregate portfolio peak: {est_peak} kWh across {monitored} households.",
+            f"Per-household overall mean consumption: {per_hh_daily} kWh/hour.",
+        ],
+    }
+
+
+def generate_capacity_planning_report(portfolio_id: Optional[int] = None) -> Dict[str, Any]:
+    """Compile capacity adequacy, top peak contributors, and 5 latest scenario runs."""
+    adequacy = get_portfolio_capacity_adequacy(portfolio_id)
+    contributors = get_portfolio_peak_contributors(portfolio_id, limit=10)
+    runs = fetch_all("SELECT * FROM scenario_runs ORDER BY id DESC LIMIT 5")
+    recent_scenarios = [
+        {
+            "name": r["scenario_name"], "type": r["scenario_type"],
+            "baseline_kwh": round(_to_float(r["baseline_prediction"]), 3),
+            "scenario_kwh": round(_to_float(r["scenario_prediction"]), 3),
+            "delta_pct": round(_to_float(r["percentage_difference"]), 1),
+            "is_illustrative": bool(r["is_festival_adjustment"]),
+        }
+        for r in runs
+    ]
+    return {
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+        "portfolio": adequacy, "peak_analysis": contributors, "recent_scenarios": recent_scenarios,
+        "methodology": {
+            "dataset": "London Smart Meter Trial (180 residential households, 2013)",
+            "interval": "Hourly energy observations (kWh) treated as average power (kW) over the 1-hour interval",
+            "peak_definition": "UK local clock hours 17:00-19:00 (5:00-8:00 PM)",
+            "coincident_aggregation": "Calculated by summing simultaneous demands at identical clock timestamps, preventing non-coincident peak inflation",
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
+# Scenario Simulation Persistence (Normalized 3-table design)
+# ---------------------------------------------------------------------------
+def save_scenario_run(
+    scenario_name: str,
+    scenario_type: str,
+    baseline_prediction: float,
+    scenario_prediction: float,
+    is_peak_period: bool,
+    is_festival_adjustment: bool,
+    festival_note: Optional[str],
+    scenario_parameters: Dict[str, Any],
+    result_metadata: Dict[str, Any],
+    portfolio_id: Optional[int] = None,
+    created_by: int = 1,
+) -> int:
+    """Persist a scenario run across scenario_runs, scenario_parameters, and scenario_result_metrics."""
+    abs_diff = round(scenario_prediction - baseline_prediction, 4)
+    pct_diff = round((abs_diff / baseline_prediction * 100), 2) if baseline_prediction != 0 else 0.0
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            INSERT INTO scenario_runs (
+                portfolio_id, created_by, scenario_name, scenario_type,
+                baseline_prediction, scenario_prediction, absolute_difference,
+                percentage_difference, is_peak_period, is_festival_adjustment,
+                festival_note, created_at
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                portfolio_id, created_by, scenario_name, scenario_type,
+                float(baseline_prediction), float(scenario_prediction),
+                abs_diff, pct_diff, 1 if is_peak_period else 0,
+                1 if is_festival_adjustment else 0, festival_note, _utc_now_naive(),
+            ),
+        )
+        run_id = int(cur.lastrowid)
+        p = scenario_parameters
+        cur.execute(
+            """
+            INSERT INTO scenario_parameters (
+                run_id, temp, apparent_temp, humidity, is_weekend, holiday,
+                festival_name, festival_adjustment_pct, baseline_kwh,
+                current_capacity_kw, alternative_capacity_kw, demand_reduction_pct,
+                current_households, additional_households, total_households
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                run_id, p.get("temp"), p.get("apparent_temp"), p.get("humidity"),
+                p.get("is_weekend"), p.get("holiday"), p.get("festival_name"),
+                p.get("festival_adjustment_pct"), p.get("baseline_kwh"),
+                p.get("current_capacity_kw"), p.get("alternative_capacity_kw"),
+                p.get("demand_reduction_pct"), p.get("current_households"),
+                p.get("additional_households"), p.get("total_households"),
+            ),
+        )
+        m = result_metadata
+        cur.execute(
+            """
+            INSERT INTO scenario_result_metrics (
+                run_id, target_hour, dayofweek, price_band, acorn_group,
+                effective_capacity_kw, scenario_utilization_pct, scenario_headroom_kw
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                run_id, int(m["hour"]), int(m["dayofweek"]), str(m["price_band"]),
+                str(m["acorn_group"]), float(m["effective_capacity_kw"]),
+                float(m["scenario_utilization_pct"]), float(m["scenario_headroom_kw"]),
+            ),
+        )
+        conn.commit()
+        return run_id
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+
+
+def _extract_non_null_params(r: Dict[str, Any]) -> Dict[str, Any]:
+    """Reconstruct scenario_parameters dict from typed columns (omitting NULLs)."""
+    keys = [
+        "temp", "apparent_temp", "humidity", "is_weekend", "holiday",
+        "festival_name", "festival_adjustment_pct", "baseline_kwh",
+        "current_capacity_kw", "alternative_capacity_kw", "demand_reduction_pct",
+        "current_households", "additional_households", "total_households",
+    ]
+    out: Dict[str, Any] = {}
+    for k in keys:
+        val = r.get(k)
+        if val is not None:
+            out[k] = float(val) if isinstance(val, Decimal) else val
+    return out
+
+
+def get_scenario_history(limit: int = 50, offset: int = 0) -> Dict[str, Any]:
+    """Return paginated scenario runs joined with typed parameters and result metrics."""
+    total = int(fetch_one("SELECT COUNT(*) AS cnt FROM scenario_runs")["cnt"])
+    rows = fetch_all(
+        """
+        SELECT sr.*,
+               sp.temp, sp.apparent_temp, sp.humidity, sp.is_weekend, sp.holiday,
+               sp.festival_name, sp.festival_adjustment_pct, sp.baseline_kwh,
+               sp.current_capacity_kw, sp.alternative_capacity_kw, sp.demand_reduction_pct,
+               sp.current_households, sp.additional_households, sp.total_households,
+               srm.target_hour, srm.dayofweek, srm.price_band, srm.acorn_group,
+               srm.effective_capacity_kw, srm.scenario_utilization_pct, srm.scenario_headroom_kw
+        FROM scenario_runs sr
+        LEFT JOIN scenario_parameters sp ON sr.id = sp.run_id
+        LEFT JOIN scenario_result_metrics srm ON sr.id = srm.run_id
+        ORDER BY sr.id DESC
+        LIMIT %s OFFSET %s
+        """,
+        (limit, offset),
+    )
+    records = []
+    for r in rows:
+        records.append({
+            "id": int(r["id"]),
+            "portfolio_id": r["portfolio_id"],
+            "created_by": int(r["created_by"]),
+            "scenario_name": r["scenario_name"],
+            "scenario_type": r["scenario_type"],
+            "baseline_prediction": round(_to_float(r["baseline_prediction"]), 4),
+            "scenario_prediction": round(_to_float(r["scenario_prediction"]), 4),
+            "absolute_difference": round(_to_float(r["absolute_difference"]), 4),
+            "percentage_difference": round(_to_float(r["percentage_difference"]), 2),
+            "is_peak_period": bool(r["is_peak_period"]),
+            "is_festival_adjustment": bool(r["is_festival_adjustment"]),
+            "festival_note": r["festival_note"],
+            "scenario_parameters": _extract_non_null_params(r),
+            "result_metadata": {
+                "hour": int(r["target_hour"]) if r["target_hour"] is not None else 18,
+                "dayofweek": int(r["dayofweek"]) if r["dayofweek"] is not None else 2,
+                "price_band": r["price_band"] or "Flat",
+                "acorn_group": r["acorn_group"] or "Comfortable",
+                "effective_capacity_kw": _to_float(r["effective_capacity_kw"], 50.0),
+                "scenario_utilization_pct": _to_float(r["scenario_utilization_pct"], 0.0),
+                "scenario_headroom_kw": _to_float(r["scenario_headroom_kw"], 0.0),
+            },
+            "created_at": _to_iso(r["created_at"]),
+        })
+    return {"total": total, "records": records}
+
+
+def delete_scenario_run(run_id: int) -> bool:
+    """Delete a scenario run; CASCADE cleans up parameters and metrics."""
+    rowcount, _ = execute_write("DELETE FROM scenario_runs WHERE id = %s", (run_id,))
+    return rowcount > 0
+

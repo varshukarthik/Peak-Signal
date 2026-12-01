@@ -5,3 +5,6 @@ __pycache__/
 venv/
 .DS_Store
 data/processed/hourly_2013_final.csv
+
+.env
+**/.env
