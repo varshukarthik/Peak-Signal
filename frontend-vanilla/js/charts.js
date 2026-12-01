@@ -200,6 +200,7 @@ const clarityMissAnnotationPlugin = {
     const t = getClarityTokens();
 
     ctx.save();
+    const placedBoxes = [];
     opts.items.forEach((item, rank) => {
       const x = xScale.getPixelForValue(item.index);
       const y = yScale.getPixelForValue(item.valueY);
@@ -220,7 +221,18 @@ const clarityMissAnnotationPlugin = {
       ctx.font = `600 12px ${t.fontSans}`;
       const tw = ctx.measureText(tag).width + 10;
       const boxX = Math.min(chartArea.right - tw - 4, Math.max(chartArea.left + 4, x - tw / 2));
-      const boxY = Math.max(chartArea.top + 4, y - 24);
+      // Flip below dot when dot sits near top frame or "UK peak" label
+      let boxY = (y - 26 < chartArea.top + 26)
+        ? Math.min(chartArea.bottom - 22, y + 10)
+        : y - 24;
+      placedBoxes.forEach((pb) => {
+        const horizOverlap = boxX < pb.x + pb.w + 4 && boxX + tw + 4 > pb.x;
+        if (horizOverlap && Math.abs(boxY - pb.y) < 20) {
+          boxY = Math.min(chartArea.bottom - 22, pb.y + 22);
+        }
+      });
+      placedBoxes.push({ x: boxX, y: boxY, w: tw });
+
       ctx.fillStyle = t.card;
       ctx.strokeStyle = t.forecast;
       ctx.lineWidth = 1;
@@ -277,12 +289,23 @@ const clarityDirectLabelsPlugin = {
       ctx.font = `600 12px ${t.fontSans}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
-      opts.barValueIndices.forEach((idx) => {
+      opts.barValueIndices.forEach((idx, order) => {
         const bar = meta?.data?.[idx];
         if (!bar || vals[idx] === undefined) return;
         ctx.fillStyle = t.text;
         const fmt = opts.formatBarVal ? opts.formatBarVal(vals[idx]) : Number(vals[idx]).toFixed(2);
-        ctx.fillText(fmt, bar.x, Math.max(chartArea.top + 12, bar.y - 4));
+        // Stagger adjacent labels vertically so peak cluster labels never overlap
+        const yLift = order % 2 === 1 ? 18 : 4;
+        const labelY = Math.max(chartArea.top + 12, bar.y - yLift);
+        if (yLift > 8) {
+          ctx.strokeStyle = t.border;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(bar.x, bar.y - 2);
+          ctx.lineTo(bar.x, labelY + 1);
+          ctx.stroke();
+        }
+        ctx.fillText(fmt, bar.x, labelY);
       });
     }
 
@@ -342,6 +365,7 @@ function getBaseChartOptions({
   xMaxTicks = 8,
   beginAtZero = true,
   showLegend = true,
+  topPad = 14,
   rightPad = 14,
   ukPeakBand = null,
   missAnnotations = null,
@@ -354,7 +378,7 @@ function getBaseChartOptions({
     responsive: true,
     maintainAspectRatio: false,
     layout: {
-      padding: { top: 8, right: rightPad, left: 4, bottom: 4 },
+      padding: { top: topPad, right: rightPad, left: 4, bottom: 4 },
     },
     interaction: { mode: "index", intersect: false },
     plugins: {
@@ -380,8 +404,8 @@ function getBaseChartOptions({
         titleFont: { family: t.fontSans, size: 12, weight: "700" },
         bodyFont: { family: t.fontSans, size: 12 },
       },
-      ukPeakBand: ukPeakBand || { enabled: false },
-      missAnnotations: missAnnotations || { enabled: false },
+      clarityPeakBand: ukPeakBand || { enabled: false },
+      clarityMissAnnotation: missAnnotations || { enabled: false },
       clarityDirectLabels: directLabels || { enabled: false },
       clarityErrorDirection: errorDirection || { enabled: false },
     },
