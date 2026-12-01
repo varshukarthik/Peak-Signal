@@ -1,0 +1,6300 @@
+{
+  "/api/status": {
+    "status": "healthy",
+    "model_loaded": true,
+    "features_count": 14,
+    "hour_corrections_count": 24
+  },
+  "/model-info": {
+    "model_name": "LightGBM",
+    "features": [
+      "lag_24",
+      "lag_48",
+      "lag_168",
+      "rolling_mean_24",
+      "is_weekend",
+      "holiday",
+      "temp",
+      "apparent_temp",
+      "humidity",
+      "is_tou",
+      "hour",
+      "dayofweek",
+      "price_band",
+      "acorn_group"
+    ],
+    "seasonal_hour_corrections": {
+      "0": -0.0346,
+      "1": -0.0084,
+      "2": -0.007,
+      "3": -0.007,
+      "4": -0.0077,
+      "5": -0.0132,
+      "6": -0.0128,
+      "7": 0.0093,
+      "8": 0.0202,
+      "9": 0.0101,
+      "10": 0.0039,
+      "11": 0.0072,
+      "12": 0.0082,
+      "13": 0.0045,
+      "14": 0.0067,
+      "15": 0.0057,
+      "16": 0.0103,
+      "17": 0.0154,
+      "18": 0.0471,
+      "19": 0.0338,
+      "20": 0.0288,
+      "21": 0.0238,
+      "22": 0.0135,
+      "23": 0.008
+    },
+    "peak_hours_uk": [
+      17,
+      18,
+      19
+    ],
+    "training_protocol": "Jan-Sep Train -> October Validation Selection -> Re-fit Jan-Oct -> Nov-Dec Test"
+  },
+  "/analytics/overview": {
+    "kpis": {
+      "latest_actual_kwh": 1.63,
+      "latest_timestamp": "2013-12-31 22:00",
+      "next_hour_forecast_kwh": 1.6162,
+      "next_hour_timestamp": "2013-12-31 23:00",
+      "demand_change_pct": -0.85,
+      "sample_household": "MAC000010",
+      "dataset_households": 180,
+      "dataset_rows": 1576800,
+      "dataset_mean_kwh": 0.4949
+    },
+    "actual_vs_predicted": [
+      {
+        "timestamp": "2013-12-29 00:00",
+        "label": "Dec 29 00:00",
+        "actual_kwh": 0.541,
+        "predicted_kwh": 0.9049,
+        "hour": 0,
+        "temp": 2.7,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-29 01:00",
+        "label": "Dec 29 01:00",
+        "actual_kwh": 0.66,
+        "predicted_kwh": 0.7851,
+        "hour": 1,
+        "temp": 2.4,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-29 02:00",
+        "label": "Dec 29 02:00",
+        "actual_kwh": 0.424,
+        "predicted_kwh": 0.6774,
+        "hour": 2,
+        "temp": 1.9,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-29 03:00",
+        "label": "Dec 29 03:00",
+        "actual_kwh": 0.441,
+        "predicted_kwh": 0.4496,
+        "hour": 3,
+        "temp": 1.1,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-29 04:00",
+        "label": "Dec 29 04:00",
+        "actual_kwh": 0.478,
+        "predicted_kwh": 0.427,
+        "hour": 4,
+        "temp": 1.5,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-29 05:00",
+        "label": "Dec 29 05:00",
+        "actual_kwh": 0.399,
+        "predicted_kwh": 0.4892,
+        "hour": 5,
+        "temp": 1.1,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-29 06:00",
+        "label": "Dec 29 06:00",
+        "actual_kwh": 0.467,
+        "predicted_kwh": 0.6327,
+        "hour": 6,
+        "temp": 1.1,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-29 07:00",
+        "label": "Dec 29 07:00",
+        "actual_kwh": 0.392,
+        "predicted_kwh": 1.0229,
+        "hour": 7,
+        "temp": 0.7,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-29 08:00",
+        "label": "Dec 29 08:00",
+        "actual_kwh": 2.215,
+        "predicted_kwh": 1.0355,
+        "hour": 8,
+        "temp": 1.3,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-29 09:00",
+        "label": "Dec 29 09:00",
+        "actual_kwh": 2.811,
+        "predicted_kwh": 1.4399,
+        "hour": 9,
+        "temp": 1.5,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-29 10:00",
+        "label": "Dec 29 10:00",
+        "actual_kwh": 3.775,
+        "predicted_kwh": 1.8945,
+        "hour": 10,
+        "temp": 2.6,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-29 11:00",
+        "label": "Dec 29 11:00",
+        "actual_kwh": 1.392,
+        "predicted_kwh": 2.0976,
+        "hour": 11,
+        "temp": 4.6,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-29 12:00",
+        "label": "Dec 29 12:00",
+        "actual_kwh": 2.194,
+        "predicted_kwh": 1.7518,
+        "hour": 12,
+        "temp": 6.1,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-29 13:00",
+        "label": "Dec 29 13:00",
+        "actual_kwh": 4.546,
+        "predicted_kwh": 1.9129,
+        "hour": 13,
+        "temp": 6.7,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-29 14:00",
+        "label": "Dec 29 14:00",
+        "actual_kwh": 3.297,
+        "predicted_kwh": 1.9441,
+        "hour": 14,
+        "temp": 7.2,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-29 15:00",
+        "label": "Dec 29 15:00",
+        "actual_kwh": 1.83,
+        "predicted_kwh": 2.4383,
+        "hour": 15,
+        "temp": 7.0,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-29 16:00",
+        "label": "Dec 29 16:00",
+        "actual_kwh": 1.59,
+        "predicted_kwh": 2.4991,
+        "hour": 16,
+        "temp": 5.4,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-29 17:00",
+        "label": "Dec 29 17:00",
+        "actual_kwh": 0.92,
+        "predicted_kwh": 3.1677,
+        "hour": 17,
+        "temp": 4.7,
+        "is_peak": true
+      },
+      {
+        "timestamp": "2013-12-29 18:00",
+        "label": "Dec 29 18:00",
+        "actual_kwh": 0.473,
+        "predicted_kwh": 3.2005,
+        "hour": 18,
+        "temp": 5.0,
+        "is_peak": true
+      },
+      {
+        "timestamp": "2013-12-29 19:00",
+        "label": "Dec 29 19:00",
+        "actual_kwh": 0.931,
+        "predicted_kwh": 2.6904,
+        "hour": 19,
+        "temp": 5.2,
+        "is_peak": true
+      },
+      {
+        "timestamp": "2013-12-29 20:00",
+        "label": "Dec 29 20:00",
+        "actual_kwh": 3.12,
+        "predicted_kwh": 2.7171,
+        "hour": 20,
+        "temp": 5.5,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-29 21:00",
+        "label": "Dec 29 21:00",
+        "actual_kwh": 1.79,
+        "predicted_kwh": 2.1549,
+        "hour": 21,
+        "temp": 5.7,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-29 22:00",
+        "label": "Dec 29 22:00",
+        "actual_kwh": 2.37,
+        "predicted_kwh": 1.5845,
+        "hour": 22,
+        "temp": 6.3,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-29 23:00",
+        "label": "Dec 29 23:00",
+        "actual_kwh": 1.654,
+        "predicted_kwh": 1.1451,
+        "hour": 23,
+        "temp": 7.6,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-30 00:00",
+        "label": "Dec 30 00:00",
+        "actual_kwh": 0.629,
+        "predicted_kwh": 0.7009,
+        "hour": 0,
+        "temp": 8.1,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-30 01:00",
+        "label": "Dec 30 01:00",
+        "actual_kwh": 0.411,
+        "predicted_kwh": 0.4684,
+        "hour": 1,
+        "temp": 8.2,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-30 02:00",
+        "label": "Dec 30 02:00",
+        "actual_kwh": 0.4,
+        "predicted_kwh": 0.3588,
+        "hour": 2,
+        "temp": 8.7,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-30 03:00",
+        "label": "Dec 30 03:00",
+        "actual_kwh": 0.318,
+        "predicted_kwh": 0.3289,
+        "hour": 3,
+        "temp": 8.8,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-30 04:00",
+        "label": "Dec 30 04:00",
+        "actual_kwh": 0.403,
+        "predicted_kwh": 0.2888,
+        "hour": 4,
+        "temp": 9.1,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-30 05:00",
+        "label": "Dec 30 05:00",
+        "actual_kwh": 0.41,
+        "predicted_kwh": 0.4975,
+        "hour": 5,
+        "temp": 9.3,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-30 06:00",
+        "label": "Dec 30 06:00",
+        "actual_kwh": 0.406,
+        "predicted_kwh": 0.5941,
+        "hour": 6,
+        "temp": 9.3,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-30 07:00",
+        "label": "Dec 30 07:00",
+        "actual_kwh": 0.474,
+        "predicted_kwh": 1.0229,
+        "hour": 7,
+        "temp": 10.1,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-30 08:00",
+        "label": "Dec 30 08:00",
+        "actual_kwh": 0.874,
+        "predicted_kwh": 1.6206,
+        "hour": 8,
+        "temp": 10.2,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-30 09:00",
+        "label": "Dec 30 09:00",
+        "actual_kwh": 0.902,
+        "predicted_kwh": 1.6919,
+        "hour": 9,
+        "temp": 10.2,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-30 10:00",
+        "label": "Dec 30 10:00",
+        "actual_kwh": 0.978,
+        "predicted_kwh": 1.6762,
+        "hour": 10,
+        "temp": 10.0,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-30 11:00",
+        "label": "Dec 30 11:00",
+        "actual_kwh": 2.225,
+        "predicted_kwh": 1.3508,
+        "hour": 11,
+        "temp": 9.7,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-30 12:00",
+        "label": "Dec 30 12:00",
+        "actual_kwh": 1.893,
+        "predicted_kwh": 1.5665,
+        "hour": 12,
+        "temp": 9.8,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-30 13:00",
+        "label": "Dec 30 13:00",
+        "actual_kwh": 1.756,
+        "predicted_kwh": 2.2637,
+        "hour": 13,
+        "temp": 10.2,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-30 14:00",
+        "label": "Dec 30 14:00",
+        "actual_kwh": 3.342,
+        "predicted_kwh": 2.1215,
+        "hour": 14,
+        "temp": 9.8,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-30 15:00",
+        "label": "Dec 30 15:00",
+        "actual_kwh": 3.872,
+        "predicted_kwh": 2.0366,
+        "hour": 15,
+        "temp": 9.2,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-30 16:00",
+        "label": "Dec 30 16:00",
+        "actual_kwh": 2.907,
+        "predicted_kwh": 1.9637,
+        "hour": 16,
+        "temp": 8.3,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-30 17:00",
+        "label": "Dec 30 17:00",
+        "actual_kwh": 4.91,
+        "predicted_kwh": 2.6181,
+        "hour": 17,
+        "temp": 8.1,
+        "is_peak": true
+      },
+      {
+        "timestamp": "2013-12-30 18:00",
+        "label": "Dec 30 18:00",
+        "actual_kwh": 3.508,
+        "predicted_kwh": 1.9846,
+        "hour": 18,
+        "temp": 7.6,
+        "is_peak": true
+      },
+      {
+        "timestamp": "2013-12-30 19:00",
+        "label": "Dec 30 19:00",
+        "actual_kwh": 3.521,
+        "predicted_kwh": 1.9874,
+        "hour": 19,
+        "temp": 7.5,
+        "is_peak": true
+      },
+      {
+        "timestamp": "2013-12-30 20:00",
+        "label": "Dec 30 20:00",
+        "actual_kwh": 1.967,
+        "predicted_kwh": 2.4384,
+        "hour": 20,
+        "temp": 7.0,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-30 21:00",
+        "label": "Dec 30 21:00",
+        "actual_kwh": 3.367,
+        "predicted_kwh": 2.1081,
+        "hour": 21,
+        "temp": 6.9,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-30 22:00",
+        "label": "Dec 30 22:00",
+        "actual_kwh": 2.745,
+        "predicted_kwh": 1.9608,
+        "hour": 22,
+        "temp": 6.4,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-30 23:00",
+        "label": "Dec 30 23:00",
+        "actual_kwh": 1.336,
+        "predicted_kwh": 1.6379,
+        "hour": 23,
+        "temp": 6.8,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-31 00:00",
+        "label": "Dec 31 00:00",
+        "actual_kwh": 0.607,
+        "predicted_kwh": 0.8905,
+        "hour": 0,
+        "temp": 6.9,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-31 01:00",
+        "label": "Dec 31 01:00",
+        "actual_kwh": 0.422,
+        "predicted_kwh": 0.5792,
+        "hour": 1,
+        "temp": 7.5,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-31 02:00",
+        "label": "Dec 31 02:00",
+        "actual_kwh": 0.433,
+        "predicted_kwh": 0.4268,
+        "hour": 2,
+        "temp": 8.1,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-31 03:00",
+        "label": "Dec 31 03:00",
+        "actual_kwh": 0.338,
+        "predicted_kwh": 0.3712,
+        "hour": 3,
+        "temp": 8.7,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-31 04:00",
+        "label": "Dec 31 04:00",
+        "actual_kwh": 0.395,
+        "predicted_kwh": 0.4484,
+        "hour": 4,
+        "temp": 9.1,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-31 05:00",
+        "label": "Dec 31 05:00",
+        "actual_kwh": 0.451,
+        "predicted_kwh": 0.4016,
+        "hour": 5,
+        "temp": 9.1,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-31 06:00",
+        "label": "Dec 31 06:00",
+        "actual_kwh": 0.401,
+        "predicted_kwh": 0.4509,
+        "hour": 6,
+        "temp": 8.7,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-31 07:00",
+        "label": "Dec 31 07:00",
+        "actual_kwh": 0.686,
+        "predicted_kwh": 0.6848,
+        "hour": 7,
+        "temp": 9.7,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-31 08:00",
+        "label": "Dec 31 08:00",
+        "actual_kwh": 1.351,
+        "predicted_kwh": 1.2037,
+        "hour": 8,
+        "temp": 10.1,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-31 09:00",
+        "label": "Dec 31 09:00",
+        "actual_kwh": 1.22,
+        "predicted_kwh": 1.7371,
+        "hour": 9,
+        "temp": 10.2,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-31 10:00",
+        "label": "Dec 31 10:00",
+        "actual_kwh": 1.698,
+        "predicted_kwh": 1.2814,
+        "hour": 10,
+        "temp": 10.3,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-31 11:00",
+        "label": "Dec 31 11:00",
+        "actual_kwh": 1.245,
+        "predicted_kwh": 1.8192,
+        "hour": 11,
+        "temp": 10.4,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-31 12:00",
+        "label": "Dec 31 12:00",
+        "actual_kwh": 1.349,
+        "predicted_kwh": 1.7887,
+        "hour": 12,
+        "temp": 10.4,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-31 13:00",
+        "label": "Dec 31 13:00",
+        "actual_kwh": 1.592,
+        "predicted_kwh": 1.8009,
+        "hour": 13,
+        "temp": 8.1,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-31 14:00",
+        "label": "Dec 31 14:00",
+        "actual_kwh": 3.301,
+        "predicted_kwh": 2.1344,
+        "hour": 14,
+        "temp": 7.5,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-31 15:00",
+        "label": "Dec 31 15:00",
+        "actual_kwh": 4.036,
+        "predicted_kwh": 2.1377,
+        "hour": 15,
+        "temp": 7.0,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-31 16:00",
+        "label": "Dec 31 16:00",
+        "actual_kwh": 3.15,
+        "predicted_kwh": 1.8642,
+        "hour": 16,
+        "temp": 6.9,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-31 17:00",
+        "label": "Dec 31 17:00",
+        "actual_kwh": 3.857,
+        "predicted_kwh": 2.4348,
+        "hour": 17,
+        "temp": 6.5,
+        "is_peak": true
+      },
+      {
+        "timestamp": "2013-12-31 18:00",
+        "label": "Dec 31 18:00",
+        "actual_kwh": 2.121,
+        "predicted_kwh": 2.6649,
+        "hour": 18,
+        "temp": 6.4,
+        "is_peak": true
+      },
+      {
+        "timestamp": "2013-12-31 19:00",
+        "label": "Dec 31 19:00",
+        "actual_kwh": 2.949,
+        "predicted_kwh": 2.5293,
+        "hour": 19,
+        "temp": 6.3,
+        "is_peak": true
+      },
+      {
+        "timestamp": "2013-12-31 20:00",
+        "label": "Dec 31 20:00",
+        "actual_kwh": 2.13,
+        "predicted_kwh": 2.8397,
+        "hour": 20,
+        "temp": 5.8,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-31 21:00",
+        "label": "Dec 31 21:00",
+        "actual_kwh": 1.412,
+        "predicted_kwh": 3.1488,
+        "hour": 21,
+        "temp": 5.9,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-31 22:00",
+        "label": "Dec 31 22:00",
+        "actual_kwh": 1.63,
+        "predicted_kwh": 2.3783,
+        "hour": 22,
+        "temp": 6.5,
+        "is_peak": false
+      },
+      {
+        "timestamp": "2013-12-31 23:00",
+        "label": "Dec 31 23:00",
+        "actual_kwh": 1.493,
+        "predicted_kwh": 1.6162,
+        "hour": 23,
+        "temp": 7.4,
+        "is_peak": false
+      }
+    ],
+    "hourly_distribution": [
+      {
+        "hour": 0,
+        "label": "00:00",
+        "mean_kwh": 0.3622,
+        "median_kwh": 0.205,
+        "max_kwh": 8.707,
+        "is_peak": false
+      },
+      {
+        "hour": 1,
+        "label": "01:00",
+        "mean_kwh": 0.2842,
+        "median_kwh": 0.172,
+        "max_kwh": 7.177,
+        "is_peak": false
+      },
+      {
+        "hour": 2,
+        "label": "02:00",
+        "mean_kwh": 0.2524,
+        "median_kwh": 0.16,
+        "max_kwh": 4.989,
+        "is_peak": false
+      },
+      {
+        "hour": 3,
+        "label": "03:00",
+        "mean_kwh": 0.2429,
+        "median_kwh": 0.155,
+        "max_kwh": 5.135,
+        "is_peak": false
+      },
+      {
+        "hour": 4,
+        "label": "04:00",
+        "mean_kwh": 0.2418,
+        "median_kwh": 0.157,
+        "max_kwh": 4.916,
+        "is_peak": false
+      },
+      {
+        "hour": 5,
+        "label": "05:00",
+        "mean_kwh": 0.267,
+        "median_kwh": 0.168,
+        "max_kwh": 6.411,
+        "is_peak": false
+      },
+      {
+        "hour": 6,
+        "label": "06:00",
+        "mean_kwh": 0.334,
+        "median_kwh": 0.211,
+        "max_kwh": 9.854,
+        "is_peak": false
+      },
+      {
+        "hour": 7,
+        "label": "07:00",
+        "mean_kwh": 0.4588,
+        "median_kwh": 0.287,
+        "max_kwh": 12.164,
+        "is_peak": false
+      },
+      {
+        "hour": 8,
+        "label": "08:00",
+        "mean_kwh": 0.5172,
+        "median_kwh": 0.331,
+        "max_kwh": 13.248,
+        "is_peak": false
+      },
+      {
+        "hour": 9,
+        "label": "09:00",
+        "mean_kwh": 0.5294,
+        "median_kwh": 0.323,
+        "max_kwh": 12.679,
+        "is_peak": false
+      },
+      {
+        "hour": 10,
+        "label": "10:00",
+        "mean_kwh": 0.5179,
+        "median_kwh": 0.303,
+        "max_kwh": 12.177,
+        "is_peak": false
+      },
+      {
+        "hour": 11,
+        "label": "11:00",
+        "mean_kwh": 0.5131,
+        "median_kwh": 0.294,
+        "max_kwh": 13.344,
+        "is_peak": false
+      },
+      {
+        "hour": 12,
+        "label": "12:00",
+        "mean_kwh": 0.5251,
+        "median_kwh": 0.301,
+        "max_kwh": 12.241,
+        "is_peak": false
+      },
+      {
+        "hour": 13,
+        "label": "13:00",
+        "mean_kwh": 0.5221,
+        "median_kwh": 0.301,
+        "max_kwh": 11.099,
+        "is_peak": false
+      },
+      {
+        "hour": 14,
+        "label": "14:00",
+        "mean_kwh": 0.5047,
+        "median_kwh": 0.295,
+        "max_kwh": 13.583,
+        "is_peak": false
+      },
+      {
+        "hour": 15,
+        "label": "15:00",
+        "mean_kwh": 0.5047,
+        "median_kwh": 0.303,
+        "max_kwh": 11.102,
+        "is_peak": false
+      },
+      {
+        "hour": 16,
+        "label": "16:00",
+        "mean_kwh": 0.5638,
+        "median_kwh": 0.349,
+        "max_kwh": 13.991,
+        "is_peak": false
+      },
+      {
+        "hour": 17,
+        "label": "17:00",
+        "mean_kwh": 0.6552,
+        "median_kwh": 0.41,
+        "max_kwh": 12.56,
+        "is_peak": true
+      },
+      {
+        "hour": 18,
+        "label": "18:00",
+        "mean_kwh": 0.7545,
+        "median_kwh": 0.479,
+        "max_kwh": 13.386,
+        "is_peak": true
+      },
+      {
+        "hour": 19,
+        "label": "19:00",
+        "mean_kwh": 0.7694,
+        "median_kwh": 0.511,
+        "max_kwh": 18.139,
+        "is_peak": true
+      },
+      {
+        "hour": 20,
+        "label": "20:00",
+        "mean_kwh": 0.7449,
+        "median_kwh": 0.514,
+        "max_kwh": 16.471,
+        "is_peak": false
+      },
+      {
+        "hour": 21,
+        "label": "21:00",
+        "mean_kwh": 0.7066,
+        "median_kwh": 0.496,
+        "max_kwh": 13.921,
+        "is_peak": false
+      },
+      {
+        "hour": 22,
+        "label": "22:00",
+        "mean_kwh": 0.6222,
+        "median_kwh": 0.42,
+        "max_kwh": 13.034,
+        "is_peak": false
+      },
+      {
+        "hour": 23,
+        "label": "23:00",
+        "mean_kwh": 0.4837,
+        "median_kwh": 0.297,
+        "max_kwh": 11.683,
+        "is_peak": false
+      }
+    ],
+    "weekly_pattern": [
+      {
+        "day": "Mon",
+        "avg_kwh": 0.4952,
+        "peak_kwh": 0.7381
+      },
+      {
+        "day": "Tue",
+        "avg_kwh": 0.4945,
+        "peak_kwh": 0.7364
+      },
+      {
+        "day": "Wed",
+        "avg_kwh": 0.4897,
+        "peak_kwh": 0.713
+      },
+      {
+        "day": "Thu",
+        "avg_kwh": 0.4862,
+        "peak_kwh": 0.7038
+      },
+      {
+        "day": "Fri",
+        "avg_kwh": 0.4884,
+        "peak_kwh": 0.7057
+      },
+      {
+        "day": "Sat",
+        "avg_kwh": 0.4943,
+        "peak_kwh": 0.714
+      },
+      {
+        "day": "Sun",
+        "avg_kwh": 0.516,
+        "peak_kwh": 0.7734
+      }
+    ],
+    "peak_vs_offpeak": [
+      {
+        "period": "Peak (17:00\u201319:00)",
+        "mean_kwh": 0.7264
+      },
+      {
+        "period": "Off-Peak (Other Hours)",
+        "mean_kwh": 0.4618
+      }
+    ]
+  },
+  "/analytics/presets": {
+    "presets": [
+      {
+        "name": "Winter Evening Peak (18:00)",
+        "household": "MAC000010",
+        "timestamp": "2013-12-31 18:00",
+        "actual_kwh": 2.121,
+        "features": {
+          "lag_24": 3.508,
+          "lag_48": 0.473,
+          "lag_168": 4.478,
+          "rolling_mean_24": 1.6868,
+          "is_weekend": 0,
+          "holiday": 0,
+          "temp": 6.37,
+          "apparent_temp": 3.72,
+          "humidity": 0.81,
+          "is_tou": 0,
+          "hour": 18,
+          "dayofweek": 1,
+          "price_band": "Flat",
+          "acorn_group": "Comfortable"
+        }
+      },
+      {
+        "name": "Morning Ramp-Up (09:00)",
+        "household": "MAC000010",
+        "timestamp": "2013-12-31 09:00",
+        "actual_kwh": 1.22,
+        "features": {
+          "lag_24": 0.902,
+          "lag_48": 2.811,
+          "lag_168": 2.512,
+          "rolling_mean_24": 1.4629,
+          "is_weekend": 0,
+          "holiday": 0,
+          "temp": 10.24,
+          "apparent_temp": 10.24,
+          "humidity": 0.85,
+          "is_tou": 0,
+          "hour": 9,
+          "dayofweek": 1,
+          "price_band": "Flat",
+          "acorn_group": "Comfortable"
+        }
+      },
+      {
+        "name": "Weekend Afternoon (14:00)",
+        "household": "MAC000010",
+        "timestamp": "2013-12-29 14:00",
+        "actual_kwh": 3.297,
+        "features": {
+          "lag_24": 1.715,
+          "lag_48": 2.18,
+          "lag_168": 2.038,
+          "rolling_mean_24": 1.8458,
+          "is_weekend": 1,
+          "holiday": 0,
+          "temp": 7.15,
+          "apparent_temp": 4.44,
+          "humidity": 0.66,
+          "is_tou": 0,
+          "hour": 14,
+          "dayofweek": 6,
+          "price_band": "Flat",
+          "acorn_group": "Comfortable"
+        }
+      },
+      {
+        "name": "Overnight Baseload (03:00)",
+        "household": "MAC000010",
+        "timestamp": "2013-12-31 03:00",
+        "actual_kwh": 0.338,
+        "features": {
+          "lag_24": 0.318,
+          "lag_48": 0.441,
+          "lag_168": 0.311,
+          "rolling_mean_24": 1.6001,
+          "is_weekend": 0,
+          "holiday": 0,
+          "temp": 8.72,
+          "apparent_temp": 6.14,
+          "humidity": 0.89,
+          "is_tou": 0,
+          "hour": 3,
+          "dayofweek": 1,
+          "price_band": "Flat",
+          "acorn_group": "Comfortable"
+        }
+      }
+    ]
+  },
+  "/analytics/explorer?start_date=2013-01-01&end_date=2013-12-31&tariff=all&acorn=all": {
+    "rows_matched": 1576039,
+    "hourly": [
+      {
+        "hour": 0,
+        "label": "00:00",
+        "mean_kwh": 0.3622
+      },
+      {
+        "hour": 1,
+        "label": "01:00",
+        "mean_kwh": 0.2842
+      },
+      {
+        "hour": 2,
+        "label": "02:00",
+        "mean_kwh": 0.2524
+      },
+      {
+        "hour": 3,
+        "label": "03:00",
+        "mean_kwh": 0.2429
+      },
+      {
+        "hour": 4,
+        "label": "04:00",
+        "mean_kwh": 0.2418
+      },
+      {
+        "hour": 5,
+        "label": "05:00",
+        "mean_kwh": 0.267
+      },
+      {
+        "hour": 6,
+        "label": "06:00",
+        "mean_kwh": 0.334
+      },
+      {
+        "hour": 7,
+        "label": "07:00",
+        "mean_kwh": 0.4588
+      },
+      {
+        "hour": 8,
+        "label": "08:00",
+        "mean_kwh": 0.5172
+      },
+      {
+        "hour": 9,
+        "label": "09:00",
+        "mean_kwh": 0.5294
+      },
+      {
+        "hour": 10,
+        "label": "10:00",
+        "mean_kwh": 0.5179
+      },
+      {
+        "hour": 11,
+        "label": "11:00",
+        "mean_kwh": 0.5131
+      },
+      {
+        "hour": 12,
+        "label": "12:00",
+        "mean_kwh": 0.5251
+      },
+      {
+        "hour": 13,
+        "label": "13:00",
+        "mean_kwh": 0.5221
+      },
+      {
+        "hour": 14,
+        "label": "14:00",
+        "mean_kwh": 0.5047
+      },
+      {
+        "hour": 15,
+        "label": "15:00",
+        "mean_kwh": 0.5047
+      },
+      {
+        "hour": 16,
+        "label": "16:00",
+        "mean_kwh": 0.5638
+      },
+      {
+        "hour": 17,
+        "label": "17:00",
+        "mean_kwh": 0.6552
+      },
+      {
+        "hour": 18,
+        "label": "18:00",
+        "mean_kwh": 0.7545
+      },
+      {
+        "hour": 19,
+        "label": "19:00",
+        "mean_kwh": 0.7694
+      },
+      {
+        "hour": 20,
+        "label": "20:00",
+        "mean_kwh": 0.7449
+      },
+      {
+        "hour": 21,
+        "label": "21:00",
+        "mean_kwh": 0.7066
+      },
+      {
+        "hour": 22,
+        "label": "22:00",
+        "mean_kwh": 0.6222
+      },
+      {
+        "hour": 23,
+        "label": "23:00",
+        "mean_kwh": 0.4837
+      }
+    ],
+    "daily": [
+      {
+        "date": "2013-01-01",
+        "mean_kwh": 0.5893,
+        "max_kwh": 8.06
+      },
+      {
+        "date": "2013-01-05",
+        "mean_kwh": 0.5719,
+        "max_kwh": 6.795
+      },
+      {
+        "date": "2013-01-09",
+        "mean_kwh": 0.567,
+        "max_kwh": 7.358
+      },
+      {
+        "date": "2013-01-13",
+        "mean_kwh": 0.6343,
+        "max_kwh": 6.321
+      },
+      {
+        "date": "2013-01-17",
+        "mean_kwh": 0.6263,
+        "max_kwh": 8.061
+      },
+      {
+        "date": "2013-01-21",
+        "mean_kwh": 0.6436,
+        "max_kwh": 8.578
+      },
+      {
+        "date": "2013-01-25",
+        "mean_kwh": 0.6387,
+        "max_kwh": 7.962
+      },
+      {
+        "date": "2013-01-29",
+        "mean_kwh": 0.547,
+        "max_kwh": 7.265
+      },
+      {
+        "date": "2013-02-02",
+        "mean_kwh": 0.5603,
+        "max_kwh": 6.938
+      },
+      {
+        "date": "2013-02-06",
+        "mean_kwh": 0.5629,
+        "max_kwh": 6.151
+      },
+      {
+        "date": "2013-02-10",
+        "mean_kwh": 0.6428,
+        "max_kwh": 7.237
+      },
+      {
+        "date": "2013-02-14",
+        "mean_kwh": 0.5622,
+        "max_kwh": 6.298
+      },
+      {
+        "date": "2013-02-18",
+        "mean_kwh": 0.543,
+        "max_kwh": 5.985
+      },
+      {
+        "date": "2013-02-22",
+        "mean_kwh": 0.6206,
+        "max_kwh": 11.069
+      },
+      {
+        "date": "2013-02-26",
+        "mean_kwh": 0.5875,
+        "max_kwh": 11.887
+      },
+      {
+        "date": "2013-03-02",
+        "mean_kwh": 0.5733,
+        "max_kwh": 7.833
+      },
+      {
+        "date": "2013-03-06",
+        "mean_kwh": 0.5259,
+        "max_kwh": 9.222
+      },
+      {
+        "date": "2013-03-10",
+        "mean_kwh": 0.611,
+        "max_kwh": 9.065
+      },
+      {
+        "date": "2013-03-14",
+        "mean_kwh": 0.5714,
+        "max_kwh": 10.666
+      },
+      {
+        "date": "2013-03-18",
+        "mean_kwh": 0.5917,
+        "max_kwh": 9.266
+      },
+      {
+        "date": "2013-03-22",
+        "mean_kwh": 0.5875,
+        "max_kwh": 11.079
+      },
+      {
+        "date": "2013-03-26",
+        "mean_kwh": 0.6241,
+        "max_kwh": 11.653
+      },
+      {
+        "date": "2013-03-30",
+        "mean_kwh": 0.5543,
+        "max_kwh": 10.731
+      },
+      {
+        "date": "2013-04-03",
+        "mean_kwh": 0.5536,
+        "max_kwh": 13.583
+      },
+      {
+        "date": "2013-04-07",
+        "mean_kwh": 0.5129,
+        "max_kwh": 8.074
+      },
+      {
+        "date": "2013-04-11",
+        "mean_kwh": 0.5148,
+        "max_kwh": 10.931
+      },
+      {
+        "date": "2013-04-15",
+        "mean_kwh": 0.4573,
+        "max_kwh": 13.921
+      },
+      {
+        "date": "2013-04-19",
+        "mean_kwh": 0.477,
+        "max_kwh": 7.09
+      },
+      {
+        "date": "2013-04-23",
+        "mean_kwh": 0.4282,
+        "max_kwh": 8.109
+      },
+      {
+        "date": "2013-04-27",
+        "mean_kwh": 0.4758,
+        "max_kwh": 10.577
+      },
+      {
+        "date": "2013-05-01",
+        "mean_kwh": 0.4471,
+        "max_kwh": 7.425
+      },
+      {
+        "date": "2013-05-05",
+        "mean_kwh": 0.4314,
+        "max_kwh": 6.194
+      },
+      {
+        "date": "2013-05-09",
+        "mean_kwh": 0.435,
+        "max_kwh": 8.772
+      },
+      {
+        "date": "2013-05-13",
+        "mean_kwh": 0.4457,
+        "max_kwh": 9.84
+      },
+      {
+        "date": "2013-05-17",
+        "mean_kwh": 0.4616,
+        "max_kwh": 8.46
+      },
+      {
+        "date": "2013-05-21",
+        "mean_kwh": 0.4217,
+        "max_kwh": 6.064
+      },
+      {
+        "date": "2013-05-25",
+        "mean_kwh": 0.4324,
+        "max_kwh": 5.74
+      },
+      {
+        "date": "2013-05-29",
+        "mean_kwh": 0.4813,
+        "max_kwh": 7.45
+      },
+      {
+        "date": "2013-06-02",
+        "mean_kwh": 0.4413,
+        "max_kwh": 5.87
+      },
+      {
+        "date": "2013-06-06",
+        "mean_kwh": 0.3854,
+        "max_kwh": 5.633
+      },
+      {
+        "date": "2013-06-10",
+        "mean_kwh": 0.4381,
+        "max_kwh": 5.606
+      },
+      {
+        "date": "2013-06-14",
+        "mean_kwh": 0.4222,
+        "max_kwh": 8.216
+      },
+      {
+        "date": "2013-06-18",
+        "mean_kwh": 0.4324,
+        "max_kwh": 7.002
+      },
+      {
+        "date": "2013-06-22",
+        "mean_kwh": 0.4418,
+        "max_kwh": 6.221
+      },
+      {
+        "date": "2013-06-26",
+        "mean_kwh": 0.4169,
+        "max_kwh": 7.724
+      },
+      {
+        "date": "2013-06-30",
+        "mean_kwh": 0.4077,
+        "max_kwh": 5.087
+      },
+      {
+        "date": "2013-07-04",
+        "mean_kwh": 0.4205,
+        "max_kwh": 4.858
+      },
+      {
+        "date": "2013-07-08",
+        "mean_kwh": 0.4085,
+        "max_kwh": 6.828
+      },
+      {
+        "date": "2013-07-12",
+        "mean_kwh": 0.3927,
+        "max_kwh": 7.331
+      },
+      {
+        "date": "2013-07-16",
+        "mean_kwh": 0.4029,
+        "max_kwh": 5.485
+      },
+      {
+        "date": "2013-07-20",
+        "mean_kwh": 0.4051,
+        "max_kwh": 5.278
+      },
+      {
+        "date": "2013-07-24",
+        "mean_kwh": 0.3927,
+        "max_kwh": 5.726
+      },
+      {
+        "date": "2013-07-28",
+        "mean_kwh": 0.387,
+        "max_kwh": 4.745
+      },
+      {
+        "date": "2013-08-01",
+        "mean_kwh": 0.3803,
+        "max_kwh": 5.472
+      },
+      {
+        "date": "2013-08-05",
+        "mean_kwh": 0.4092,
+        "max_kwh": 4.602
+      },
+      {
+        "date": "2013-08-09",
+        "mean_kwh": 0.3844,
+        "max_kwh": 4.418
+      },
+      {
+        "date": "2013-08-13",
+        "mean_kwh": 0.3959,
+        "max_kwh": 4.471
+      },
+      {
+        "date": "2013-08-17",
+        "mean_kwh": 0.4089,
+        "max_kwh": 6.25
+      },
+      {
+        "date": "2013-08-21",
+        "mean_kwh": 0.3992,
+        "max_kwh": 6.042
+      },
+      {
+        "date": "2013-08-25",
+        "mean_kwh": 0.4006,
+        "max_kwh": 5.244
+      },
+      {
+        "date": "2013-08-29",
+        "mean_kwh": 0.386,
+        "max_kwh": 7.14
+      },
+      {
+        "date": "2013-09-02",
+        "mean_kwh": 0.3967,
+        "max_kwh": 6.105
+      },
+      {
+        "date": "2013-09-06",
+        "mean_kwh": 0.4179,
+        "max_kwh": 6.673
+      },
+      {
+        "date": "2013-09-10",
+        "mean_kwh": 0.4585,
+        "max_kwh": 6.003
+      },
+      {
+        "date": "2013-09-14",
+        "mean_kwh": 0.4777,
+        "max_kwh": 8.074
+      },
+      {
+        "date": "2013-09-18",
+        "mean_kwh": 0.4639,
+        "max_kwh": 6.287
+      },
+      {
+        "date": "2013-09-22",
+        "mean_kwh": 0.4566,
+        "max_kwh": 5.375
+      },
+      {
+        "date": "2013-09-26",
+        "mean_kwh": 0.43,
+        "max_kwh": 8.933
+      },
+      {
+        "date": "2013-09-30",
+        "mean_kwh": 0.4526,
+        "max_kwh": 6.715
+      },
+      {
+        "date": "2013-10-04",
+        "mean_kwh": 0.4371,
+        "max_kwh": 8.808
+      },
+      {
+        "date": "2013-10-08",
+        "mean_kwh": 0.4491,
+        "max_kwh": 7.197
+      },
+      {
+        "date": "2013-10-12",
+        "mean_kwh": 0.4726,
+        "max_kwh": 8.233
+      },
+      {
+        "date": "2013-10-16",
+        "mean_kwh": 0.4828,
+        "max_kwh": 8.647
+      },
+      {
+        "date": "2013-10-20",
+        "mean_kwh": 0.4629,
+        "max_kwh": 4.198
+      },
+      {
+        "date": "2013-10-24",
+        "mean_kwh": 0.4249,
+        "max_kwh": 5.764
+      },
+      {
+        "date": "2013-10-28",
+        "mean_kwh": 0.4749,
+        "max_kwh": 8.294
+      },
+      {
+        "date": "2013-11-01",
+        "mean_kwh": 0.4799,
+        "max_kwh": 9.969
+      },
+      {
+        "date": "2013-11-05",
+        "mean_kwh": 0.5331,
+        "max_kwh": 13.566
+      },
+      {
+        "date": "2013-11-09",
+        "mean_kwh": 0.538,
+        "max_kwh": 7.773
+      },
+      {
+        "date": "2013-11-13",
+        "mean_kwh": 0.5139,
+        "max_kwh": 9.777
+      },
+      {
+        "date": "2013-11-17",
+        "mean_kwh": 0.5836,
+        "max_kwh": 11.322
+      },
+      {
+        "date": "2013-11-21",
+        "mean_kwh": 0.5604,
+        "max_kwh": 10.197
+      },
+      {
+        "date": "2013-11-25",
+        "mean_kwh": 0.5597,
+        "max_kwh": 9.898
+      },
+      {
+        "date": "2013-11-29",
+        "mean_kwh": 0.5417,
+        "max_kwh": 5.415
+      },
+      {
+        "date": "2013-12-03",
+        "mean_kwh": 0.5465,
+        "max_kwh": 6.726
+      },
+      {
+        "date": "2013-12-07",
+        "mean_kwh": 0.5666,
+        "max_kwh": 8.444
+      },
+      {
+        "date": "2013-12-11",
+        "mean_kwh": 0.5795,
+        "max_kwh": 7.078
+      },
+      {
+        "date": "2013-12-15",
+        "mean_kwh": 0.6078,
+        "max_kwh": 8.82
+      },
+      {
+        "date": "2013-12-19",
+        "mean_kwh": 0.5985,
+        "max_kwh": 10.229
+      },
+      {
+        "date": "2013-12-23",
+        "mean_kwh": 0.615,
+        "max_kwh": 9.072
+      },
+      {
+        "date": "2013-12-27",
+        "mean_kwh": 0.6124,
+        "max_kwh": 13.475
+      },
+      {
+        "date": "2013-12-31",
+        "mean_kwh": 0.6096,
+        "max_kwh": 7.342
+      }
+    ],
+    "monthly": [
+      {
+        "month": "2013-01",
+        "mean_kwh": 0.6002,
+        "total_kwh": 80343.6
+      },
+      {
+        "month": "2013-02",
+        "mean_kwh": 0.5785,
+        "total_kwh": 69938.4
+      },
+      {
+        "month": "2013-03",
+        "mean_kwh": 0.5797,
+        "total_kwh": 77481.4
+      },
+      {
+        "month": "2013-04",
+        "mean_kwh": 0.4897,
+        "total_kwh": 63423.0
+      },
+      {
+        "month": "2013-05",
+        "mean_kwh": 0.4453,
+        "total_kwh": 59616.0
+      },
+      {
+        "month": "2013-06",
+        "mean_kwh": 0.4262,
+        "total_kwh": 55222.1
+      },
+      {
+        "month": "2013-07",
+        "mean_kwh": 0.4038,
+        "total_kwh": 54055.8
+      },
+      {
+        "month": "2013-08",
+        "mean_kwh": 0.3955,
+        "total_kwh": 52925.3
+      },
+      {
+        "month": "2013-09",
+        "mean_kwh": 0.443,
+        "total_kwh": 57371.7
+      },
+      {
+        "month": "2013-10",
+        "mean_kwh": 0.4623,
+        "total_kwh": 61975.1
+      },
+      {
+        "month": "2013-11",
+        "mean_kwh": 0.5376,
+        "total_kwh": 69618.8
+      },
+      {
+        "month": "2013-12",
+        "mean_kwh": 0.5827,
+        "total_kwh": 78021.4
+      }
+    ],
+    "weekday_vs_weekend": [
+      {
+        "hour": 0,
+        "label": "00:00",
+        "weekday_kwh": 0.3536,
+        "weekend_kwh": 0.3839
+      },
+      {
+        "hour": 1,
+        "label": "01:00",
+        "weekday_kwh": 0.2789,
+        "weekend_kwh": 0.2976
+      },
+      {
+        "hour": 2,
+        "label": "02:00",
+        "weekday_kwh": 0.2491,
+        "weekend_kwh": 0.2607
+      },
+      {
+        "hour": 3,
+        "label": "03:00",
+        "weekday_kwh": 0.2416,
+        "weekend_kwh": 0.2459
+      },
+      {
+        "hour": 4,
+        "label": "04:00",
+        "weekday_kwh": 0.2416,
+        "weekend_kwh": 0.2426
+      },
+      {
+        "hour": 5,
+        "label": "05:00",
+        "weekday_kwh": 0.2716,
+        "weekend_kwh": 0.2554
+      },
+      {
+        "hour": 6,
+        "label": "06:00",
+        "weekday_kwh": 0.3498,
+        "weekend_kwh": 0.2945
+      },
+      {
+        "hour": 7,
+        "label": "07:00",
+        "weekday_kwh": 0.4918,
+        "weekend_kwh": 0.3758
+      },
+      {
+        "hour": 8,
+        "label": "08:00",
+        "weekday_kwh": 0.5335,
+        "weekend_kwh": 0.4766
+      },
+      {
+        "hour": 9,
+        "label": "09:00",
+        "weekday_kwh": 0.5244,
+        "weekend_kwh": 0.5418
+      },
+      {
+        "hour": 10,
+        "label": "10:00",
+        "weekday_kwh": 0.5061,
+        "weekend_kwh": 0.5475
+      },
+      {
+        "hour": 11,
+        "label": "11:00",
+        "weekday_kwh": 0.4963,
+        "weekend_kwh": 0.5553
+      },
+      {
+        "hour": 12,
+        "label": "12:00",
+        "weekday_kwh": 0.5033,
+        "weekend_kwh": 0.5798
+      },
+      {
+        "hour": 13,
+        "label": "13:00",
+        "weekday_kwh": 0.5009,
+        "weekend_kwh": 0.5755
+      },
+      {
+        "hour": 14,
+        "label": "14:00",
+        "weekday_kwh": 0.4837,
+        "weekend_kwh": 0.5572
+      },
+      {
+        "hour": 15,
+        "label": "15:00",
+        "weekday_kwh": 0.4825,
+        "weekend_kwh": 0.5603
+      },
+      {
+        "hour": 16,
+        "label": "16:00",
+        "weekday_kwh": 0.5475,
+        "weekend_kwh": 0.6048
+      },
+      {
+        "hour": 17,
+        "label": "17:00",
+        "weekday_kwh": 0.6428,
+        "weekend_kwh": 0.6862
+      },
+      {
+        "hour": 18,
+        "label": "18:00",
+        "weekday_kwh": 0.7466,
+        "weekend_kwh": 0.7744
+      },
+      {
+        "hour": 19,
+        "label": "19:00",
+        "weekday_kwh": 0.7689,
+        "weekend_kwh": 0.7706
+      },
+      {
+        "hour": 20,
+        "label": "20:00",
+        "weekday_kwh": 0.7468,
+        "weekend_kwh": 0.7399
+      },
+      {
+        "hour": 21,
+        "label": "21:00",
+        "weekday_kwh": 0.7112,
+        "weekend_kwh": 0.6949
+      },
+      {
+        "hour": 22,
+        "label": "22:00",
+        "weekday_kwh": 0.6253,
+        "weekend_kwh": 0.6142
+      },
+      {
+        "hour": 23,
+        "label": "23:00",
+        "weekday_kwh": 0.4822,
+        "weekend_kwh": 0.4875
+      }
+    ],
+    "heatmap": [
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 0,
+        "mean_kwh": 0.3524
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 1,
+        "mean_kwh": 0.2819
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 2,
+        "mean_kwh": 0.2481
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 3,
+        "mean_kwh": 0.2397
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 4,
+        "mean_kwh": 0.2389
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 5,
+        "mean_kwh": 0.2682
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 6,
+        "mean_kwh": 0.3419
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 7,
+        "mean_kwh": 0.4774
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 8,
+        "mean_kwh": 0.5259
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 9,
+        "mean_kwh": 0.5229
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 10,
+        "mean_kwh": 0.5062
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 11,
+        "mean_kwh": 0.4978
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 12,
+        "mean_kwh": 0.5125
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 13,
+        "mean_kwh": 0.5184
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 14,
+        "mean_kwh": 0.5003
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 15,
+        "mean_kwh": 0.4985
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 16,
+        "mean_kwh": 0.5542
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 17,
+        "mean_kwh": 0.6602
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 18,
+        "mean_kwh": 0.7705
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 19,
+        "mean_kwh": 0.7834
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 20,
+        "mean_kwh": 0.7602
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 21,
+        "mean_kwh": 0.7239
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 22,
+        "mean_kwh": 0.6315
+      },
+      {
+        "dayofweek": 0,
+        "day": "Mon",
+        "hour": 23,
+        "mean_kwh": 0.4709
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 0,
+        "mean_kwh": 0.3497
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 1,
+        "mean_kwh": 0.2796
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 2,
+        "mean_kwh": 0.249
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 3,
+        "mean_kwh": 0.2424
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 4,
+        "mean_kwh": 0.242
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 5,
+        "mean_kwh": 0.2745
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 6,
+        "mean_kwh": 0.3502
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 7,
+        "mean_kwh": 0.4899
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 8,
+        "mean_kwh": 0.5345
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 9,
+        "mean_kwh": 0.5216
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 10,
+        "mean_kwh": 0.5046
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 11,
+        "mean_kwh": 0.4926
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 12,
+        "mean_kwh": 0.4964
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 13,
+        "mean_kwh": 0.5025
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 14,
+        "mean_kwh": 0.4921
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 15,
+        "mean_kwh": 0.4872
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 16,
+        "mean_kwh": 0.5525
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 17,
+        "mean_kwh": 0.6604
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 18,
+        "mean_kwh": 0.765
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 19,
+        "mean_kwh": 0.7838
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 20,
+        "mean_kwh": 0.7583
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 21,
+        "mean_kwh": 0.7198
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 22,
+        "mean_kwh": 0.634
+      },
+      {
+        "dayofweek": 1,
+        "day": "Tue",
+        "hour": 23,
+        "mean_kwh": 0.4866
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 0,
+        "mean_kwh": 0.3533
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 1,
+        "mean_kwh": 0.2784
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 2,
+        "mean_kwh": 0.2498
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 3,
+        "mean_kwh": 0.2418
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 4,
+        "mean_kwh": 0.242
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 5,
+        "mean_kwh": 0.2709
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 6,
+        "mean_kwh": 0.3515
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 7,
+        "mean_kwh": 0.5002
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 8,
+        "mean_kwh": 0.531
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 9,
+        "mean_kwh": 0.527
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 10,
+        "mean_kwh": 0.5095
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 11,
+        "mean_kwh": 0.5017
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 12,
+        "mean_kwh": 0.5021
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 13,
+        "mean_kwh": 0.4948
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 14,
+        "mean_kwh": 0.4726
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 15,
+        "mean_kwh": 0.4758
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 16,
+        "mean_kwh": 0.5397
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 17,
+        "mean_kwh": 0.6263
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 18,
+        "mean_kwh": 0.7396
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 19,
+        "mean_kwh": 0.773
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 20,
+        "mean_kwh": 0.7533
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 21,
+        "mean_kwh": 0.7154
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 22,
+        "mean_kwh": 0.6253
+      },
+      {
+        "dayofweek": 2,
+        "day": "Wed",
+        "hour": 23,
+        "mean_kwh": 0.4777
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 0,
+        "mean_kwh": 0.3517
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 1,
+        "mean_kwh": 0.2731
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 2,
+        "mean_kwh": 0.2477
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 3,
+        "mean_kwh": 0.2409
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 4,
+        "mean_kwh": 0.2422
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 5,
+        "mean_kwh": 0.2713
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 6,
+        "mean_kwh": 0.3565
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 7,
+        "mean_kwh": 0.5025
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 8,
+        "mean_kwh": 0.5352
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 9,
+        "mean_kwh": 0.5192
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 10,
+        "mean_kwh": 0.5018
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 11,
+        "mean_kwh": 0.4848
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 12,
+        "mean_kwh": 0.4956
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 13,
+        "mean_kwh": 0.4886
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 14,
+        "mean_kwh": 0.4643
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 15,
+        "mean_kwh": 0.4708
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 16,
+        "mean_kwh": 0.5458
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 17,
+        "mean_kwh": 0.629
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 18,
+        "mean_kwh": 0.7267
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 19,
+        "mean_kwh": 0.7559
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 20,
+        "mean_kwh": 0.7407
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 21,
+        "mean_kwh": 0.7106
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 22,
+        "mean_kwh": 0.6286
+      },
+      {
+        "dayofweek": 3,
+        "day": "Thu",
+        "hour": 23,
+        "mean_kwh": 0.4847
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 0,
+        "mean_kwh": 0.361
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 1,
+        "mean_kwh": 0.2816
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 2,
+        "mean_kwh": 0.2508
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 3,
+        "mean_kwh": 0.2432
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 4,
+        "mean_kwh": 0.2427
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 5,
+        "mean_kwh": 0.2732
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 6,
+        "mean_kwh": 0.3489
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 7,
+        "mean_kwh": 0.4892
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 8,
+        "mean_kwh": 0.5407
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 9,
+        "mean_kwh": 0.5314
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 10,
+        "mean_kwh": 0.5086
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 11,
+        "mean_kwh": 0.5044
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 12,
+        "mean_kwh": 0.5099
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 13,
+        "mean_kwh": 0.4999
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 14,
+        "mean_kwh": 0.4892
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 15,
+        "mean_kwh": 0.4801
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 16,
+        "mean_kwh": 0.5453
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 17,
+        "mean_kwh": 0.6378
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 18,
+        "mean_kwh": 0.7308
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 19,
+        "mean_kwh": 0.7483
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 20,
+        "mean_kwh": 0.7213
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 21,
+        "mean_kwh": 0.6861
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 22,
+        "mean_kwh": 0.6072
+      },
+      {
+        "dayofweek": 4,
+        "day": "Fri",
+        "hour": 23,
+        "mean_kwh": 0.4913
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 0,
+        "mean_kwh": 0.376
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 1,
+        "mean_kwh": 0.2938
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 2,
+        "mean_kwh": 0.2603
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 3,
+        "mean_kwh": 0.2478
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 4,
+        "mean_kwh": 0.2452
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 5,
+        "mean_kwh": 0.2585
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 6,
+        "mean_kwh": 0.2994
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 7,
+        "mean_kwh": 0.3898
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 8,
+        "mean_kwh": 0.4798
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 9,
+        "mean_kwh": 0.5348
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 10,
+        "mean_kwh": 0.5396
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 11,
+        "mean_kwh": 0.5481
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 12,
+        "mean_kwh": 0.5573
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 13,
+        "mean_kwh": 0.55
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 14,
+        "mean_kwh": 0.5426
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 15,
+        "mean_kwh": 0.5422
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 16,
+        "mean_kwh": 0.5843
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 17,
+        "mean_kwh": 0.6563
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 18,
+        "mean_kwh": 0.7395
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 19,
+        "mean_kwh": 0.7463
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 20,
+        "mean_kwh": 0.7093
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 21,
+        "mean_kwh": 0.6648
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 22,
+        "mean_kwh": 0.5981
+      },
+      {
+        "dayofweek": 5,
+        "day": "Sat",
+        "hour": 23,
+        "mean_kwh": 0.4983
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 0,
+        "mean_kwh": 0.3919
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 1,
+        "mean_kwh": 0.3014
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 2,
+        "mean_kwh": 0.2611
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 3,
+        "mean_kwh": 0.244
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 4,
+        "mean_kwh": 0.24
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 5,
+        "mean_kwh": 0.2522
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 6,
+        "mean_kwh": 0.2895
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 7,
+        "mean_kwh": 0.3618
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 8,
+        "mean_kwh": 0.4733
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 9,
+        "mean_kwh": 0.5487
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 10,
+        "mean_kwh": 0.5555
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 11,
+        "mean_kwh": 0.5625
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 12,
+        "mean_kwh": 0.6023
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 13,
+        "mean_kwh": 0.601
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 14,
+        "mean_kwh": 0.5718
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 15,
+        "mean_kwh": 0.5785
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 16,
+        "mean_kwh": 0.6254
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 17,
+        "mean_kwh": 0.716
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 18,
+        "mean_kwh": 0.8092
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 19,
+        "mean_kwh": 0.7949
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 20,
+        "mean_kwh": 0.7706
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 21,
+        "mean_kwh": 0.725
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 22,
+        "mean_kwh": 0.6303
+      },
+      {
+        "dayofweek": 6,
+        "day": "Sun",
+        "hour": 23,
+        "mean_kwh": 0.4766
+      }
+    ],
+    "insights": [
+      "Highest average demand occurs at 19:00 (0.769 kWh/household), while lowest demand is at 04:00 (0.242 kWh).",
+      "UK Peak hours (17:00\u201319:00) average 0.726 kWh, which is 1.57x higher than off-peak hours (0.462 kWh).",
+      "Filtered slice covers 1,576,039 hourly meter observations served directly from SQLite."
+    ]
+  },
+  "/analytics/peak-load?elevated_threshold=0.65&critical_threshold=0.85": {
+    "summary": {
+      "peak_hour_avg_kwh": 0.7694,
+      "peak_hour": 19,
+      "lowest_hour_avg_kwh": 0.2418,
+      "lowest_hour": 4,
+      "single_meter_max_kwh": 18.139,
+      "elevated_threshold": 0.65,
+      "critical_threshold": 0.85,
+      "critical_days_count": 128,
+      "elevated_days_count": 86
+    },
+    "hourly_profile": [
+      {
+        "hour": 0,
+        "label": "00:00",
+        "mean_kwh": 0.3622,
+        "status": "Normal"
+      },
+      {
+        "hour": 1,
+        "label": "01:00",
+        "mean_kwh": 0.2842,
+        "status": "Normal"
+      },
+      {
+        "hour": 2,
+        "label": "02:00",
+        "mean_kwh": 0.2524,
+        "status": "Normal"
+      },
+      {
+        "hour": 3,
+        "label": "03:00",
+        "mean_kwh": 0.2429,
+        "status": "Normal"
+      },
+      {
+        "hour": 4,
+        "label": "04:00",
+        "mean_kwh": 0.2418,
+        "status": "Normal"
+      },
+      {
+        "hour": 5,
+        "label": "05:00",
+        "mean_kwh": 0.267,
+        "status": "Normal"
+      },
+      {
+        "hour": 6,
+        "label": "06:00",
+        "mean_kwh": 0.334,
+        "status": "Normal"
+      },
+      {
+        "hour": 7,
+        "label": "07:00",
+        "mean_kwh": 0.4588,
+        "status": "Normal"
+      },
+      {
+        "hour": 8,
+        "label": "08:00",
+        "mean_kwh": 0.5172,
+        "status": "Normal"
+      },
+      {
+        "hour": 9,
+        "label": "09:00",
+        "mean_kwh": 0.5294,
+        "status": "Normal"
+      },
+      {
+        "hour": 10,
+        "label": "10:00",
+        "mean_kwh": 0.5179,
+        "status": "Normal"
+      },
+      {
+        "hour": 11,
+        "label": "11:00",
+        "mean_kwh": 0.5131,
+        "status": "Normal"
+      },
+      {
+        "hour": 12,
+        "label": "12:00",
+        "mean_kwh": 0.5251,
+        "status": "Normal"
+      },
+      {
+        "hour": 13,
+        "label": "13:00",
+        "mean_kwh": 0.5221,
+        "status": "Normal"
+      },
+      {
+        "hour": 14,
+        "label": "14:00",
+        "mean_kwh": 0.5047,
+        "status": "Normal"
+      },
+      {
+        "hour": 15,
+        "label": "15:00",
+        "mean_kwh": 0.5047,
+        "status": "Normal"
+      },
+      {
+        "hour": 16,
+        "label": "16:00",
+        "mean_kwh": 0.5638,
+        "status": "Normal"
+      },
+      {
+        "hour": 17,
+        "label": "17:00",
+        "mean_kwh": 0.6552,
+        "status": "Elevated"
+      },
+      {
+        "hour": 18,
+        "label": "18:00",
+        "mean_kwh": 0.7545,
+        "status": "Elevated"
+      },
+      {
+        "hour": 19,
+        "label": "19:00",
+        "mean_kwh": 0.7694,
+        "status": "Elevated"
+      },
+      {
+        "hour": 20,
+        "label": "20:00",
+        "mean_kwh": 0.7449,
+        "status": "Elevated"
+      },
+      {
+        "hour": 21,
+        "label": "21:00",
+        "mean_kwh": 0.7066,
+        "status": "Elevated"
+      },
+      {
+        "hour": 22,
+        "label": "22:00",
+        "mean_kwh": 0.6222,
+        "status": "Normal"
+      },
+      {
+        "hour": 23,
+        "label": "23:00",
+        "mean_kwh": 0.4837,
+        "status": "Normal"
+      }
+    ],
+    "daily_peaks_recent": [
+      {
+        "date": "2013-12-02",
+        "daily_mean_kwh": 0.5366,
+        "peak_period_kwh": 0.8878,
+        "single_household_max_kwh": 7.311,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-03",
+        "daily_mean_kwh": 0.5465,
+        "peak_period_kwh": 0.8917,
+        "single_household_max_kwh": 6.726,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-04",
+        "daily_mean_kwh": 0.5451,
+        "peak_period_kwh": 0.8977,
+        "single_household_max_kwh": 7.194,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-05",
+        "daily_mean_kwh": 0.572,
+        "peak_period_kwh": 0.9194,
+        "single_household_max_kwh": 8.681,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-06",
+        "daily_mean_kwh": 0.5567,
+        "peak_period_kwh": 0.9204,
+        "single_household_max_kwh": 8.579,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-07",
+        "daily_mean_kwh": 0.5666,
+        "peak_period_kwh": 0.8318,
+        "single_household_max_kwh": 8.444,
+        "status": "Elevated"
+      },
+      {
+        "date": "2013-12-08",
+        "daily_mean_kwh": 0.5863,
+        "peak_period_kwh": 0.9836,
+        "single_household_max_kwh": 8.574,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-09",
+        "daily_mean_kwh": 0.5647,
+        "peak_period_kwh": 0.9642,
+        "single_household_max_kwh": 8.817,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-10",
+        "daily_mean_kwh": 0.5573,
+        "peak_period_kwh": 0.924,
+        "single_household_max_kwh": 7.69,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-11",
+        "daily_mean_kwh": 0.5795,
+        "peak_period_kwh": 0.9266,
+        "single_household_max_kwh": 7.078,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-12",
+        "daily_mean_kwh": 0.5642,
+        "peak_period_kwh": 0.8914,
+        "single_household_max_kwh": 8.378,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-13",
+        "daily_mean_kwh": 0.5653,
+        "peak_period_kwh": 0.887,
+        "single_household_max_kwh": 5.479,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-14",
+        "daily_mean_kwh": 0.5627,
+        "peak_period_kwh": 0.9176,
+        "single_household_max_kwh": 7.666,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-15",
+        "daily_mean_kwh": 0.6078,
+        "peak_period_kwh": 0.9855,
+        "single_household_max_kwh": 8.82,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-16",
+        "daily_mean_kwh": 0.5737,
+        "peak_period_kwh": 0.934,
+        "single_household_max_kwh": 8.201,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-17",
+        "daily_mean_kwh": 0.5771,
+        "peak_period_kwh": 0.9683,
+        "single_household_max_kwh": 7.738,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-18",
+        "daily_mean_kwh": 0.5625,
+        "peak_period_kwh": 0.9343,
+        "single_household_max_kwh": 7.13,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-19",
+        "daily_mean_kwh": 0.5985,
+        "peak_period_kwh": 0.9618,
+        "single_household_max_kwh": 10.229,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-20",
+        "daily_mean_kwh": 0.6067,
+        "peak_period_kwh": 0.9678,
+        "single_household_max_kwh": 18.139,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-21",
+        "daily_mean_kwh": 0.6185,
+        "peak_period_kwh": 0.9435,
+        "single_household_max_kwh": 8.073,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-22",
+        "daily_mean_kwh": 0.6133,
+        "peak_period_kwh": 1.0,
+        "single_household_max_kwh": 7.693,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-23",
+        "daily_mean_kwh": 0.615,
+        "peak_period_kwh": 0.9559,
+        "single_household_max_kwh": 9.072,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-24",
+        "daily_mean_kwh": 0.619,
+        "peak_period_kwh": 0.9815,
+        "single_household_max_kwh": 8.675,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-25",
+        "daily_mean_kwh": 0.6178,
+        "peak_period_kwh": 0.8105,
+        "single_household_max_kwh": 12.962,
+        "status": "Elevated"
+      },
+      {
+        "date": "2013-12-26",
+        "daily_mean_kwh": 0.5971,
+        "peak_period_kwh": 0.9362,
+        "single_household_max_kwh": 12.56,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-27",
+        "daily_mean_kwh": 0.6124,
+        "peak_period_kwh": 0.9384,
+        "single_household_max_kwh": 13.475,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-28",
+        "daily_mean_kwh": 0.5669,
+        "peak_period_kwh": 0.8821,
+        "single_household_max_kwh": 11.319,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-29",
+        "daily_mean_kwh": 0.5941,
+        "peak_period_kwh": 0.918,
+        "single_household_max_kwh": 8.684,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-30",
+        "daily_mean_kwh": 0.5929,
+        "peak_period_kwh": 0.941,
+        "single_household_max_kwh": 11.073,
+        "status": "Critical"
+      },
+      {
+        "date": "2013-12-31",
+        "daily_mean_kwh": 0.6096,
+        "peak_period_kwh": 0.9835,
+        "single_household_max_kwh": 7.342,
+        "status": "Critical"
+      }
+    ],
+    "high_demand_alerts": [
+      {
+        "date": "2013-01-13",
+        "peak_period_kwh": 1.0743,
+        "daily_mean_kwh": 0.6343,
+        "severity": "Critical"
+      },
+      {
+        "date": "2013-01-06",
+        "peak_period_kwh": 1.067,
+        "daily_mean_kwh": 0.6191,
+        "severity": "Critical"
+      },
+      {
+        "date": "2013-01-18",
+        "peak_period_kwh": 1.0566,
+        "daily_mean_kwh": 0.6452,
+        "severity": "Critical"
+      },
+      {
+        "date": "2013-03-24",
+        "peak_period_kwh": 1.0422,
+        "daily_mean_kwh": 0.6701,
+        "severity": "Critical"
+      },
+      {
+        "date": "2013-02-10",
+        "peak_period_kwh": 1.041,
+        "daily_mean_kwh": 0.6428,
+        "severity": "Critical"
+      },
+      {
+        "date": "2013-01-21",
+        "peak_period_kwh": 1.0407,
+        "daily_mean_kwh": 0.6436,
+        "severity": "Critical"
+      },
+      {
+        "date": "2013-01-20",
+        "peak_period_kwh": 1.0373,
+        "daily_mean_kwh": 0.6891,
+        "severity": "Critical"
+      },
+      {
+        "date": "2013-01-12",
+        "peak_period_kwh": 1.03,
+        "daily_mean_kwh": 0.6258,
+        "severity": "Critical"
+      },
+      {
+        "date": "2013-02-05",
+        "peak_period_kwh": 1.023,
+        "daily_mean_kwh": 0.5739,
+        "severity": "Critical"
+      },
+      {
+        "date": "2013-02-24",
+        "peak_period_kwh": 1.0194,
+        "daily_mean_kwh": 0.6686,
+        "severity": "Critical"
+      }
+    ]
+  },
+  "/analytics/model-insights": {
+    "selected_model": "LightGBM + October Hour Calibration",
+    "splits": {
+      "train": {
+        "period": "Jan \u2013 Sep 2013",
+        "samples": 1146535
+      },
+      "validation": {
+        "period": "October 2013",
+        "samples": 133759
+      },
+      "test": {
+        "period": "Nov \u2013 Dec 2013",
+        "samples": 263003
+      }
+    },
+    "validation_leaderboard": [
+      {
+        "model": "Last Week (Naive)",
+        "house_mae": 0.2518,
+        "house_wape": 54.44,
+        "house_rmse": 0.5004,
+        "house_r2": 0.2362,
+        "group_wape": 10.78,
+        "peak_wape": 10.99
+      },
+      {
+        "model": "4-Week Average",
+        "house_mae": 0.2159,
+        "house_wape": 46.67,
+        "house_rmse": 0.4098,
+        "house_r2": 0.4877,
+        "group_wape": 8.01,
+        "peak_wape": 7.61
+      },
+      {
+        "model": "Ridge Regression",
+        "house_mae": 0.2132,
+        "house_wape": 46.08,
+        "house_rmse": 0.3826,
+        "house_r2": 0.5534,
+        "group_wape": 7.57,
+        "peak_wape": 7.16
+      },
+      {
+        "model": "Random Forest",
+        "house_mae": 0.2023,
+        "house_wape": 43.74,
+        "house_rmse": 0.3821,
+        "house_r2": 0.5547,
+        "group_wape": 10.14,
+        "peak_wape": 12.71
+      },
+      {
+        "model": "LightGBM",
+        "house_mae": 0.2012,
+        "house_wape": 43.5,
+        "house_rmse": 0.3764,
+        "house_r2": 0.5678,
+        "group_wape": 7.15,
+        "peak_wape": 7.4
+      }
+    ],
+    "test_benchmark": [
+      {
+        "model": "Last Week (Naive)",
+        "house_mae": 0.2923,
+        "house_wape": 52.15,
+        "house_rmse": 0.5847,
+        "house_r2": 0.3494,
+        "group_wape": 8.74,
+        "peak_wape": 6.26
+      },
+      {
+        "model": "4-Week Average",
+        "house_mae": 0.254,
+        "house_wape": 45.3,
+        "house_rmse": 0.4932,
+        "house_r2": 0.5371,
+        "group_wape": 9.5,
+        "peak_wape": 7.0
+      },
+      {
+        "model": "LightGBM (Raw)",
+        "house_mae": 0.241,
+        "house_wape": 42.98,
+        "house_rmse": 0.4575,
+        "house_r2": 0.6017,
+        "group_wape": 7.62,
+        "peak_wape": 7.0
+      },
+      {
+        "model": "LightGBM + Hour Calibration",
+        "house_mae": 0.2427,
+        "house_wape": 43.3,
+        "house_rmse": 0.4571,
+        "house_r2": 0.6024,
+        "group_wape": 7.08,
+        "peak_wape": 5.74
+      }
+    ],
+    "feature_importance": [
+      {
+        "feature": "rolling_mean_24",
+        "importance": 844
+      },
+      {
+        "feature": "lag_168",
+        "importance": 835
+      },
+      {
+        "feature": "lag_24",
+        "importance": 675
+      },
+      {
+        "feature": "lag_48",
+        "importance": 598
+      },
+      {
+        "feature": "humidity",
+        "importance": 430
+      },
+      {
+        "feature": "temp",
+        "importance": 340
+      },
+      {
+        "feature": "apparent_temp",
+        "importance": 313
+      },
+      {
+        "feature": "is_tou",
+        "importance": 153
+      },
+      {
+        "feature": "hour_19",
+        "importance": 134
+      },
+      {
+        "feature": "hour_18",
+        "importance": 128
+      },
+      {
+        "feature": "hour_20",
+        "importance": 104
+      },
+      {
+        "feature": "hour_21",
+        "importance": 96
+      },
+      {
+        "feature": "is_weekend",
+        "importance": 88
+      },
+      {
+        "feature": "hour_7",
+        "importance": 74
+      },
+      {
+        "feature": "hour_17",
+        "importance": 74
+      }
+    ],
+    "hour_correction_curve": [
+      {
+        "hour": 0,
+        "label": "00:00",
+        "correction_kwh": -0.0346
+      },
+      {
+        "hour": 1,
+        "label": "01:00",
+        "correction_kwh": -0.0084
+      },
+      {
+        "hour": 2,
+        "label": "02:00",
+        "correction_kwh": -0.007
+      },
+      {
+        "hour": 3,
+        "label": "03:00",
+        "correction_kwh": -0.007
+      },
+      {
+        "hour": 4,
+        "label": "04:00",
+        "correction_kwh": -0.0077
+      },
+      {
+        "hour": 5,
+        "label": "05:00",
+        "correction_kwh": -0.0132
+      },
+      {
+        "hour": 6,
+        "label": "06:00",
+        "correction_kwh": -0.0128
+      },
+      {
+        "hour": 7,
+        "label": "07:00",
+        "correction_kwh": 0.0093
+      },
+      {
+        "hour": 8,
+        "label": "08:00",
+        "correction_kwh": 0.0202
+      },
+      {
+        "hour": 9,
+        "label": "09:00",
+        "correction_kwh": 0.0101
+      },
+      {
+        "hour": 10,
+        "label": "10:00",
+        "correction_kwh": 0.0039
+      },
+      {
+        "hour": 11,
+        "label": "11:00",
+        "correction_kwh": 0.0072
+      },
+      {
+        "hour": 12,
+        "label": "12:00",
+        "correction_kwh": 0.0082
+      },
+      {
+        "hour": 13,
+        "label": "13:00",
+        "correction_kwh": 0.0045
+      },
+      {
+        "hour": 14,
+        "label": "14:00",
+        "correction_kwh": 0.0067
+      },
+      {
+        "hour": 15,
+        "label": "15:00",
+        "correction_kwh": 0.0057
+      },
+      {
+        "hour": 16,
+        "label": "16:00",
+        "correction_kwh": 0.0103
+      },
+      {
+        "hour": 17,
+        "label": "17:00",
+        "correction_kwh": 0.0154
+      },
+      {
+        "hour": 18,
+        "label": "18:00",
+        "correction_kwh": 0.0471
+      },
+      {
+        "hour": 19,
+        "label": "19:00",
+        "correction_kwh": 0.0338
+      },
+      {
+        "hour": 20,
+        "label": "20:00",
+        "correction_kwh": 0.0288
+      },
+      {
+        "hour": 21,
+        "label": "21:00",
+        "correction_kwh": 0.0238
+      },
+      {
+        "hour": 22,
+        "label": "22:00",
+        "correction_kwh": 0.0135
+      },
+      {
+        "hour": 23,
+        "label": "23:00",
+        "correction_kwh": 0.008
+      }
+    ],
+    "scatter_sample": [
+      {
+        "actual": 0.422,
+        "predicted": 0.7669,
+        "residual": -0.3449,
+        "hour": 0
+      },
+      {
+        "actual": 0.406,
+        "predicted": 0.4831,
+        "residual": -0.0771,
+        "hour": 5
+      },
+      {
+        "actual": 1.089,
+        "predicted": 1.126,
+        "residual": -0.037,
+        "hour": 10
+      },
+      {
+        "actual": 0.907,
+        "predicted": 1.3548,
+        "residual": -0.4478,
+        "hour": 15
+      },
+      {
+        "actual": 1.585,
+        "predicted": 1.4145,
+        "residual": 0.1705,
+        "hour": 20
+      },
+      {
+        "actual": 0.342,
+        "predicted": 0.4827,
+        "residual": -0.1407,
+        "hour": 1
+      },
+      {
+        "actual": 0.728,
+        "predicted": 0.3957,
+        "residual": 0.3323,
+        "hour": 6
+      },
+      {
+        "actual": 1.973,
+        "predicted": 0.823,
+        "residual": 1.15,
+        "hour": 11
+      },
+      {
+        "actual": 0.687,
+        "predicted": 1.2025,
+        "residual": -0.5155,
+        "hour": 16
+      },
+      {
+        "actual": 0.887,
+        "predicted": 1.2433,
+        "residual": -0.3563,
+        "hour": 21
+      },
+      {
+        "actual": 0.515,
+        "predicted": 0.379,
+        "residual": 0.136,
+        "hour": 2
+      },
+      {
+        "actual": 0.721,
+        "predicted": 0.7518,
+        "residual": -0.0308,
+        "hour": 7
+      },
+      {
+        "actual": 0.439,
+        "predicted": 1.059,
+        "residual": -0.62,
+        "hour": 12
+      },
+      {
+        "actual": 1.871,
+        "predicted": 1.4605,
+        "residual": 0.4105,
+        "hour": 17
+      },
+      {
+        "actual": 0.921,
+        "predicted": 1.2556,
+        "residual": -0.3346,
+        "hour": 22
+      },
+      {
+        "actual": 0.267,
+        "predicted": 0.2972,
+        "residual": -0.0302,
+        "hour": 3
+      },
+      {
+        "actual": 1.849,
+        "predicted": 1.1155,
+        "residual": 0.7335,
+        "hour": 8
+      },
+      {
+        "actual": 0.983,
+        "predicted": 1.0099,
+        "residual": -0.0269,
+        "hour": 13
+      },
+      {
+        "actual": 1.431,
+        "predicted": 1.8208,
+        "residual": -0.3898,
+        "hour": 18
+      },
+      {
+        "actual": 0.66,
+        "predicted": 1.1199,
+        "residual": -0.4599,
+        "hour": 23
+      },
+      {
+        "actual": 0.276,
+        "predicted": 0.3502,
+        "residual": -0.0742,
+        "hour": 4
+      },
+      {
+        "actual": 0.965,
+        "predicted": 1.0322,
+        "residual": -0.0672,
+        "hour": 9
+      },
+      {
+        "actual": 1.031,
+        "predicted": 1.0414,
+        "residual": -0.0104,
+        "hour": 14
+      },
+      {
+        "actual": 1.332,
+        "predicted": 1.7427,
+        "residual": -0.4107,
+        "hour": 19
+      },
+      {
+        "actual": 0.477,
+        "predicted": 0.4424,
+        "residual": 0.0346,
+        "hour": 0
+      },
+      {
+        "actual": 0.328,
+        "predicted": 0.3803,
+        "residual": -0.0523,
+        "hour": 5
+      },
+      {
+        "actual": 0.51,
+        "predicted": 0.9647,
+        "residual": -0.4547,
+        "hour": 10
+      },
+      {
+        "actual": 1.071,
+        "predicted": 0.8983,
+        "residual": 0.1727,
+        "hour": 15
+      },
+      {
+        "actual": 1.328,
+        "predicted": 1.5275,
+        "residual": -0.1995,
+        "hour": 20
+      },
+      {
+        "actual": 0.308,
+        "predicted": 0.4455,
+        "residual": -0.1375,
+        "hour": 1
+      },
+      {
+        "actual": 0.42,
+        "predicted": 0.4726,
+        "residual": -0.0526,
+        "hour": 6
+      },
+      {
+        "actual": 0.644,
+        "predicted": 0.7474,
+        "residual": -0.1034,
+        "hour": 11
+      },
+      {
+        "actual": 0.967,
+        "predicted": 1.0511,
+        "residual": -0.0841,
+        "hour": 16
+      },
+      {
+        "actual": 1.858,
+        "predicted": 1.2124,
+        "residual": 0.6456,
+        "hour": 21
+      },
+      {
+        "actual": 0.377,
+        "predicted": 0.3612,
+        "residual": 0.0158,
+        "hour": 2
+      },
+      {
+        "actual": 0.6,
+        "predicted": 0.9084,
+        "residual": -0.3084,
+        "hour": 7
+      },
+      {
+        "actual": 0.821,
+        "predicted": 0.725,
+        "residual": 0.096,
+        "hour": 12
+      },
+      {
+        "actual": 1.47,
+        "predicted": 1.1304,
+        "residual": 0.3396,
+        "hour": 17
+      },
+      {
+        "actual": 0.744,
+        "predicted": 1.1187,
+        "residual": -0.3747,
+        "hour": 22
+      },
+      {
+        "actual": 0.354,
+        "predicted": 0.2459,
+        "residual": 0.1081,
+        "hour": 3
+      },
+      {
+        "actual": 0.87,
+        "predicted": 0.9983,
+        "residual": -0.1283,
+        "hour": 8
+      },
+      {
+        "actual": 1.996,
+        "predicted": 0.9684,
+        "residual": 1.0276,
+        "hour": 13
+      },
+      {
+        "actual": 2.156,
+        "predicted": 1.925,
+        "residual": 0.231,
+        "hour": 18
+      },
+      {
+        "actual": 0.91,
+        "predicted": 0.8353,
+        "residual": 0.0747,
+        "hour": 23
+      },
+      {
+        "actual": 0.334,
+        "predicted": 0.3387,
+        "residual": -0.0047,
+        "hour": 4
+      },
+      {
+        "actual": 0.625,
+        "predicted": 1.1236,
+        "residual": -0.4986,
+        "hour": 9
+      },
+      {
+        "actual": 1.304,
+        "predicted": 1.7046,
+        "residual": -0.4006,
+        "hour": 14
+      },
+      {
+        "actual": 1.506,
+        "predicted": 1.3003,
+        "residual": 0.2057,
+        "hour": 19
+      },
+      {
+        "actual": 0.346,
+        "predicted": 0.5856,
+        "residual": -0.2396,
+        "hour": 0
+      },
+      {
+        "actual": 0.399,
+        "predicted": 0.3613,
+        "residual": 0.0377,
+        "hour": 5
+      },
+      {
+        "actual": 0.645,
+        "predicted": 0.912,
+        "residual": -0.267,
+        "hour": 10
+      },
+      {
+        "actual": 2.046,
+        "predicted": 1.0025,
+        "residual": 1.0435,
+        "hour": 15
+      },
+      {
+        "actual": 0.842,
+        "predicted": 1.456,
+        "residual": -0.614,
+        "hour": 20
+      },
+      {
+        "actual": 0.451,
+        "predicted": 0.3987,
+        "residual": 0.0523,
+        "hour": 1
+      },
+      {
+        "actual": 0.62,
+        "predicted": 0.3584,
+        "residual": 0.2616,
+        "hour": 6
+      },
+      {
+        "actual": 0.673,
+        "predicted": 0.7745,
+        "residual": -0.1015,
+        "hour": 11
+      },
+      {
+        "actual": 1.654,
+        "predicted": 1.3806,
+        "residual": 0.2734,
+        "hour": 16
+      },
+      {
+        "actual": 1.946,
+        "predicted": 1.328,
+        "residual": 0.618,
+        "hour": 21
+      },
+      {
+        "actual": 0.334,
+        "predicted": 0.3507,
+        "residual": -0.0167,
+        "hour": 2
+      },
+      {
+        "actual": 0.804,
+        "predicted": 0.9028,
+        "residual": -0.0988,
+        "hour": 7
+      },
+      {
+        "actual": 0.607,
+        "predicted": 0.7702,
+        "residual": -0.1632,
+        "hour": 12
+      },
+      {
+        "actual": 2.707,
+        "predicted": 1.2178,
+        "residual": 1.4892,
+        "hour": 17
+      },
+      {
+        "actual": 0.819,
+        "predicted": 1.4399,
+        "residual": -0.6209,
+        "hour": 22
+      },
+      {
+        "actual": 0.335,
+        "predicted": 0.3398,
+        "residual": -0.0048,
+        "hour": 3
+      },
+      {
+        "actual": 0.574,
+        "predicted": 0.8835,
+        "residual": -0.3095,
+        "hour": 8
+      },
+      {
+        "actual": 2.191,
+        "predicted": 0.9833,
+        "residual": 1.2077,
+        "hour": 13
+      },
+      {
+        "actual": 1.84,
+        "predicted": 2.0986,
+        "residual": -0.2586,
+        "hour": 18
+      },
+      {
+        "actual": 1.27,
+        "predicted": 0.7978,
+        "residual": 0.4722,
+        "hour": 23
+      },
+      {
+        "actual": 0.353,
+        "predicted": 0.3179,
+        "residual": 0.0351,
+        "hour": 4
+      },
+      {
+        "actual": 0.475,
+        "predicted": 0.8019,
+        "residual": -0.3269,
+        "hour": 9
+      },
+      {
+        "actual": 1.27,
+        "predicted": 0.818,
+        "residual": 0.452,
+        "hour": 14
+      },
+      {
+        "actual": 1.584,
+        "predicted": 1.342,
+        "residual": 0.242,
+        "hour": 19
+      },
+      {
+        "actual": 0.349,
+        "predicted": 0.6698,
+        "residual": -0.3208,
+        "hour": 0
+      },
+      {
+        "actual": 0.391,
+        "predicted": 0.3776,
+        "residual": 0.0134,
+        "hour": 5
+      },
+      {
+        "actual": 2.759,
+        "predicted": 0.9829,
+        "residual": 1.7761,
+        "hour": 10
+      },
+      {
+        "actual": 2.22,
+        "predicted": 0.7904,
+        "residual": 1.4296,
+        "hour": 15
+      },
+      {
+        "actual": 2.098,
+        "predicted": 1.2598,
+        "residual": 0.8382,
+        "hour": 20
+      },
+      {
+        "actual": 0.372,
+        "predicted": 0.3832,
+        "residual": -0.0112,
+        "hour": 1
+      },
+      {
+        "actual": 0.394,
+        "predicted": 0.3602,
+        "residual": 0.0338,
+        "hour": 6
+      },
+      {
+        "actual": 0.557,
+        "predicted": 0.8456,
+        "residual": -0.2886,
+        "hour": 11
+      },
+      {
+        "actual": 1.396,
+        "predicted": 1.401,
+        "residual": -0.005,
+        "hour": 16
+      },
+      {
+        "actual": 1.561,
+        "predicted": 1.6358,
+        "residual": -0.0748,
+        "hour": 21
+      },
+      {
+        "actual": 0.359,
+        "predicted": 0.3368,
+        "residual": 0.0222,
+        "hour": 2
+      },
+      {
+        "actual": 0.809,
+        "predicted": 0.8867,
+        "residual": -0.0777,
+        "hour": 7
+      },
+      {
+        "actual": 2.568,
+        "predicted": 1.0917,
+        "residual": 1.4763,
+        "hour": 12
+      },
+      {
+        "actual": 0.967,
+        "predicted": 1.1533,
+        "residual": -0.1863,
+        "hour": 17
+      },
+      {
+        "actual": 1.161,
+        "predicted": 1.1758,
+        "residual": -0.0148,
+        "hour": 22
+      },
+      {
+        "actual": 0.339,
+        "predicted": 0.3163,
+        "residual": 0.0227,
+        "hour": 3
+      },
+      {
+        "actual": 1.803,
+        "predicted": 1.0908,
+        "residual": 0.7122,
+        "hour": 8
+      },
+      {
+        "actual": 2.997,
+        "predicted": 1.3719,
+        "residual": 1.6251,
+        "hour": 13
+      },
+      {
+        "actual": 3.43,
+        "predicted": 1.5734,
+        "residual": 1.8566,
+        "hour": 18
+      },
+      {
+        "actual": 0.957,
+        "predicted": 1.1996,
+        "residual": -0.2426,
+        "hour": 23
+      },
+      {
+        "actual": 0.323,
+        "predicted": 0.3099,
+        "residual": 0.0131,
+        "hour": 4
+      },
+      {
+        "actual": 0.907,
+        "predicted": 1.5963,
+        "residual": -0.6893,
+        "hour": 9
+      },
+      {
+        "actual": 1.121,
+        "predicted": 1.2241,
+        "residual": -0.1031,
+        "hour": 14
+      },
+      {
+        "actual": 1.38,
+        "predicted": 1.7967,
+        "residual": -0.4167,
+        "hour": 19
+      },
+      {
+        "actual": 0.938,
+        "predicted": 0.4779,
+        "residual": 0.4601,
+        "hour": 0
+      },
+      {
+        "actual": 0.319,
+        "predicted": 0.3861,
+        "residual": -0.0671,
+        "hour": 5
+      },
+      {
+        "actual": 0.99,
+        "predicted": 1.186,
+        "residual": -0.196,
+        "hour": 10
+      },
+      {
+        "actual": 3.309,
+        "predicted": 1.0947,
+        "residual": 2.2143,
+        "hour": 15
+      },
+      {
+        "actual": 1.123,
+        "predicted": 1.4631,
+        "residual": -0.3401,
+        "hour": 20
+      },
+      {
+        "actual": 0.365,
+        "predicted": 0.3416,
+        "residual": 0.0234,
+        "hour": 1
+      },
+      {
+        "actual": 0.327,
+        "predicted": 0.5418,
+        "residual": -0.2148,
+        "hour": 6
+      },
+      {
+        "actual": 0.876,
+        "predicted": 1.0789,
+        "residual": -0.2029,
+        "hour": 11
+      },
+      {
+        "actual": 1.229,
+        "predicted": 1.4214,
+        "residual": -0.1924,
+        "hour": 16
+      },
+      {
+        "actual": 0.766,
+        "predicted": 1.5556,
+        "residual": -0.7896,
+        "hour": 21
+      },
+      {
+        "actual": 0.353,
+        "predicted": 0.3282,
+        "residual": 0.0248,
+        "hour": 2
+      },
+      {
+        "actual": 0.339,
+        "predicted": 0.9951,
+        "residual": -0.6561,
+        "hour": 7
+      },
+      {
+        "actual": 1.525,
+        "predicted": 2.1549,
+        "residual": -0.6299,
+        "hour": 12
+      },
+      {
+        "actual": 1.726,
+        "predicted": 1.4432,
+        "residual": 0.2828,
+        "hour": 17
+      },
+      {
+        "actual": 1.823,
+        "predicted": 1.1014,
+        "residual": 0.7216,
+        "hour": 22
+      },
+      {
+        "actual": 0.274,
+        "predicted": 0.2916,
+        "residual": -0.0176,
+        "hour": 3
+      },
+      {
+        "actual": 1.916,
+        "predicted": 0.9747,
+        "residual": 0.9413,
+        "hour": 8
+      },
+      {
+        "actual": 0.999,
+        "predicted": 0.9345,
+        "residual": 0.0645,
+        "hour": 13
+      },
+      {
+        "actual": 4.126,
+        "predicted": 1.5667,
+        "residual": 2.5593,
+        "hour": 18
+      },
+      {
+        "actual": 0.921,
+        "predicted": 1.3492,
+        "residual": -0.4282,
+        "hour": 23
+      },
+      {
+        "actual": 0.318,
+        "predicted": 0.3338,
+        "residual": -0.0158,
+        "hour": 4
+      },
+      {
+        "actual": 0.689,
+        "predicted": 1.5602,
+        "residual": -0.8712,
+        "hour": 9
+      },
+      {
+        "actual": 1.686,
+        "predicted": 1.0748,
+        "residual": 0.6112,
+        "hour": 14
+      },
+      {
+        "actual": 1.253,
+        "predicted": 1.6636,
+        "residual": -0.4106,
+        "hour": 19
+      },
+      {
+        "actual": 0.319,
+        "predicted": 0.5716,
+        "residual": -0.2526,
+        "hour": 0
+      },
+      {
+        "actual": 0.354,
+        "predicted": 0.3713,
+        "residual": -0.0173,
+        "hour": 5
+      },
+      {
+        "actual": 0.678,
+        "predicted": 0.8125,
+        "residual": -0.1345,
+        "hour": 10
+      },
+      {
+        "actual": 1.15,
+        "predicted": 1.1465,
+        "residual": 0.0035,
+        "hour": 15
+      },
+      {
+        "actual": 1.232,
+        "predicted": 1.3629,
+        "residual": -0.1309,
+        "hour": 20
+      },
+      {
+        "actual": 0.366,
+        "predicted": 0.3896,
+        "residual": -0.0236,
+        "hour": 1
+      },
+      {
+        "actual": 0.839,
+        "predicted": 0.3952,
+        "residual": 0.4438,
+        "hour": 6
+      },
+      {
+        "actual": 0.334,
+        "predicted": 0.7989,
+        "residual": -0.4649,
+        "hour": 11
+      },
+      {
+        "actual": 1.394,
+        "predicted": 1.3211,
+        "residual": 0.0729,
+        "hour": 16
+      },
+      {
+        "actual": 1.63,
+        "predicted": 1.2456,
+        "residual": 0.3844,
+        "hour": 21
+      },
+      {
+        "actual": 0.332,
+        "predicted": 0.3436,
+        "residual": -0.0116,
+        "hour": 2
+      },
+      {
+        "actual": 0.849,
+        "predicted": 0.8945,
+        "residual": -0.0455,
+        "hour": 7
+      },
+      {
+        "actual": 2.176,
+        "predicted": 1.4291,
+        "residual": 0.7469,
+        "hour": 12
+      },
+      {
+        "actual": 1.344,
+        "predicted": 1.5322,
+        "residual": -0.1882,
+        "hour": 17
+      },
+      {
+        "actual": 0.83,
+        "predicted": 1.2261,
+        "residual": -0.3961,
+        "hour": 22
+      },
+      {
+        "actual": 0.326,
+        "predicted": 0.2906,
+        "residual": 0.0354,
+        "hour": 3
+      },
+      {
+        "actual": 0.894,
+        "predicted": 0.8849,
+        "residual": 0.0091,
+        "hour": 8
+      },
+      {
+        "actual": 0.458,
+        "predicted": 1.0088,
+        "residual": -0.5508,
+        "hour": 13
+      },
+      {
+        "actual": 0.658,
+        "predicted": 1.868,
+        "residual": -1.21,
+        "hour": 18
+      },
+      {
+        "actual": 1.489,
+        "predicted": 0.8223,
+        "residual": 0.6667,
+        "hour": 23
+      },
+      {
+        "actual": 0.408,
+        "predicted": 0.3477,
+        "residual": 0.0603,
+        "hour": 4
+      },
+      {
+        "actual": 0.813,
+        "predicted": 0.9254,
+        "residual": -0.1124,
+        "hour": 9
+      },
+      {
+        "actual": 2.151,
+        "predicted": 0.8294,
+        "residual": 1.3216,
+        "hour": 14
+      },
+      {
+        "actual": 2.514,
+        "predicted": 1.6591,
+        "residual": 0.8549,
+        "hour": 19
+      },
+      {
+        "actual": 0.721,
+        "predicted": 0.7998,
+        "residual": -0.0788,
+        "hour": 0
+      },
+      {
+        "actual": 0.334,
+        "predicted": 0.3586,
+        "residual": -0.0246,
+        "hour": 5
+      },
+      {
+        "actual": 0.644,
+        "predicted": 0.7657,
+        "residual": -0.1217,
+        "hour": 10
+      },
+      {
+        "actual": 0.558,
+        "predicted": 0.779,
+        "residual": -0.221,
+        "hour": 15
+      },
+      {
+        "actual": 1.276,
+        "predicted": 1.3338,
+        "residual": -0.0578,
+        "hour": 20
+      },
+      {
+        "actual": 0.352,
+        "predicted": 0.3966,
+        "residual": -0.0446,
+        "hour": 1
+      },
+      {
+        "actual": 0.346,
+        "predicted": 0.377,
+        "residual": -0.031,
+        "hour": 6
+      },
+      {
+        "actual": 1.929,
+        "predicted": 0.7021,
+        "residual": 1.2269,
+        "hour": 11
+      },
+      {
+        "actual": 2.525,
+        "predicted": 1.2844,
+        "residual": 1.2406,
+        "hour": 16
+      },
+      {
+        "actual": 0.916,
+        "predicted": 1.2777,
+        "residual": -0.3617,
+        "hour": 21
+      },
+      {
+        "actual": 0.45,
+        "predicted": 0.3466,
+        "residual": 0.1034,
+        "hour": 2
+      },
+      {
+        "actual": 0.886,
+        "predicted": 0.7131,
+        "residual": 0.1729,
+        "hour": 7
+      },
+      {
+        "actual": 2.024,
+        "predicted": 1.0661,
+        "residual": 0.9579,
+        "hour": 12
+      },
+      {
+        "actual": 1.291,
+        "predicted": 2.2377,
+        "residual": -0.9467,
+        "hour": 17
+      },
+      {
+        "actual": 1.902,
+        "predicted": 1.4765,
+        "residual": 0.4255,
+        "hour": 22
+      },
+      {
+        "actual": 0.421,
+        "predicted": 0.3263,
+        "residual": 0.0947,
+        "hour": 3
+      },
+      {
+        "actual": 1.218,
+        "predicted": 1.0039,
+        "residual": 0.2141,
+        "hour": 8
+      },
+      {
+        "actual": 0.874,
+        "predicted": 1.2292,
+        "residual": -0.3552,
+        "hour": 13
+      },
+      {
+        "actual": 3.735,
+        "predicted": 1.8637,
+        "residual": 1.8713,
+        "hour": 18
+      },
+      {
+        "actual": 0.786,
+        "predicted": 1.0496,
+        "residual": -0.2636,
+        "hour": 23
+      },
+      {
+        "actual": 0.451,
+        "predicted": 0.3866,
+        "residual": 0.0644,
+        "hour": 4
+      },
+      {
+        "actual": 1.218,
+        "predicted": 1.0435,
+        "residual": 0.1745,
+        "hour": 9
+      },
+      {
+        "actual": 1.227,
+        "predicted": 1.3427,
+        "residual": -0.1157,
+        "hour": 14
+      },
+      {
+        "actual": 1.3,
+        "predicted": 1.9867,
+        "residual": -0.6867,
+        "hour": 19
+      },
+      {
+        "actual": 0.415,
+        "predicted": 0.604,
+        "residual": -0.189,
+        "hour": 0
+      },
+      {
+        "actual": 0.452,
+        "predicted": 0.5003,
+        "residual": -0.0483,
+        "hour": 5
+      },
+      {
+        "actual": 0.793,
+        "predicted": 0.9549,
+        "residual": -0.1619,
+        "hour": 10
+      },
+      {
+        "actual": 1.435,
+        "predicted": 0.8415,
+        "residual": 0.5935,
+        "hour": 15
+      },
+      {
+        "actual": 1.489,
+        "predicted": 2.0204,
+        "residual": -0.5314,
+        "hour": 20
+      },
+      {
+        "actual": 0.453,
+        "predicted": 0.4685,
+        "residual": -0.0155,
+        "hour": 1
+      },
+      {
+        "actual": 0.433,
+        "predicted": 0.4646,
+        "residual": -0.0316,
+        "hour": 6
+      },
+      {
+        "actual": 0.723,
+        "predicted": 0.8133,
+        "residual": -0.0903,
+        "hour": 11
+      },
+      {
+        "actual": 2.084,
+        "predicted": 1.3569,
+        "residual": 0.7271,
+        "hour": 16
+      },
+      {
+        "actual": 1.096,
+        "predicted": 1.5183,
+        "residual": -0.4223,
+        "hour": 21
+      },
+      {
+        "actual": 0.383,
+        "predicted": 0.4519,
+        "residual": -0.0689,
+        "hour": 2
+      },
+      {
+        "actual": 1.024,
+        "predicted": 0.8334,
+        "residual": 0.1906,
+        "hour": 7
+      },
+      {
+        "actual": 0.655,
+        "predicted": 1.0578,
+        "residual": -0.4028,
+        "hour": 12
+      },
+      {
+        "actual": 4.659,
+        "predicted": 1.7983,
+        "residual": 2.8607,
+        "hour": 17
+      },
+      {
+        "actual": 1.083,
+        "predicted": 1.2765,
+        "residual": -0.1935,
+        "hour": 22
+      },
+      {
+        "actual": 0.378,
+        "predicted": 0.3644,
+        "residual": 0.0136,
+        "hour": 3
+      },
+      {
+        "actual": 0.827,
+        "predicted": 1.3477,
+        "residual": -0.5207,
+        "hour": 8
+      },
+      {
+        "actual": 2.554,
+        "predicted": 1.1669,
+        "residual": 1.3871,
+        "hour": 13
+      },
+      {
+        "actual": 5.005,
+        "predicted": 1.9275,
+        "residual": 3.0775,
+        "hour": 18
+      },
+      {
+        "actual": 1.209,
+        "predicted": 1.1752,
+        "residual": 0.0338,
+        "hour": 23
+      },
+      {
+        "actual": 0.492,
+        "predicted": 0.4192,
+        "residual": 0.0728,
+        "hour": 4
+      },
+      {
+        "actual": 0.895,
+        "predicted": 1.3605,
+        "residual": -0.4655,
+        "hour": 9
+      },
+      {
+        "actual": 2.455,
+        "predicted": 1.4411,
+        "residual": 1.0139,
+        "hour": 14
+      },
+      {
+        "actual": 2.143,
+        "predicted": 2.2602,
+        "residual": -0.1172,
+        "hour": 19
+      },
+      {
+        "actual": 0.489,
+        "predicted": 0.5408,
+        "residual": -0.0518,
+        "hour": 0
+      },
+      {
+        "actual": 0.464,
+        "predicted": 0.5112,
+        "residual": -0.0472,
+        "hour": 5
+      },
+      {
+        "actual": 2.562,
+        "predicted": 1.1624,
+        "residual": 1.3996,
+        "hour": 10
+      },
+      {
+        "actual": 0.966,
+        "predicted": 1.3385,
+        "residual": -0.3725,
+        "hour": 15
+      },
+      {
+        "actual": 1.668,
+        "predicted": 2.1412,
+        "residual": -0.4732,
+        "hour": 20
+      },
+      {
+        "actual": 0.511,
+        "predicted": 0.4728,
+        "residual": 0.0382,
+        "hour": 1
+      },
+      {
+        "actual": 0.519,
+        "predicted": 0.6363,
+        "residual": -0.1173,
+        "hour": 6
+      },
+      {
+        "actual": 0.942,
+        "predicted": 1.1281,
+        "residual": -0.1861,
+        "hour": 11
+      },
+      {
+        "actual": 0.894,
+        "predicted": 1.6925,
+        "residual": -0.7985,
+        "hour": 16
+      },
+      {
+        "actual": 0.968,
+        "predicted": 1.8516,
+        "residual": -0.8836,
+        "hour": 21
+      },
+      {
+        "actual": 0.476,
+        "predicted": 0.4185,
+        "residual": 0.0575,
+        "hour": 2
+      },
+      {
+        "actual": 0.989,
+        "predicted": 1.0729,
+        "residual": -0.0839,
+        "hour": 7
+      },
+      {
+        "actual": 2.967,
+        "predicted": 1.4373,
+        "residual": 1.5297,
+        "hour": 12
+      },
+      {
+        "actual": 3.251,
+        "predicted": 1.5972,
+        "residual": 1.6538,
+        "hour": 17
+      },
+      {
+        "actual": 1.219,
+        "predicted": 1.1777,
+        "residual": 0.0413,
+        "hour": 22
+      },
+      {
+        "actual": 0.502,
+        "predicted": 0.3999,
+        "residual": 0.1021,
+        "hour": 3
+      },
+      {
+        "actual": 0.969,
+        "predicted": 1.2782,
+        "residual": -0.3092,
+        "hour": 8
+      },
+      {
+        "actual": 2.335,
+        "predicted": 1.0805,
+        "residual": 1.2545,
+        "hour": 13
+      },
+      {
+        "actual": 2.938,
+        "predicted": 1.8647,
+        "residual": 1.0733,
+        "hour": 18
+      },
+      {
+        "actual": 1.041,
+        "predicted": 1.1956,
+        "residual": -0.1546,
+        "hour": 23
+      },
+      {
+        "actual": 0.421,
+        "predicted": 0.459,
+        "residual": -0.038,
+        "hour": 4
+      },
+      {
+        "actual": 1.072,
+        "predicted": 1.028,
+        "residual": 0.044,
+        "hour": 9
+      },
+      {
+        "actual": 3.033,
+        "predicted": 1.3848,
+        "residual": 1.6482,
+        "hour": 14
+      },
+      {
+        "actual": 1.722,
+        "predicted": 2.5073,
+        "residual": -0.7853,
+        "hour": 19
+      },
+      {
+        "actual": 0.81,
+        "predicted": 0.6946,
+        "residual": 0.1154,
+        "hour": 0
+      },
+      {
+        "actual": 0.406,
+        "predicted": 0.5331,
+        "residual": -0.1271,
+        "hour": 5
+      },
+      {
+        "actual": 2.104,
+        "predicted": 1.6351,
+        "residual": 0.4689,
+        "hour": 10
+      },
+      {
+        "actual": 1.647,
+        "predicted": 1.9505,
+        "residual": -0.3035,
+        "hour": 15
+      },
+      {
+        "actual": 1.574,
+        "predicted": 1.9841,
+        "residual": -0.4101,
+        "hour": 20
+      },
+      {
+        "actual": 0.439,
+        "predicted": 0.4675,
+        "residual": -0.0285,
+        "hour": 1
+      },
+      {
+        "actual": 0.414,
+        "predicted": 0.5028,
+        "residual": -0.0888,
+        "hour": 6
+      },
+      {
+        "actual": 0.854,
+        "predicted": 1.3754,
+        "residual": -0.5214,
+        "hour": 11
+      },
+      {
+        "actual": 1.822,
+        "predicted": 2.2181,
+        "residual": -0.3961,
+        "hour": 16
+      },
+      {
+        "actual": 1.849,
+        "predicted": 2.1204,
+        "residual": -0.2714,
+        "hour": 21
+      },
+      {
+        "actual": 0.391,
+        "predicted": 0.4332,
+        "residual": -0.0422,
+        "hour": 2
+      },
+      {
+        "actual": 0.986,
+        "predicted": 1.0778,
+        "residual": -0.0918,
+        "hour": 7
+      },
+      {
+        "actual": 0.748,
+        "predicted": 2.0919,
+        "residual": -1.3439,
+        "hour": 12
+      },
+      {
+        "actual": 3.557,
+        "predicted": 1.6994,
+        "residual": 1.8576,
+        "hour": 17
+      },
+      {
+        "actual": 1.581,
+        "predicted": 1.6564,
+        "residual": -0.0754,
+        "hour": 22
+      },
+      {
+        "actual": 0.447,
+        "predicted": 0.3904,
+        "residual": 0.0566,
+        "hour": 3
+      },
+      {
+        "actual": 1.217,
+        "predicted": 1.7005,
+        "residual": -0.4835,
+        "hour": 8
+      },
+      {
+        "actual": 1.585,
+        "predicted": 1.1619,
+        "residual": 0.4231,
+        "hour": 13
+      },
+      {
+        "actual": 2.894,
+        "predicted": 2.1732,
+        "residual": 0.7208,
+        "hour": 18
+      },
+      {
+        "actual": 1.51,
+        "predicted": 0.9799,
+        "residual": 0.5301,
+        "hour": 23
+      },
+      {
+        "actual": 0.423,
+        "predicted": 0.4359,
+        "residual": -0.0129,
+        "hour": 4
+      },
+      {
+        "actual": 0.805,
+        "predicted": 1.8894,
+        "residual": -1.0844,
+        "hour": 9
+      },
+      {
+        "actual": 0.894,
+        "predicted": 1.5452,
+        "residual": -0.6512,
+        "hour": 14
+      },
+      {
+        "actual": 3.638,
+        "predicted": 1.9507,
+        "residual": 1.6873,
+        "hour": 19
+      },
+      {
+        "actual": 0.655,
+        "predicted": 0.8602,
+        "residual": -0.2052,
+        "hour": 0
+      },
+      {
+        "actual": 0.569,
+        "predicted": 0.468,
+        "residual": 0.101,
+        "hour": 5
+      },
+      {
+        "actual": 1.403,
+        "predicted": 1.6907,
+        "residual": -0.2877,
+        "hour": 10
+      },
+      {
+        "actual": 2.781,
+        "predicted": 1.5331,
+        "residual": 1.2479,
+        "hour": 15
+      },
+      {
+        "actual": 2.254,
+        "predicted": 2.2032,
+        "residual": 0.0508,
+        "hour": 20
+      },
+      {
+        "actual": 0.419,
+        "predicted": 0.578,
+        "residual": -0.159,
+        "hour": 1
+      },
+      {
+        "actual": 0.455,
+        "predicted": 0.6609,
+        "residual": -0.2059,
+        "hour": 6
+      },
+      {
+        "actual": 1.716,
+        "predicted": 1.645,
+        "residual": 0.071,
+        "hour": 11
+      },
+      {
+        "actual": 2.529,
+        "predicted": 2.29,
+        "residual": 0.239,
+        "hour": 16
+      },
+      {
+        "actual": 1.337,
+        "predicted": 2.1495,
+        "residual": -0.8125,
+        "hour": 21
+      }
+    ],
+    "residual_histogram": [
+      {
+        "bin": "-1.50 to -1.35",
+        "midpoint": -1.43,
+        "count": 2
+      },
+      {
+        "bin": "-1.35 to -1.20",
+        "midpoint": -1.27,
+        "count": 4
+      },
+      {
+        "bin": "-1.20 to -1.05",
+        "midpoint": -1.12,
+        "count": 12
+      },
+      {
+        "bin": "-1.05 to -0.90",
+        "midpoint": -0.98,
+        "count": 19
+      },
+      {
+        "bin": "-0.90 to -0.75",
+        "midpoint": -0.82,
+        "count": 23
+      },
+      {
+        "bin": "-0.75 to -0.60",
+        "midpoint": -0.68,
+        "count": 51
+      },
+      {
+        "bin": "-0.60 to -0.45",
+        "midpoint": -0.53,
+        "count": 62
+      },
+      {
+        "bin": "-0.45 to -0.30",
+        "midpoint": -0.38,
+        "count": 111
+      },
+      {
+        "bin": "-0.30 to -0.15",
+        "midpoint": -0.23,
+        "count": 176
+      },
+      {
+        "bin": "-0.15 to 0.00",
+        "midpoint": -0.08,
+        "count": 318
+      },
+      {
+        "bin": "0.00 to 0.15",
+        "midpoint": 0.07,
+        "count": 227
+      },
+      {
+        "bin": "0.15 to 0.30",
+        "midpoint": 0.22,
+        "count": 83
+      },
+      {
+        "bin": "0.30 to 0.45",
+        "midpoint": 0.37,
+        "count": 69
+      },
+      {
+        "bin": "0.45 to 0.60",
+        "midpoint": 0.53,
+        "count": 39
+      },
+      {
+        "bin": "0.60 to 0.75",
+        "midpoint": 0.68,
+        "count": 48
+      },
+      {
+        "bin": "0.75 to 0.90",
+        "midpoint": 0.82,
+        "count": 41
+      },
+      {
+        "bin": "0.90 to 1.05",
+        "midpoint": 0.97,
+        "count": 32
+      },
+      {
+        "bin": "1.05 to 1.20",
+        "midpoint": 1.12,
+        "count": 21
+      },
+      {
+        "bin": "1.20 to 1.35",
+        "midpoint": 1.27,
+        "count": 29
+      },
+      {
+        "bin": "1.35 to 1.50",
+        "midpoint": 1.43,
+        "count": 22
+      }
+    ],
+    "presets": [
+      {
+        "name": "Winter Evening Peak (18:00)",
+        "household": "MAC000010",
+        "timestamp": "2013-12-31 18:00",
+        "actual_kwh": 2.121,
+        "features": {
+          "lag_24": 3.508,
+          "lag_48": 0.473,
+          "lag_168": 4.478,
+          "rolling_mean_24": 1.6868,
+          "is_weekend": 0,
+          "holiday": 0,
+          "temp": 6.37,
+          "apparent_temp": 3.72,
+          "humidity": 0.81,
+          "is_tou": 0,
+          "hour": 18,
+          "dayofweek": 1,
+          "price_band": "Flat",
+          "acorn_group": "Comfortable"
+        }
+      },
+      {
+        "name": "Morning Ramp-Up (09:00)",
+        "household": "MAC000010",
+        "timestamp": "2013-12-31 09:00",
+        "actual_kwh": 1.22,
+        "features": {
+          "lag_24": 0.902,
+          "lag_48": 2.811,
+          "lag_168": 2.512,
+          "rolling_mean_24": 1.4629,
+          "is_weekend": 0,
+          "holiday": 0,
+          "temp": 10.24,
+          "apparent_temp": 10.24,
+          "humidity": 0.85,
+          "is_tou": 0,
+          "hour": 9,
+          "dayofweek": 1,
+          "price_band": "Flat",
+          "acorn_group": "Comfortable"
+        }
+      },
+      {
+        "name": "Weekend Afternoon (14:00)",
+        "household": "MAC000010",
+        "timestamp": "2013-12-29 14:00",
+        "actual_kwh": 3.297,
+        "features": {
+          "lag_24": 1.715,
+          "lag_48": 2.18,
+          "lag_168": 2.038,
+          "rolling_mean_24": 1.8458,
+          "is_weekend": 1,
+          "holiday": 0,
+          "temp": 7.15,
+          "apparent_temp": 4.44,
+          "humidity": 0.66,
+          "is_tou": 0,
+          "hour": 14,
+          "dayofweek": 6,
+          "price_band": "Flat",
+          "acorn_group": "Comfortable"
+        }
+      },
+      {
+        "name": "Overnight Baseload (03:00)",
+        "household": "MAC000010",
+        "timestamp": "2013-12-31 03:00",
+        "actual_kwh": 0.338,
+        "features": {
+          "lag_24": 0.318,
+          "lag_48": 0.441,
+          "lag_168": 0.311,
+          "rolling_mean_24": 1.6001,
+          "is_weekend": 0,
+          "holiday": 0,
+          "temp": 8.72,
+          "apparent_temp": 6.14,
+          "humidity": 0.89,
+          "is_tou": 0,
+          "hour": 3,
+          "dayofweek": 1,
+          "price_band": "Flat",
+          "acorn_group": "Comfortable"
+        }
+      }
+    ]
+  },
+  "/predictions/history?limit=15&offset=0": {
+    "total": 2,
+    "records": [
+      {
+        "id": 8,
+        "created_at": "2026-11-30T15:39:55.115961+00:00",
+        "source": "live_forecast",
+        "predicted_kwh": 2.6649,
+        "raw_model_prediction": 2.6178,
+        "hour_correction_applied": 0.0471,
+        "is_peak_period": true,
+        "model_used": "LightGBM",
+        "actual_kwh": null,
+        "absolute_error": null,
+        "input_features": {
+          "lag_24": 3.508,
+          "lag_48": 0.473,
+          "lag_168": 4.478,
+          "rolling_mean_24": 1.687,
+          "is_weekend": 0,
+          "holiday": 0,
+          "temp": 6.37,
+          "apparent_temp": 3.72,
+          "humidity": 0.81,
+          "is_tou": 0,
+          "hour": 18,
+          "dayofweek": 1,
+          "price_band": "Flat",
+          "acorn_group": "Comfortable"
+        }
+      },
+      {
+        "id": 7,
+        "created_at": "2026-11-30T15:16:46.389865+00:00",
+        "source": "live_forecast",
+        "predicted_kwh": 0.5332,
+        "raw_model_prediction": 0.4861,
+        "hour_correction_applied": 0.0471,
+        "is_peak_period": true,
+        "model_used": "LightGBM",
+        "actual_kwh": null,
+        "absolute_error": null,
+        "input_features": {
+          "lag_24": 0.425,
+          "lag_48": 0.38,
+          "lag_168": 0.45,
+          "rolling_mean_24": 0.365,
+          "is_weekend": 0,
+          "holiday": 0,
+          "temp": 5.2,
+          "apparent_temp": 3.1,
+          "humidity": 0.85,
+          "is_tou": 1,
+          "hour": 18,
+          "dayofweek": 2,
+          "price_band": "High",
+          "acorn_group": "Comfortable"
+        }
+      }
+    ]
+  },
+  "/api/portfolio": {
+    "configured": true,
+    "total_available": 180,
+    "id": 6,
+    "portfolio_name": "60 Households with Exclusions",
+    "household_count": 60,
+    "allocated_capacity_kw": 50.0,
+    "is_active": true,
+    "household_ids": [
+      "MAC000010",
+      "MAC000021",
+      "MAC000030",
+      "MAC000040",
+      "MAC000043",
+      "MAC000091",
+      "MAC000110",
+      "MAC000112",
+      "MAC000119",
+      "MAC000339",
+      "MAC000376",
+      "MAC000378",
+      "MAC000464",
+      "MAC000487",
+      "MAC000521",
+      "MAC000523",
+      "MAC000525",
+      "MAC000544",
+      "MAC000561",
+      "MAC000593",
+      "MAC000609",
+      "MAC000628",
+      "MAC000633",
+      "MAC000640",
+      "MAC000665",
+      "MAC000672",
+      "MAC000673",
+      "MAC000755",
+      "MAC000766",
+      "MAC000772",
+      "MAC000775",
+      "MAC000777",
+      "MAC000780",
+      "MAC000782",
+      "MAC000785",
+      "MAC000791",
+      "MAC000797",
+      "MAC000804",
+      "MAC000812",
+      "MAC000817",
+      "MAC000819",
+      "MAC000822",
+      "MAC000823",
+      "MAC000855",
+      "MAC000861",
+      "MAC000965",
+      "MAC000994",
+      "MAC001004",
+      "MAC001013",
+      "MAC001016",
+      "MAC001118",
+      "MAC001189",
+      "MAC001191",
+      "MAC001194",
+      "MAC001236",
+      "MAC001241",
+      "MAC001252",
+      "MAC001276",
+      "MAC002814",
+      "MAC002826"
+    ],
+    "created_at": "2026-11-30T16:26:50.195655+00:00",
+    "updated_at": "2026-11-30T16:26:50.195655+00:00"
+  },
+  "/api/portfolios": [
+    {
+      "id": 6,
+      "portfolio_name": "60 Households with Exclusions",
+      "household_count": 60,
+      "allocated_capacity_kw": 50.0,
+      "is_active": true,
+      "created_at": "2026-11-30T16:26:50.195655+00:00",
+      "updated_at": "2026-11-30T16:26:50.195655+00:00"
+    },
+    {
+      "id": 5,
+      "portfolio_name": "Specific 60 Households (50-110)",
+      "household_count": 60,
+      "allocated_capacity_kw": 50.0,
+      "is_active": true,
+      "created_at": "2026-11-30T16:26:50.159449+00:00",
+      "updated_at": "2026-11-30T16:26:50.159449+00:00"
+    },
+    {
+      "id": 4,
+      "portfolio_name": "First 60 Households Cluster",
+      "household_count": 60,
+      "allocated_capacity_kw": 50.0,
+      "is_active": true,
+      "created_at": "2026-11-30T16:26:50.142424+00:00",
+      "updated_at": "2026-11-30T16:26:50.142424+00:00"
+    },
+    {
+      "id": 3,
+      "portfolio_name": "Specific 60 Households (50-110)",
+      "household_count": 60,
+      "allocated_capacity_kw": 50.0,
+      "is_active": true,
+      "created_at": "2026-11-30T16:26:31.445461+00:00",
+      "updated_at": "2026-11-30T16:26:31.445461+00:00"
+    },
+    {
+      "id": 2,
+      "portfolio_name": "First 60 Households Cluster",
+      "household_count": 60,
+      "allocated_capacity_kw": 50.0,
+      "is_active": true,
+      "created_at": "2026-11-30T16:26:31.429557+00:00",
+      "updated_at": "2026-11-30T16:26:31.429557+00:00"
+    },
+    {
+      "id": 1,
+      "portfolio_name": "Test District 2",
+      "household_count": 70,
+      "allocated_capacity_kw": 50.0,
+      "is_active": true,
+      "created_at": "2026-11-30T15:16:46.073991+00:00",
+      "updated_at": "2026-11-30T15:48:30.741289+00:00"
+    }
+  ],
+  "/api/portfolio/insights": {
+    "monitored_households": 60,
+    "total_available": 180,
+    "coverage_pct": 33.3,
+    "per_hh_peak_avg_kwh": 0.7264,
+    "est_aggregate_peak_kwh": 43.58,
+    "per_hh_daily_avg_kwh": 0.4949,
+    "insights": [
+      "Portfolio covers 60 of 180 available households (33.3%).",
+      "Per-household peak-period average: 0.7264 kWh (UK peak 17:00\u201319:00).",
+      "Estimated aggregate portfolio peak: 43.58 kWh across 60 households.",
+      "Per-household overall mean consumption: 0.4949 kWh/hour."
+    ],
+    "portfolio_name": "60 Households with Exclusions"
+  },
+  "/api/portfolio/capacity": {
+    "portfolio_id": 6,
+    "portfolio_name": "60 Households with Exclusions",
+    "monitored_households": 60,
+    "total_available": 180,
+    "coverage_pct": 33.3,
+    "allocated_capacity_kw": 50.0,
+    "coincident_peak_kw": 43.98,
+    "per_hh_peak_avg_kw": 0.733,
+    "headroom_kw": 6.02,
+    "utilization_pct": 88.0,
+    "status": "Limited Headroom",
+    "status_description": "Limited Headroom \u2014 Portfolio utilizes 88.0% of allocated 50.0 kW capacity.",
+    "alerts": [
+      {
+        "severity": "Warning",
+        "type": "limited_headroom",
+        "message": "Peak demand utilization is at 88.0%, leaving only 6.02 kW of safety headroom.",
+        "remedy": "Monitor evening ramp-up between 17:00 and 19:00 closely."
+      }
+    ],
+    "measurement_note": "Energy is recorded in 1-hour kWh intervals. For a 1-hour interval, 1 kWh of electrical energy corresponds to 1 kW of average power draw."
+  },
+  "/api/portfolio/peak-contributors?limit=15": {
+    "portfolio_household_count": 60,
+    "portfolio_coincident_peak_kw": 43.98,
+    "portfolio_name": "60 Households with Exclusions",
+    "total_households": 60,
+    "portfolio_peak_kw": 43.98,
+    "contributors": [
+      {
+        "rank": 1,
+        "household_id": "MAC001252",
+        "acorn_group": "Affluent",
+        "tariff": "Standard Flat",
+        "peak_draw_kw": 2.846,
+        "overall_mean_kw": 1.755,
+        "max_observed_kw": 7.91,
+        "peak_to_average_ratio": 1.62,
+        "portfolio_peak_share_pct": 6.47
+      },
+      {
+        "rank": 2,
+        "household_id": "MAC001004",
+        "acorn_group": "Affluent",
+        "tariff": "Dynamic ToU",
+        "peak_draw_kw": 1.956,
+        "overall_mean_kw": 1.706,
+        "max_observed_kw": 7.342,
+        "peak_to_average_ratio": 1.15,
+        "portfolio_peak_share_pct": 4.45
+      },
+      {
+        "rank": 3,
+        "household_id": "MAC000010",
+        "acorn_group": "Comfortable",
+        "tariff": "Standard Flat",
+        "peak_draw_kw": 1.907,
+        "overall_mean_kw": 1.063,
+        "max_observed_kw": 7.582,
+        "peak_to_average_ratio": 1.79,
+        "portfolio_peak_share_pct": 4.34
+      },
+      {
+        "rank": 4,
+        "household_id": "MAC000855",
+        "acorn_group": "Affluent",
+        "tariff": "Standard Flat",
+        "peak_draw_kw": 1.752,
+        "overall_mean_kw": 1.295,
+        "max_observed_kw": 7.434,
+        "peak_to_average_ratio": 1.35,
+        "portfolio_peak_share_pct": 3.98
+      },
+      {
+        "rank": 5,
+        "household_id": "MAC000780",
+        "acorn_group": "Affluent",
+        "tariff": "Standard Flat",
+        "peak_draw_kw": 1.62,
+        "overall_mean_kw": 1.019,
+        "max_observed_kw": 7.482,
+        "peak_to_average_ratio": 1.59,
+        "portfolio_peak_share_pct": 3.68
+      },
+      {
+        "rank": 6,
+        "household_id": "MAC000040",
+        "acorn_group": "Affluent",
+        "tariff": "Standard Flat",
+        "peak_draw_kw": 1.588,
+        "overall_mean_kw": 1.313,
+        "max_observed_kw": 9.255,
+        "peak_to_average_ratio": 1.21,
+        "portfolio_peak_share_pct": 3.61
+      },
+      {
+        "rank": 7,
+        "household_id": "MAC000755",
+        "acorn_group": "Affluent",
+        "tariff": "Dynamic ToU",
+        "peak_draw_kw": 1.259,
+        "overall_mean_kw": 0.822,
+        "max_observed_kw": 4.069,
+        "peak_to_average_ratio": 1.53,
+        "portfolio_peak_share_pct": 2.86
+      },
+      {
+        "rank": 8,
+        "household_id": "MAC000817",
+        "acorn_group": "Affluent",
+        "tariff": "Dynamic ToU",
+        "peak_draw_kw": 1.19,
+        "overall_mean_kw": 0.627,
+        "max_observed_kw": 5.185,
+        "peak_to_average_ratio": 1.9,
+        "portfolio_peak_share_pct": 2.71
+      },
+      {
+        "rank": 9,
+        "household_id": "MAC000628",
+        "acorn_group": "Affluent",
+        "tariff": "Dynamic ToU",
+        "peak_draw_kw": 1.107,
+        "overall_mean_kw": 0.759,
+        "max_observed_kw": 4.281,
+        "peak_to_average_ratio": 1.46,
+        "portfolio_peak_share_pct": 2.52
+      },
+      {
+        "rank": 10,
+        "household_id": "MAC000021",
+        "acorn_group": "Affluent",
+        "tariff": "Standard Flat",
+        "peak_draw_kw": 1.092,
+        "overall_mean_kw": 0.923,
+        "max_observed_kw": 4.809,
+        "peak_to_average_ratio": 1.18,
+        "portfolio_peak_share_pct": 2.48
+      },
+      {
+        "rank": 11,
+        "household_id": "MAC000119",
+        "acorn_group": "Comfortable",
+        "tariff": "Standard Flat",
+        "peak_draw_kw": 1.091,
+        "overall_mean_kw": 0.574,
+        "max_observed_kw": 3.056,
+        "peak_to_average_ratio": 1.9,
+        "portfolio_peak_share_pct": 2.48
+      },
+      {
+        "rank": 12,
+        "household_id": "MAC000110",
+        "acorn_group": "Affluent",
+        "tariff": "Standard Flat",
+        "peak_draw_kw": 1.073,
+        "overall_mean_kw": 0.634,
+        "max_observed_kw": 4.924,
+        "peak_to_average_ratio": 1.69,
+        "portfolio_peak_share_pct": 2.44
+      },
+      {
+        "rank": 13,
+        "household_id": "MAC000791",
+        "acorn_group": "Affluent",
+        "tariff": "Dynamic ToU",
+        "peak_draw_kw": 0.974,
+        "overall_mean_kw": 0.534,
+        "max_observed_kw": 5.104,
+        "peak_to_average_ratio": 1.82,
+        "portfolio_peak_share_pct": 2.21
+      },
+      {
+        "rank": 14,
+        "household_id": "MAC000823",
+        "acorn_group": "Affluent",
+        "tariff": "Standard Flat",
+        "peak_draw_kw": 0.969,
+        "overall_mean_kw": 0.637,
+        "max_observed_kw": 3.313,
+        "peak_to_average_ratio": 1.52,
+        "portfolio_peak_share_pct": 2.2
+      },
+      {
+        "rank": 15,
+        "household_id": "MAC000525",
+        "acorn_group": "Affluent",
+        "tariff": "Dynamic ToU",
+        "peak_draw_kw": 0.909,
+        "overall_mean_kw": 0.581,
+        "max_observed_kw": 4.837,
+        "peak_to_average_ratio": 1.57,
+        "portfolio_peak_share_pct": 2.07
+      }
+    ],
+    "top_contributors": [
+      {
+        "rank": 1,
+        "household_id": "MAC001252",
+        "acorn_group": "Affluent",
+        "tariff": "Standard Flat",
+        "peak_draw_kw": 2.846,
+        "overall_mean_kw": 1.755,
+        "max_observed_kw": 7.91,
+        "peak_to_average_ratio": 1.62,
+        "portfolio_peak_share_pct": 6.47
+      },
+      {
+        "rank": 2,
+        "household_id": "MAC001004",
+        "acorn_group": "Affluent",
+        "tariff": "Dynamic ToU",
+        "peak_draw_kw": 1.956,
+        "overall_mean_kw": 1.706,
+        "max_observed_kw": 7.342,
+        "peak_to_average_ratio": 1.15,
+        "portfolio_peak_share_pct": 4.45
+      },
+      {
+        "rank": 3,
+        "household_id": "MAC000010",
+        "acorn_group": "Comfortable",
+        "tariff": "Standard Flat",
+        "peak_draw_kw": 1.907,
+        "overall_mean_kw": 1.063,
+        "max_observed_kw": 7.582,
+        "peak_to_average_ratio": 1.79,
+        "portfolio_peak_share_pct": 4.34
+      },
+      {
+        "rank": 4,
+        "household_id": "MAC000855",
+        "acorn_group": "Affluent",
+        "tariff": "Standard Flat",
+        "peak_draw_kw": 1.752,
+        "overall_mean_kw": 1.295,
+        "max_observed_kw": 7.434,
+        "peak_to_average_ratio": 1.35,
+        "portfolio_peak_share_pct": 3.98
+      },
+      {
+        "rank": 5,
+        "household_id": "MAC000780",
+        "acorn_group": "Affluent",
+        "tariff": "Standard Flat",
+        "peak_draw_kw": 1.62,
+        "overall_mean_kw": 1.019,
+        "max_observed_kw": 7.482,
+        "peak_to_average_ratio": 1.59,
+        "portfolio_peak_share_pct": 3.68
+      },
+      {
+        "rank": 6,
+        "household_id": "MAC000040",
+        "acorn_group": "Affluent",
+        "tariff": "Standard Flat",
+        "peak_draw_kw": 1.588,
+        "overall_mean_kw": 1.313,
+        "max_observed_kw": 9.255,
+        "peak_to_average_ratio": 1.21,
+        "portfolio_peak_share_pct": 3.61
+      },
+      {
+        "rank": 7,
+        "household_id": "MAC000755",
+        "acorn_group": "Affluent",
+        "tariff": "Dynamic ToU",
+        "peak_draw_kw": 1.259,
+        "overall_mean_kw": 0.822,
+        "max_observed_kw": 4.069,
+        "peak_to_average_ratio": 1.53,
+        "portfolio_peak_share_pct": 2.86
+      },
+      {
+        "rank": 8,
+        "household_id": "MAC000817",
+        "acorn_group": "Affluent",
+        "tariff": "Dynamic ToU",
+        "peak_draw_kw": 1.19,
+        "overall_mean_kw": 0.627,
+        "max_observed_kw": 5.185,
+        "peak_to_average_ratio": 1.9,
+        "portfolio_peak_share_pct": 2.71
+      },
+      {
+        "rank": 9,
+        "household_id": "MAC000628",
+        "acorn_group": "Affluent",
+        "tariff": "Dynamic ToU",
+        "peak_draw_kw": 1.107,
+        "overall_mean_kw": 0.759,
+        "max_observed_kw": 4.281,
+        "peak_to_average_ratio": 1.46,
+        "portfolio_peak_share_pct": 2.52
+      },
+      {
+        "rank": 10,
+        "household_id": "MAC000021",
+        "acorn_group": "Affluent",
+        "tariff": "Standard Flat",
+        "peak_draw_kw": 1.092,
+        "overall_mean_kw": 0.923,
+        "max_observed_kw": 4.809,
+        "peak_to_average_ratio": 1.18,
+        "portfolio_peak_share_pct": 2.48
+      },
+      {
+        "rank": 11,
+        "household_id": "MAC000119",
+        "acorn_group": "Comfortable",
+        "tariff": "Standard Flat",
+        "peak_draw_kw": 1.091,
+        "overall_mean_kw": 0.574,
+        "max_observed_kw": 3.056,
+        "peak_to_average_ratio": 1.9,
+        "portfolio_peak_share_pct": 2.48
+      },
+      {
+        "rank": 12,
+        "household_id": "MAC000110",
+        "acorn_group": "Affluent",
+        "tariff": "Standard Flat",
+        "peak_draw_kw": 1.073,
+        "overall_mean_kw": 0.634,
+        "max_observed_kw": 4.924,
+        "peak_to_average_ratio": 1.69,
+        "portfolio_peak_share_pct": 2.44
+      },
+      {
+        "rank": 13,
+        "household_id": "MAC000791",
+        "acorn_group": "Affluent",
+        "tariff": "Dynamic ToU",
+        "peak_draw_kw": 0.974,
+        "overall_mean_kw": 0.534,
+        "max_observed_kw": 5.104,
+        "peak_to_average_ratio": 1.82,
+        "portfolio_peak_share_pct": 2.21
+      },
+      {
+        "rank": 14,
+        "household_id": "MAC000823",
+        "acorn_group": "Affluent",
+        "tariff": "Standard Flat",
+        "peak_draw_kw": 0.969,
+        "overall_mean_kw": 0.637,
+        "max_observed_kw": 3.313,
+        "peak_to_average_ratio": 1.52,
+        "portfolio_peak_share_pct": 2.2
+      },
+      {
+        "rank": 15,
+        "household_id": "MAC000525",
+        "acorn_group": "Affluent",
+        "tariff": "Dynamic ToU",
+        "peak_draw_kw": 0.909,
+        "overall_mean_kw": 0.581,
+        "max_observed_kw": 4.837,
+        "peak_to_average_ratio": 1.57,
+        "portfolio_peak_share_pct": 2.07
+      }
+    ],
+    "insights": [
+      "UK Peak Period (17:00\u201319:00) drives the highest coincident stress across the 60 portfolio households.",
+      "The top 5 peak-demand households contribute 22.9% of the total portfolio peak demand.",
+      "MAC001252 is the highest single peak contributor at 2.846 kW average draw (6.47% of portfolio)."
+    ]
+  },
+  "/api/reports/capacity-plan": {
+    "generated_at": "2026-12-01 18:09 UTC",
+    "portfolio": {
+      "portfolio_id": 6,
+      "portfolio_name": "60 Households with Exclusions",
+      "monitored_households": 60,
+      "total_available": 180,
+      "coverage_pct": 33.3,
+      "allocated_capacity_kw": 50.0,
+      "coincident_peak_kw": 43.98,
+      "per_hh_peak_avg_kw": 0.733,
+      "headroom_kw": 6.02,
+      "utilization_pct": 88.0,
+      "status": "Limited Headroom",
+      "status_description": "Limited Headroom \u2014 Portfolio utilizes 88.0% of allocated 50.0 kW capacity.",
+      "alerts": [
+        {
+          "severity": "Warning",
+          "type": "limited_headroom",
+          "message": "Peak demand utilization is at 88.0%, leaving only 6.02 kW of safety headroom.",
+          "remedy": "Monitor evening ramp-up between 17:00 and 19:00 closely."
+        }
+      ],
+      "measurement_note": "Energy is recorded in 1-hour kWh intervals. For a 1-hour interval, 1 kWh of electrical energy corresponds to 1 kW of average power draw."
+    },
+    "peak_analysis": {
+      "portfolio_household_count": 60,
+      "portfolio_coincident_peak_kw": 43.98,
+      "portfolio_name": "60 Households with Exclusions",
+      "total_households": 60,
+      "portfolio_peak_kw": 43.98,
+      "contributors": [
+        {
+          "rank": 1,
+          "household_id": "MAC001252",
+          "acorn_group": "Affluent",
+          "tariff": "Standard Flat",
+          "peak_draw_kw": 2.846,
+          "overall_mean_kw": 1.755,
+          "max_observed_kw": 7.91,
+          "peak_to_average_ratio": 1.62,
+          "portfolio_peak_share_pct": 6.47
+        },
+        {
+          "rank": 2,
+          "household_id": "MAC001004",
+          "acorn_group": "Affluent",
+          "tariff": "Dynamic ToU",
+          "peak_draw_kw": 1.956,
+          "overall_mean_kw": 1.706,
+          "max_observed_kw": 7.342,
+          "peak_to_average_ratio": 1.15,
+          "portfolio_peak_share_pct": 4.45
+        },
+        {
+          "rank": 3,
+          "household_id": "MAC000010",
+          "acorn_group": "Comfortable",
+          "tariff": "Standard Flat",
+          "peak_draw_kw": 1.907,
+          "overall_mean_kw": 1.063,
+          "max_observed_kw": 7.582,
+          "peak_to_average_ratio": 1.79,
+          "portfolio_peak_share_pct": 4.34
+        },
+        {
+          "rank": 4,
+          "household_id": "MAC000855",
+          "acorn_group": "Affluent",
+          "tariff": "Standard Flat",
+          "peak_draw_kw": 1.752,
+          "overall_mean_kw": 1.295,
+          "max_observed_kw": 7.434,
+          "peak_to_average_ratio": 1.35,
+          "portfolio_peak_share_pct": 3.98
+        },
+        {
+          "rank": 5,
+          "household_id": "MAC000780",
+          "acorn_group": "Affluent",
+          "tariff": "Standard Flat",
+          "peak_draw_kw": 1.62,
+          "overall_mean_kw": 1.019,
+          "max_observed_kw": 7.482,
+          "peak_to_average_ratio": 1.59,
+          "portfolio_peak_share_pct": 3.68
+        },
+        {
+          "rank": 6,
+          "household_id": "MAC000040",
+          "acorn_group": "Affluent",
+          "tariff": "Standard Flat",
+          "peak_draw_kw": 1.588,
+          "overall_mean_kw": 1.313,
+          "max_observed_kw": 9.255,
+          "peak_to_average_ratio": 1.21,
+          "portfolio_peak_share_pct": 3.61
+        },
+        {
+          "rank": 7,
+          "household_id": "MAC000755",
+          "acorn_group": "Affluent",
+          "tariff": "Dynamic ToU",
+          "peak_draw_kw": 1.259,
+          "overall_mean_kw": 0.822,
+          "max_observed_kw": 4.069,
+          "peak_to_average_ratio": 1.53,
+          "portfolio_peak_share_pct": 2.86
+        },
+        {
+          "rank": 8,
+          "household_id": "MAC000817",
+          "acorn_group": "Affluent",
+          "tariff": "Dynamic ToU",
+          "peak_draw_kw": 1.19,
+          "overall_mean_kw": 0.627,
+          "max_observed_kw": 5.185,
+          "peak_to_average_ratio": 1.9,
+          "portfolio_peak_share_pct": 2.71
+        },
+        {
+          "rank": 9,
+          "household_id": "MAC000628",
+          "acorn_group": "Affluent",
+          "tariff": "Dynamic ToU",
+          "peak_draw_kw": 1.107,
+          "overall_mean_kw": 0.759,
+          "max_observed_kw": 4.281,
+          "peak_to_average_ratio": 1.46,
+          "portfolio_peak_share_pct": 2.52
+        },
+        {
+          "rank": 10,
+          "household_id": "MAC000021",
+          "acorn_group": "Affluent",
+          "tariff": "Standard Flat",
+          "peak_draw_kw": 1.092,
+          "overall_mean_kw": 0.923,
+          "max_observed_kw": 4.809,
+          "peak_to_average_ratio": 1.18,
+          "portfolio_peak_share_pct": 2.48
+        }
+      ],
+      "top_contributors": [
+        {
+          "rank": 1,
+          "household_id": "MAC001252",
+          "acorn_group": "Affluent",
+          "tariff": "Standard Flat",
+          "peak_draw_kw": 2.846,
+          "overall_mean_kw": 1.755,
+          "max_observed_kw": 7.91,
+          "peak_to_average_ratio": 1.62,
+          "portfolio_peak_share_pct": 6.47
+        },
+        {
+          "rank": 2,
+          "household_id": "MAC001004",
+          "acorn_group": "Affluent",
+          "tariff": "Dynamic ToU",
+          "peak_draw_kw": 1.956,
+          "overall_mean_kw": 1.706,
+          "max_observed_kw": 7.342,
+          "peak_to_average_ratio": 1.15,
+          "portfolio_peak_share_pct": 4.45
+        },
+        {
+          "rank": 3,
+          "household_id": "MAC000010",
+          "acorn_group": "Comfortable",
+          "tariff": "Standard Flat",
+          "peak_draw_kw": 1.907,
+          "overall_mean_kw": 1.063,
+          "max_observed_kw": 7.582,
+          "peak_to_average_ratio": 1.79,
+          "portfolio_peak_share_pct": 4.34
+        },
+        {
+          "rank": 4,
+          "household_id": "MAC000855",
+          "acorn_group": "Affluent",
+          "tariff": "Standard Flat",
+          "peak_draw_kw": 1.752,
+          "overall_mean_kw": 1.295,
+          "max_observed_kw": 7.434,
+          "peak_to_average_ratio": 1.35,
+          "portfolio_peak_share_pct": 3.98
+        },
+        {
+          "rank": 5,
+          "household_id": "MAC000780",
+          "acorn_group": "Affluent",
+          "tariff": "Standard Flat",
+          "peak_draw_kw": 1.62,
+          "overall_mean_kw": 1.019,
+          "max_observed_kw": 7.482,
+          "peak_to_average_ratio": 1.59,
+          "portfolio_peak_share_pct": 3.68
+        },
+        {
+          "rank": 6,
+          "household_id": "MAC000040",
+          "acorn_group": "Affluent",
+          "tariff": "Standard Flat",
+          "peak_draw_kw": 1.588,
+          "overall_mean_kw": 1.313,
+          "max_observed_kw": 9.255,
+          "peak_to_average_ratio": 1.21,
+          "portfolio_peak_share_pct": 3.61
+        },
+        {
+          "rank": 7,
+          "household_id": "MAC000755",
+          "acorn_group": "Affluent",
+          "tariff": "Dynamic ToU",
+          "peak_draw_kw": 1.259,
+          "overall_mean_kw": 0.822,
+          "max_observed_kw": 4.069,
+          "peak_to_average_ratio": 1.53,
+          "portfolio_peak_share_pct": 2.86
+        },
+        {
+          "rank": 8,
+          "household_id": "MAC000817",
+          "acorn_group": "Affluent",
+          "tariff": "Dynamic ToU",
+          "peak_draw_kw": 1.19,
+          "overall_mean_kw": 0.627,
+          "max_observed_kw": 5.185,
+          "peak_to_average_ratio": 1.9,
+          "portfolio_peak_share_pct": 2.71
+        },
+        {
+          "rank": 9,
+          "household_id": "MAC000628",
+          "acorn_group": "Affluent",
+          "tariff": "Dynamic ToU",
+          "peak_draw_kw": 1.107,
+          "overall_mean_kw": 0.759,
+          "max_observed_kw": 4.281,
+          "peak_to_average_ratio": 1.46,
+          "portfolio_peak_share_pct": 2.52
+        },
+        {
+          "rank": 10,
+          "household_id": "MAC000021",
+          "acorn_group": "Affluent",
+          "tariff": "Standard Flat",
+          "peak_draw_kw": 1.092,
+          "overall_mean_kw": 0.923,
+          "max_observed_kw": 4.809,
+          "peak_to_average_ratio": 1.18,
+          "portfolio_peak_share_pct": 2.48
+        }
+      ],
+      "insights": [
+        "UK Peak Period (17:00\u201319:00) drives the highest coincident stress across the 60 portfolio households.",
+        "The top 5 peak-demand households contribute 22.9% of the total portfolio peak demand.",
+        "MAC001252 is the highest single peak contributor at 2.846 kW average draw (6.47% of portfolio)."
+      ]
+    },
+    "recent_scenarios": [
+      {
+        "name": "Test Capacity Scenario",
+        "type": "capacity",
+        "baseline_kwh": 0.526,
+        "scenario_kwh": 0.526,
+        "delta_pct": 0.0,
+        "is_illustrative": true
+      },
+      {
+        "name": "Test Capacity Scenario",
+        "type": "capacity",
+        "baseline_kwh": 0.526,
+        "scenario_kwh": 0.526,
+        "delta_pct": 0.0,
+        "is_illustrative": true
+      },
+      {
+        "name": "Test Capacity Scenario",
+        "type": "capacity",
+        "baseline_kwh": 0.526,
+        "scenario_kwh": 0.526,
+        "delta_pct": 0.0,
+        "is_illustrative": false
+      },
+      {
+        "name": "Diwali Festival Test",
+        "type": "festival",
+        "baseline_kwh": 0.526,
+        "scenario_kwh": 0.605,
+        "delta_pct": 15.0,
+        "is_illustrative": true
+      },
+      {
+        "name": "Normal Baseline Test",
+        "type": "normal",
+        "baseline_kwh": 0.526,
+        "scenario_kwh": 0.526,
+        "delta_pct": 0.0,
+        "is_illustrative": false
+      }
+    ],
+    "methodology": {
+      "dataset": "London Smart Meter Trial (180 residential households, 2013)",
+      "interval": "Hourly energy observations (kWh) treated as average power (kW) over the 1-hour interval",
+      "peak_definition": "UK local clock hours 17:00\u201319:00 (5:00\u20138:00 PM)",
+      "coincident_aggregation": "Calculated by summing simultaneous demands at identical clock timestamps, preventing non-coincident peak inflation"
+    }
+  },
+  "/api/scenarios/history?limit=10&offset=0": {
+    "total": 5,
+    "records": [
+      {
+        "id": 5,
+        "portfolio_id": 6,
+        "scenario_name": "Test Capacity Scenario",
+        "scenario_type": "capacity",
+        "baseline_prediction": 0.5257,
+        "scenario_prediction": 0.5257,
+        "absolute_difference": 0.0,
+        "percentage_difference": 0.0,
+        "is_peak_period": true,
+        "is_festival_adjustment": true,
+        "festival_note": "Capacity Sizing Scenario: Compares current capacity (50.0 kW) against alternative microgrid capacity (75.0 kW) under identical household demand.",
+        "scenario_parameters": {
+          "current_capacity_kw": 50.0,
+          "alternative_capacity_kw": 75.0
+        },
+        "result_metadata": {
+          "hour": 18,
+          "dayofweek": 2,
+          "price_band": "High",
+          "acorn_group": "Comfortable",
+          "effective_capacity_kw": 75.0,
+          "scenario_utilization_pct": 42.1,
+          "scenario_headroom_kw": 43.46
+        },
+        "created_at": "2026-11-30T17:18:19.168231+00:00"
+      },
+      {
+        "id": 4,
+        "portfolio_id": 6,
+        "scenario_name": "Test Capacity Scenario",
+        "scenario_type": "capacity",
+        "baseline_prediction": 0.5257,
+        "scenario_prediction": 0.5257,
+        "absolute_difference": 0.0,
+        "percentage_difference": 0.0,
+        "is_peak_period": true,
+        "is_festival_adjustment": true,
+        "festival_note": "Capacity Sizing Scenario: Compares current capacity (50.0 kW) against alternative microgrid capacity (75.0 kW) under identical household demand.",
+        "scenario_parameters": {
+          "current_capacity_kw": 50.0,
+          "alternative_capacity_kw": 75.0
+        },
+        "result_metadata": {
+          "hour": 18,
+          "dayofweek": 2,
+          "price_band": "High",
+          "acorn_group": "Comfortable",
+          "effective_capacity_kw": 75.0,
+          "scenario_utilization_pct": 42.1,
+          "scenario_headroom_kw": 43.46
+        },
+        "created_at": "2026-11-30T17:16:05.878324+00:00"
+      },
+      {
+        "id": 3,
+        "portfolio_id": null,
+        "scenario_name": "Test Capacity Scenario",
+        "scenario_type": "capacity",
+        "baseline_prediction": 0.5257,
+        "scenario_prediction": 0.5257,
+        "absolute_difference": 0.0,
+        "percentage_difference": 0.0,
+        "is_peak_period": true,
+        "is_festival_adjustment": false,
+        "festival_note": null,
+        "scenario_parameters": {
+          "temp": 10.0,
+          "apparent_temp": 8.0,
+          "humidity": 0.75,
+          "is_weekend": 0,
+          "holiday": 0
+        },
+        "result_metadata": {
+          "hour": 18,
+          "dayofweek": 2,
+          "price_band": "High",
+          "acorn_group": "Comfortable"
+        },
+        "created_at": "2026-11-30T17:14:22.780881+00:00"
+      },
+      {
+        "id": 2,
+        "portfolio_id": null,
+        "scenario_name": "Diwali Festival Test",
+        "scenario_type": "festival",
+        "baseline_prediction": 0.5257,
+        "scenario_prediction": 0.6046,
+        "absolute_difference": 0.0789,
+        "percentage_difference": 15.01,
+        "is_peak_period": true,
+        "is_festival_adjustment": true,
+        "festival_note": "Festival scenario 'Diwali': +15.0% manager-defined demand adjustment applied to the ML baseline. This is an ILLUSTRATIVE MANAGER ASSUMPTION \u2014 NOT an ML prediction. The LightGBM model has not been trained on festival-specific data.",
+        "scenario_parameters": {
+          "festival_name": "Diwali",
+          "festival_adjustment_pct": 15.0,
+          "baseline_kwh": 0.5257
+        },
+        "result_metadata": {
+          "hour": 18,
+          "dayofweek": 2,
+          "price_band": "High",
+          "acorn_group": "Comfortable"
+        },
+        "created_at": "2026-11-30T15:16:46.308623+00:00"
+      },
+      {
+        "id": 1,
+        "portfolio_id": null,
+        "scenario_name": "Normal Baseline Test",
+        "scenario_type": "normal",
+        "baseline_prediction": 0.5257,
+        "scenario_prediction": 0.5257,
+        "absolute_difference": 0.0,
+        "percentage_difference": 0.0,
+        "is_peak_period": true,
+        "is_festival_adjustment": false,
+        "festival_note": null,
+        "scenario_parameters": {
+          "temp": 10.0,
+          "apparent_temp": 8.0,
+          "humidity": 0.75,
+          "is_weekend": 0,
+          "holiday": 0
+        },
+        "result_metadata": {
+          "hour": 18,
+          "dayofweek": 2,
+          "price_band": "High",
+          "acorn_group": "Comfortable"
+        },
+        "created_at": "2026-11-30T15:16:46.262765+00:00"
+      }
+    ]
+  }
+}
