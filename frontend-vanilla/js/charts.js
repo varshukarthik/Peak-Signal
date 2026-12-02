@@ -174,7 +174,7 @@ const clarityPeakBandPlugin = {
 
       if (opts.label !== false && spanNum === 0) {
         ctx.fillStyle = t.watchText;
-        ctx.font = `600 12px ${t.fontSans}`;
+        ctx.font = `600 13px ${t.fontSans}`;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
         const centerX = Math.min(chartArea.right - 28, Math.max(chartArea.left + 28, (xStart + xEnd) / 2));
@@ -218,7 +218,7 @@ const clarityMissAnnotationPlugin = {
       ctx.stroke();
 
       const tag = item.label || `Miss #${rank + 1}`;
-      ctx.font = `600 12px ${t.fontSans}`;
+      ctx.font = `600 13px ${t.fontSans}`;
       const tw = ctx.measureText(tag).width + 10;
       const boxX = Math.min(chartArea.right - tw - 4, Math.max(chartArea.left + 4, x - tw / 2));
       // Flip below dot when dot sits near top frame or "UK peak" label
@@ -275,7 +275,7 @@ const clarityDirectLabelsPlugin = {
         placedYs.push(y);
 
         const shortName = ds.shortLabel || ds.label || "";
-        ctx.font = `600 12px ${t.fontSans}`;
+        ctx.font = `600 13px ${t.fontSans}`;
         ctx.fillStyle = ds.borderColor === t.forecast ? t.forecastText : ds.borderColor || t.text;
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
@@ -286,7 +286,7 @@ const clarityDirectLabelsPlugin = {
     if (Array.isArray(opts.barValueIndices) && opts.barValueIndices.length) {
       const meta = chart.getDatasetMeta(0);
       const vals = data.datasets[0]?.data || [];
-      ctx.font = `600 12px ${t.fontSans}`;
+      ctx.font = `600 13px ${t.fontSans}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
       opts.barValueIndices.forEach((idx, order) => {
@@ -336,7 +336,7 @@ const clarityErrorDirectionPlugin = {
       ctx.lineTo(chartArea.right, zeroY);
       ctx.stroke();
     }
-    ctx.font = `600 12px ${t.fontSans}`;
+    ctx.font = `600 13px ${t.fontSans}`;
     ctx.fillStyle = t.errorDirection;
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
@@ -391,7 +391,7 @@ function getBaseChartOptions({
           boxWidth: 20,
           boxHeight: 8,
           padding: 16,
-          font: { family: t.fontSans, size: 12, weight: "600" },
+          font: { family: t.fontSans, size: 13, weight: "600" },
         },
       },
       tooltip: {
@@ -401,8 +401,8 @@ function getBaseChartOptions({
         borderColor: t.border,
         borderWidth: 1,
         padding: 10,
-        titleFont: { family: t.fontSans, size: 12, weight: "700" },
-        bodyFont: { family: t.fontSans, size: 12 },
+        titleFont: { family: t.fontSans, size: 13, weight: "700" },
+        bodyFont: { family: t.fontSans, size: 13 },
       },
       clarityPeakBand: ukPeakBand || { enabled: false },
       clarityMissAnnotation: missAnnotations || { enabled: false },
@@ -419,10 +419,10 @@ function getBaseChartOptions({
           maxTicksLimit: xMaxTicks,
           maxRotation: 0,
           minRotation: 0,
-          font: { family: t.fontSans, size: 12 },
+          font: { family: t.fontSans, size: 13 },
         },
         title: xTitle
-          ? { display: true, text: xTitle, color: t.text2, font: { family: t.fontSans, size: 12, weight: "600" } }
+          ? { display: true, text: xTitle, color: t.text2, font: { family: t.fontSans, size: 13, weight: "600" } }
           : { display: false },
         ...(extraScales.x || {}),
       },
@@ -432,13 +432,13 @@ function getBaseChartOptions({
         border: { color: t.border },
         ticks: {
           color: t.text2,
-          font: { family: t.fontSans, size: 12 },
+          font: { family: t.fontSans, size: 13 },
         },
         title: {
           display: Boolean(yTitle),
           text: yTitle,
           color: t.text2,
-          font: { family: t.fontSans, size: 12, weight: "600" },
+          font: { family: t.fontSans, size: 13, weight: "600" },
         },
         ...(extraScales.y || {}),
       },

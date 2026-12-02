@@ -1,62 +1,215 @@
 /**
- * PeakSignal Shared UI Helpers & Navigation Shell (Clarity Design System)
+ * PeakSignal Shared UI Helpers & Navigation Shell (Clarity + Addendum v3 Manager UX)
  * Module: js/common.js
  *
- * Preserves all shell element IDs and public helper signatures while providing:
- * - Clarity top navigation, Colour Key popover, functional alerts count badge
- * - Glossary "?" tooltips (9 required technical terms)
- * - Reusable KPI card, Status badge (icon + word), Chart card + provenance footer,
- *   Chart legend, Insight tile, Form field/group, Empty state, Segmented control,
- *   Scenario card, and CSV download helper.
+ * Preserves all existing DOM hook IDs and helper exports while adding:
+ * - Simple | Detailed view mode toggle (session-persisted, default Simple)
+ * - Plain-language manager navigation labels & Detailed technical subtitles
+ * - Shared capacity STATUS RULE (<80% OK, 80-100% Getting close, >100% Over limit)
+ * - Persistent Demo-data banner ("Demo data: December 2013 test period")
+ * - Page Help panel ("What is this page for?", 3 bullets, "What do kW and kWh mean?")
+ * - Safe confirmation modal, authentic Undo toast (>= 8s), friendly errors, 5-step Tour
  *
  * Zero hardcoded hex literals permitted in this file.
  */
 
+const CAPACITY_OK_MAX_PCT = 80;     // Assumed threshold (<80% = OK); logged in audit/needs-decision.md
+const CAPACITY_CLOSE_MAX_PCT = 100; // Assumed threshold (80-100% = Getting close; >100% = Over limit)
+
 const TOP_TABS = [
-  { id: "overview", label: "Overview", href: "index.html", pages: ["index.html"] },
-  { id: "portfolio", label: "Portfolio", href: "portfolio.html", pages: ["portfolio.html"] },
-  { id: "forecast", label: "Forecast", href: "forecast.html", pages: ["forecast.html"] },
-  { id: "simulator", label: "Simulator", href: "simulator.html", pages: ["simulator.html"] },
+  { id: "overview", label: "Home", detailedName: "Overview", href: "index.html", pages: ["index.html"] },
+  { id: "portfolio", label: "My Homes", detailedName: "Portfolio", href: "portfolio.html", pages: ["portfolio.html"] },
+  { id: "forecast", label: "Predict Demand", detailedName: "Forecast", href: "forecast.html", pages: ["forecast.html"] },
+  { id: "simulator", label: "What If?", detailedName: "Simulator", href: "simulator.html", pages: ["simulator.html"] },
   {
     id: "analysis",
-    label: "Analysis",
+    label: "Past Usage",
+    detailedName: "Analysis",
     href: "explorer.html",
     pages: ["explorer.html", "peak-load.html", "model-insights.html"],
     subTabs: [
-      { href: "explorer.html", label: "Demand Explorer" },
-      { href: "peak-load.html", label: "Peak Load Thresholds" },
-      { href: "model-insights.html", label: "Model Insights & Benchmarks" },
+      { href: "explorer.html", label: "Daily patterns", detailedLabel: "Demand Explorer" },
+      { href: "peak-load.html", label: "Peak hours and limits", detailedLabel: "Peak Load Thresholds" },
+      { href: "model-insights.html", label: "How accurate is the forecast?", detailedLabel: "Model Insights & Benchmarks" },
     ],
   },
   {
     id: "reports",
     label: "Reports",
+    detailedName: "Reports",
     href: "reports.html",
     pages: ["reports.html", "history.html", "about.html"],
     subTabs: [
-      { href: "reports.html", label: "Exportable CSV & PDF Reports" },
-      { href: "history.html", label: "Prediction History Ledger" },
-      { href: "about.html", label: "Architecture & Methodology" },
+      { href: "reports.html", label: "Reports", detailedLabel: "Exportable CSV & PDF Reports" },
+      { href: "history.html", label: "Saved log", detailedLabel: "Prediction History Ledger" },
+      { href: "about.html", label: "How it works", detailedLabel: "Architecture & Methodology" },
     ],
   },
 ];
 
-const GLOSSARY_TERMS = {
-  lag: "Past electricity consumption from at least 24 hours earlier (yesterday, 2 days ago, 7 days ago), preventing same-day data leakage.",
-  ToU: "Time-of-Use tariff where per-kWh pricing changes by time of day (higher during evening peak, lower overnight).",
-  ACORN: "A Classification of Residential Neighbourhoods: UK demographic segmentation (Affluent vs Comfortable households).",
-  "coincident peak": "Combined power draw (kW) of all portfolio households measured at the exact same hour, rather than summing separate individual peaks.",
-  headroom: "Remaining capacity margin between allocated capacity (C) and coincident peak draw (P): H = C - P.",
-  WAPE: "Weighted Absolute Percentage Error: sum of absolute errors divided by total actual consumption (%), emphasizing high-demand hours.",
-  MAC: "Unique anonymous smart-meter identifier assigned to each participating London household (e.g., MAC000010).",
-  calibration: "Hourly mean residual correction learned on October validation data to offset winter evening bias.",
-  "held-out": "Unseen November-December 2013 test data reserved strictly for final out-of-sample evaluation.",
+const PAGE_HELP_CONFIG = {
+  "index.html": {
+    simpleTitle: "Home",
+    detailedTitle: "Overview · Household demand & day-ahead telemetry",
+    forWhat: "See if your 60 homes stay below the 50 kilowatt limit.",
+    detailedForWhat: "Out-of-sample household load monitoring and day-ahead LightGBM forecast accuracy.",
+    bullets: [
+      "Read the top answer first to check if your group is safe.",
+      "Scan the 24-hour strip to spot quiet and very busy hours.",
+      "Pick one of the three big tiles below to take action.",
+    ],
+  },
+  "portfolio.html": {
+    simpleTitle: "My Homes",
+    detailedTitle: "Portfolio · Household portfolio & capacity configuration",
+    forWhat: "Add or remove homes and check how full your limit is.",
+    detailedForWhat: "Configure monitored residential smart meters, review coincident peak draw, and manage portfolio limits.",
+    bullets: [
+      "See which homes use the most power during evening peak hours.",
+      "Add or remove homes, change your power limit, and save changes.",
+      "Use the Undo button right after saving if you make a mistake.",
+    ],
+  },
+  "forecast.html": {
+    simpleTitle: "Predict Demand",
+    detailedTitle: "Forecast · Day-ahead household demand inference",
+    forWhat: "Check how much power one home may need in an hour.",
+    detailedForWhat: "Run LightGBM day-ahead inference from 14 causal lag, weather, calendar, and tariff features.",
+    bullets: [
+      "Pick a home and sample hour, or choose a day and time.",
+      "Pick the weather, then press Check expected use for the result.",
+      "Save a forecast to your audit log if you want to keep it.",
+    ],
+  },
+  "simulator.html": {
+    simpleTitle: "What If?",
+    detailedTitle: "Simulator · Counterfactual weather, tariff & capacity simulator",
+    forWhat: "Test how weather or events change your group's evening electricity use.",
+    detailedForWhat: "Compare calibrated LightGBM counterfactual curves and planner heuristic scenarios against baseline.",
+    bullets: [
+      "Tap Normal, Rainy, Heatwave, or Cold to test right away.",
+      "See whether the forecast uses the computer model or a rule of thumb.",
+      "Save useful plans so you can find them later under Saved plans.",
+    ],
+  },
+  "explorer.html": {
+    simpleTitle: "Daily patterns",
+    detailedTitle: "Demand Explorer · Historical 2013 trial analysis",
+    forWhat: "See which hours and days your homes use the most electricity.",
+    detailedForWhat: "Slice 1,576,800 smart-meter readings by date window, Time-of-Use tariff, and ACORN segment.",
+    bullets: [
+      "Look at the sentence below each chart for the main takeaway.",
+      "Switch any chart to a plain number table using Show as table.",
+      "Check the color grid at the bottom: darker squares mean busier hours.",
+    ],
+  },
+  "peak-load.html": {
+    simpleTitle: "Peak hours and limits",
+    detailedTitle: "Peak Load Thresholds · Coincident peak stress & alert limits",
+    forWhat: "Spot busy evening hours and see how close demand gets to limits.",
+    detailedForWhat: "Calibrate Elevated and Critical kWh limits across 180 households and inspect top peak meters.",
+    bullets: [
+      "Check the busiest hour against your warning and danger limits.",
+      "Adjust the two sliders and recalculate to test stricter limits.",
+      "Switch charts to tables anytime for exact hourly numbers.",
+    ],
+  },
+  "model-insights.html": {
+    simpleTitle: "How accurate is the forecast?",
+    detailedTitle: "Model Insights & Benchmarks · Chronological validation & calibration",
+    forWhat: "Check how accurate the electricity forecast was on unseen 2013 data.",
+    detailedForWhat: "Chronological Jan–Dec 2013 validation, LightGBM benchmarks (WAPE), feature gains, and residual bias.",
+    bullets: [
+      "Compare our main forecast method against simple past-week guesses.",
+      "See how small the average forecast mistake was during peak hours.",
+      "Turn on Detailed view at the top to see all technical model tables.",
+    ],
+  },
+  "reports.html": {
+    simpleTitle: "Reports",
+    detailedTitle: "Reports · Exportable CSV datasets & residential capacity brief",
+    forWhat: "Create a clean summary page to print or share at a meeting.",
+    detailedForWhat: "Compile 5 verified CSV datasets and print the residential portfolio capacity planning brief.",
+    bullets: [
+      "Press Create report to update your preview with live group figures.",
+      "Press Print or Save PDF to bring a clear summary to your meeting.",
+      "Download spreadsheet files if someone asks for raw numbers.",
+    ],
+  },
+  "history.html": {
+    simpleTitle: "Saved log",
+    detailedTitle: "Prediction & scenario audit ledger",
+    forWhat: "Look up saved forecasts and plans, or remove old entries safely.",
+    detailedForWhat: "Review logged single-hour predictions, record observed meter actuals, and inspect scenario runs.",
+    bullets: [
+      "Search by home type or check the evening peak box to narrow rows.",
+      "Enter the actual meter reading later to compare forecast vs real use.",
+      "Deleting any saved row always asks you to confirm first.",
+    ],
+  },
+  "about.html": {
+    simpleTitle: "How it works",
+    detailedTitle: "Architecture & Methodology · UKPN Smart Meter Trial",
+    forWhat: "Understand the 2013 trial data, plain words, and safety checks.",
+    detailedForWhat: "Dataset provenance, causal >=24h feature leakage prevention, October calibration, and glossary.",
+    bullets: [
+      "All numbers come from 180 real London homes across 2013.",
+      "Read simple explanations of kilowatts, kilowatt-hours, and test periods.",
+      "Use the Simple or Detailed toggle at the top to switch complexity.",
+    ],
+  },
 };
+
+const GLOSSARY_TERMS = {
+  lag: "Past electricity use from at least 24 hours earlier (yesterday, 2 days ago, or 7 days ago), keeping forecasts honest.",
+  ToU: "Time-based electricity price where power costs more during busy evening hours and less overnight.",
+  ACORN: "Household type group used in the UK trial (for example Affluent vs Comfortable homes).",
+  "coincident peak": "Highest total use at one moment when all homes in your group are added together.",
+  headroom: "Spare capacity left before hitting your group limit (limit minus highest total use).",
+  WAPE: "Average forecast error percentage (lower is better), weighted toward busier hours.",
+  MAC: "Unique anonymous Meter ID assigned to each home in the 2013 London trial (for example MAC000010).",
+  calibration: "Small hourly adjustment learned from October 2013 data to keep winter evening forecasts accurate.",
+  "held-out": "Test period (November–December 2013) that the computer forecast had never seen while learning.",
+};
+
+const TOUR_STEPS = [
+  {
+    title: "Step 1 of 5 · Home verdict",
+    page: "Home (this screen)",
+    text: "Start with the big sentence at the top of Home. It tells you your group's highest expected use, your 50 kW limit, and how much spare capacity is left.",
+    href: "index.html",
+  },
+  {
+    title: "Step 2 of 5 · My Homes",
+    page: "My Homes",
+    text: "Go to My Homes to see which homes use the most power, add or remove homes, change your kilowatt limit, and undo edits if needed.",
+    href: "portfolio.html",
+  },
+  {
+    title: "Step 3 of 5 · Predict Demand",
+    page: "Predict Demand",
+    text: "Use Predict Demand in 3 quick steps (which home, day and hour, and weather) to check expected use for one home.",
+    href: "forecast.html",
+  },
+  {
+    title: "Step 4 of 5 · What If?",
+    page: "What If?",
+    text: "Test situations like Heatwave, Cold, or Rainy weather on What If? and save plans safely with clear confirmation.",
+    href: "simulator.html",
+  },
+  {
+    title: "Step 5 of 5 · Reports",
+    page: "Reports",
+    text: "Open Reports when you need a clean one-page meeting summary to print, save as PDF, or share with committee members.",
+    href: "reports.html",
+  },
+];
 
 const SVG_ICONS = {
   activity: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>',
   bell: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
   palette: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>',
+  help: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>',
   zap: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg>',
   chart: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>',
   trend: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>',
@@ -91,6 +244,46 @@ function getCurrentPageFile() {
   return path && path.endsWith(".html") ? path : "index.html";
 }
 
+/**
+ * Simple | Detailed view state (sessionStorage; defaults to "simple").
+ * Supports optional ?view=simple|detailed URL parameter for QA verification.
+ */
+function getViewMode() {
+  const urlParam = new URLSearchParams(window.location.search).get("view");
+  if (urlParam === "simple" || urlParam === "detailed") {
+    sessionStorage.setItem("peaksignal_view_mode", urlParam);
+    return urlParam;
+  }
+  const stored = sessionStorage.getItem("peaksignal_view_mode");
+  return stored === "detailed" ? "detailed" : "simple";
+}
+
+function isSimpleMode() {
+  return getViewMode() === "simple";
+}
+
+function setViewMode(mode, onViewChange) {
+  const normalized = mode === "detailed" ? "detailed" : "simple";
+  sessionStorage.setItem("peaksignal_view_mode", normalized);
+  document.documentElement.setAttribute("data-view-mode", normalized);
+  syncViewToggleUi(normalized);
+  if (typeof onViewChange === "function") onViewChange(normalized);
+}
+
+function syncViewToggleUi(mode) {
+  const wrap = document.getElementById("view-mode-switch");
+  if (!wrap) return;
+  wrap.querySelectorAll("button[data-view-mode]").forEach((btn) => {
+    const active = btn.getAttribute("data-view-mode") === mode;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+}
+
+function tView(simpleText, detailedText) {
+  return isSimpleMode() ? simpleText : detailedText;
+}
+
 function isPlannerRole() {
   return (localStorage.getItem("peaksignal_role") || "planner") === "planner";
 }
@@ -99,15 +292,85 @@ function applyRolePermissions() {
   const planner = isPlannerRole();
   document.querySelectorAll("[data-write-action]").forEach((el) => {
     el.disabled = !planner;
-    el.title = planner ? "" : "Read-only Analyst mode: switch to Planner to modify data.";
+    el.title = planner ? "" : "Read-only Analyst mode: switch to Manager (can edit) to make changes.";
   });
   const banner = document.getElementById("analyst-readonly-banner");
   if (banner) banner.classList.toggle("hidden", planner);
 }
 
 /**
- * Render inline "?" glossary tooltip for any required domain term.
+ * Single shared capacity STATUS RULE across Home, My Homes, What If?, and Reports:
+ * OK < 80%, Getting close 80..100%, Over limit > 100%.
  */
+function evaluateCapacityStatus(peakKw, limitKw) {
+  const limit = Number(limitKw) > 0 ? Number(limitKw) : 50;
+  const peak = Number(peakKw) || 0;
+  const pct = (peak / limit) * 100;
+  const spare = limit - peak;
+  if (pct > CAPACITY_CLOSE_MAX_PCT) {
+    return {
+      status: "Poor",
+      label: "Over limit",
+      simpleBadge: "Over limit",
+      detailedBadge: `Over limit (${pct.toFixed(1)}% used)`,
+      pct,
+      spare,
+      barVar: "var(--poor)",
+      ruleText: "Over limit: above 100% of limit",
+    };
+  }
+  if (pct >= CAPACITY_OK_MAX_PCT) {
+    return {
+      status: "Watch",
+      label: "Getting close",
+      simpleBadge: "Getting close",
+      detailedBadge: `Getting close (${pct.toFixed(1)}% used)`,
+      pct,
+      spare,
+      barVar: "var(--watch)",
+      ruleText: "Getting close: 80% to 100% of limit",
+    };
+  }
+  return {
+    status: "Good",
+    label: "OK",
+    simpleBadge: "OK",
+    detailedBadge: `OK (${pct.toFixed(1)}% used)`,
+    pct,
+    spare,
+    barVar: "var(--good)",
+    ruleText: "OK: below 80% of limit",
+  };
+}
+
+/**
+ * Compute quartiles from loaded hourly values and label hours Quiet / Normal / Busy / Very busy.
+ */
+function computeHourlyQuartileCutoffs(values) {
+  const sorted = (values || []).map(Number).filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
+  if (!sorted.length) return { min: 0, q1: 0.35, q2: 0.5, q3: 0.65, max: 1 };
+  const at = (p) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor((sorted.length - 1) * p)))];
+  return { min: sorted[0], q1: at(0.25), q2: at(0.5), q3: at(0.75), max: sorted[sorted.length - 1] };
+}
+
+function classifyHourlyBand(value, cutoffs) {
+  const v = Number(value) || 0;
+  const span = Math.max(0.001, (cutoffs.max || 1) - (cutoffs.min || 0));
+  const ratio = Math.min(1, Math.max(0, (v - (cutoffs.min || 0)) / span));
+  const style = typeof getLoadIntensityStyle === "function" ? getLoadIntensityStyle(ratio) : { bg: "var(--bg)", text: "var(--text)" };
+  if (v >= cutoffs.q3) return { band: "Very busy", status: "Poor", ratio, style };
+  if (v >= cutoffs.q2) return { band: "Busy", status: "Watch", ratio, style };
+  if (v >= cutoffs.q1) return { band: "Normal", status: "Neutral", ratio, style };
+  return { band: "Quiet", status: "Good", ratio, style };
+}
+
+function formatHourShortAmPm(hourNum) {
+  const h = Number(hourNum) % 24;
+  if (h === 0) return "12 am";
+  if (h === 12) return "12 pm";
+  return h < 12 ? `${h} am` : `${h - 12} pm`;
+}
+
 function createGlossaryTip(termKey, displayText = null) {
   const def = GLOSSARY_TERMS[termKey];
   if (!def) return displayText ? escapeHtml(displayText) : "";
@@ -120,41 +383,114 @@ function createGlossaryTip(termKey, displayText = null) {
     </span>`;
 }
 
-/**
- * Build the Colour Key popover body explaining all Clarity palette semantics.
- */
+function buildKwVsKwhCardHtml() {
+  return `
+    <div class="soft-tile" style="margin-top:10px;">
+      <strong style="font-size:15px;color:var(--text);">What do kilowatts (kW) and kilowatt-hours (kWh) mean?</strong>
+      <p style="font-size:15px;color:var(--text-2);margin-top:4px;line-height:1.5;">
+        Think of a car. <strong>Kilowatts (kW)</strong> is your speed right now. It tells you how much power your homes pull at one moment.
+        <strong>Kilowatt-hours (kWh)</strong> is the distance traveled. It is the total electricity used over an hour.
+      </p>
+    </div>`;
+}
+
+function buildPageHelpDetailsHtml(pageFile) {
+  const cfg = PAGE_HELP_CONFIG[pageFile] || PAGE_HELP_CONFIG["index.html"];
+  const bullets = cfg.bullets.map((b) => `<li style="margin-top:4px;">&#8226; ${escapeHtml(b)}</li>`).join("");
+  return `
+    <details class="help-card no-print" id="page-help-panel">
+      <summary>
+        <span>Help &amp; quick guide: What can I do here?</span>
+        <span style="font-size:14px;font-weight:600;">Open / Close</span>
+      </summary>
+      <div style="padding-top:10px;border-top:1px solid var(--border-subtle);margin-top:8px;">
+        <p style="font-size:16px;color:var(--text);"><strong>What is this page for?</strong> ${escapeHtml(cfg.forWhat)}</p>
+        <p style="font-size:16px;font-weight:700;color:var(--text);margin-top:10px;">What can you do here?</p>
+        <ul style="font-size:16px;color:var(--text-2);">${bullets}</ul>
+        ${buildKwVsKwhCardHtml()}
+        <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+          <button type="button" class="btn btn-tint btn-sm" id="panel-replay-tour-btn">Show 5-step guide tour</button>
+          <a href="about.html" class="btn btn-secondary btn-sm">Open full word guide</a>
+        </div>
+      </div>
+    </details>`;
+}
+
+function buildPageHeaderHtml({ pageFile, simpleTitle, detailedTitle, actionHtml = "" }) {
+  const cfg = PAGE_HELP_CONFIG[pageFile || getCurrentPageFile()] || PAGE_HELP_CONFIG["index.html"];
+  const title = isSimpleMode() ? (simpleTitle || cfg.simpleTitle) : (detailedTitle || cfg.detailedTitle || cfg.simpleTitle);
+  const sub = isSimpleMode()
+    ? cfg.forWhat
+    : `${cfg.forWhat} (${cfg.detailedTitle || ""})`;
+  return `
+    <div class="hero-row">
+      <div>
+        <h1 class="hero-title">${escapeHtml(title)}</h1>
+        <p class="hero-sub">${escapeHtml(sub)}</p>
+      </div>
+      ${actionHtml ? `<div style="display:flex;flex-wrap:wrap;gap:10px;">${actionHtml}</div>` : ""}
+    </div>`;
+}
+
 function buildColourKeyPopoverHtml() {
   return `
     <div style="border-bottom:1px solid var(--border-subtle);padding-bottom:8px;margin-bottom:10px;">
-      <strong style="font-size:13px;">Clarity Colour Key</strong>
-      <p class="text-muted" style="font-size:13px;margin-top:2px;">Same encoding across all pages</p>
+      <strong style="font-size:15px;">Colour key</strong>
+      <p class="text-muted" style="font-size:14px;margin-top:2px;">Every color means the same thing on every page</p>
     </div>
-    <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
-      <div class="legend-item"><span class="swatch-solid"></span><span><strong>Blue (solid):</strong> Actual measured load &amp; interactive controls</span></div>
-      <div class="legend-item"><span class="swatch-dashed"></span><span><strong>Orange (dashed):</strong> Model forecast only</span></div>
-      <div class="legend-item"><span class="swatch-dotted"></span><span><strong>Teal (dotted):</strong> Comparison observed series</span></div>
-      <div class="legend-item"><span class="swatch-baseline"></span><span><strong>Slate:</strong> Baselines &amp; reference levels</span></div>
+    <div style="display:flex;flex-direction:column;gap:8px;font-size:14px;">
+      <div class="legend-item"><span class="swatch-solid"></span><span><strong>Blue (solid):</strong> Measured power &amp; buttons</span></div>
+      <div class="legend-item"><span class="swatch-dashed"></span><span><strong>Orange (dashed):</strong> Computer forecast only</span></div>
+      <div class="legend-item"><span class="swatch-dotted"></span><span><strong>Teal (dotted):</strong> Comparison group (e.g. weekend)</span></div>
+      <div class="legend-item"><span class="swatch-baseline"></span><span><strong>Grey:</strong> Normal baseline reference</span></div>
       <div style="border-top:1px solid var(--border-subtle);padding-top:8px;display:flex;flex-wrap:wrap;gap:6px;">
-        ${createStatusBadge("Good", "Good")}
-        ${createStatusBadge("Watch", "Watch")}
-        ${createStatusBadge("Poor", "Poor")}
+        ${createStatusBadge("Good", "OK (<80%)")}
+        ${createStatusBadge("Watch", "Getting close (80-100%)")}
+        ${createStatusBadge("Poor", "Over limit (>100%)")}
       </div>
       <div style="border-top:1px solid var(--border-subtle);padding-top:8px;">
-        <div style="font-weight:600;margin-bottom:4px;">Load-intensity scale</div>
+        <div style="font-weight:600;margin-bottom:4px;">How busy is each hour? (Darker = busier)</div>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <span class="swatch-box" style="background:var(--load-offpeak);" title="Off-peak"></span><span>Off-peak</span>
-          <span class="swatch-box" style="background:var(--load-low);" title="Low"></span><span>Low</span>
-          <span class="swatch-box" style="background:var(--load-mid);" title="Mid"></span><span>Mid</span>
-          <span class="swatch-box" style="background:var(--load-high);" title="High"></span><span>High</span>
-          <span class="swatch-box" style="background:var(--load-peak);" title="Peak"></span><span>Peak</span>
+          <span class="swatch-box" style="background:var(--load-offpeak);" title="Quiet"></span><span>Quiet</span>
+          <span class="swatch-box" style="background:var(--load-low);" title="Normal"></span><span>Normal</span>
+          <span class="swatch-box" style="background:var(--load-mid);" title="Mid"></span><span>Moderate</span>
+          <span class="swatch-box" style="background:var(--load-high);" title="Busy"></span><span>Busy</span>
+          <span class="swatch-box" style="background:var(--load-peak);" title="Very busy"></span><span>Very busy</span>
         </div>
       </div>
     </div>`;
 }
 
+function buildHelpModalBodyHtml(pageFile) {
+  const cfg = PAGE_HELP_CONFIG[pageFile] || PAGE_HELP_CONFIG["index.html"];
+  const bullets = cfg.bullets.map((b) => `<li style="margin-top:6px;">&#8226; ${escapeHtml(b)}</li>`).join("");
+  return `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--border-subtle);padding-bottom:12px;">
+      <h2 style="font-size:20px;font-weight:800;">Help &amp; plain guide</h2>
+      <button type="button" id="help-modal-close" class="btn btn-secondary btn-sm">Close</button>
+    </div>
+    <div style="margin-top:14px;display:flex;flex-direction:column;gap:12px;max-height:72vh;overflow-y:auto;">
+      <div class="soft-tile">
+        <p style="font-size:16px;font-weight:700;color:var(--text);">What is this page for?</p>
+        <p style="font-size:16px;color:var(--text-2);margin-top:4px;">${escapeHtml(cfg.forWhat)}</p>
+        <p style="font-size:16px;font-weight:700;color:var(--text);margin-top:12px;">What can I do here?</p>
+        <ul style="font-size:16px;color:var(--text-2);margin-top:4px;">${bullets}</ul>
+      </div>
+      ${buildKwVsKwhCardHtml()}
+      <div class="soft-tile">
+        <strong style="font-size:15px;">Status rules (every page)</strong>
+        <p style="font-size:15px;color:var(--text-2);margin-top:4px;"><strong>OK:</strong> under 80% of limit · <strong>Getting close:</strong> 80% to 100% of limit · <strong>Over limit:</strong> over 100% of limit.</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;">
+        <a href="about.html" class="btn btn-secondary btn-sm">Open word dictionary</a>
+        <button type="button" id="help-start-tour-btn" class="btn btn-primary btn-sm">Start 5-step guide tour</button>
+      </div>
+    </div>`;
+}
+
 /**
- * Render clean Clarity top navigation, Colour key popover, role switcher,
- * functional alert bell (with count), telemetry popover, and sub-tabs.
+ * Render clean top navigation, Simple|Detailed toggle, Help button, Role switcher,
+ * alerts bell, Demo-data badge, and modals/tour containers.
  */
 function initAppShell(onRoleChange, onRefreshClick) {
   const pageFile = getCurrentPageFile();
@@ -162,19 +498,32 @@ function initAppShell(onRoleChange, onRefreshClick) {
   const shell = document.getElementById("app-shell-header");
   if (!shell) return;
 
+  const viewMode = getViewMode();
+  document.documentElement.setAttribute("data-view-mode", viewMode);
+
   const role = localStorage.getItem("peaksignal_role") || "planner";
   const navHtml = TOP_TABS.map((t) => {
     const cls = t.id === activeTab.id ? "nav-link active" : "nav-link";
-    return `<a class="${cls}" href="${t.href}">${escapeHtml(t.label)}</a>`;
+    const tipTitle = viewMode === "detailed" ? t.detailedName : t.label;
+    return `<a class="${cls}" href="${t.href}" title="${escapeHtml(tipTitle)}">${escapeHtml(t.label)}</a>`;
   }).join("");
 
   const subHtml = activeTab.subTabs
-    ? `<div class="subnav-wrap no-print"><div class="subnav" role="navigation" aria-label="Analysis and reports tabs">${activeTab.subTabs
-        .map((s) => `<a class="subnav-link ${pageFile === s.href ? "active" : ""}" href="${s.href}">${escapeHtml(s.label)}</a>`)
+    ? `<div class="subnav-wrap no-print"><div class="subnav" role="navigation" aria-label="Section pages">${activeTab.subTabs
+        .map((s) => {
+          const text = viewMode === "simple" ? s.label : `${s.label} (${s.detailedLabel})`;
+          return `<a class="subnav-link ${pageFile === s.href ? "active" : ""}" href="${s.href}">${escapeHtml(text)}</a>`;
+        })
         .join("")}</div></div>`
     : "";
 
+  const detailedSubBanner =
+    viewMode === "detailed" && activeTab.detailedName && activeTab.detailedName !== activeTab.label
+      ? `<span class="text-muted" style="font-size:14px;">Detailed label: ${escapeHtml(activeTab.detailedName)}</span>`
+      : "";
+
   shell.innerHTML = `
+    <a href="#page-root" class="skip-link">Skip to main content</a>
     <div class="ambient-wave no-print" aria-hidden="true">
       <svg viewBox="0 0 1440 440" fill="none" preserveAspectRatio="none">
         <defs>
@@ -190,60 +539,81 @@ function initAppShell(onRoleChange, onRefreshClick) {
     </div>
     <div class="topbar-wrap no-print">
       <header class="topbar">
-        <a class="brand-link" href="index.html">
+        <a class="brand-link" href="index.html" aria-label="PeakSignal Home">
           <div class="brand-badge">${getIconSvg("activity")}</div>
           <span class="brand-name">PeakSignal</span>
         </a>
         <nav class="topnav" aria-label="Primary navigation">${navHtml}</nav>
         <div class="topbar-actions">
+          <div id="view-mode-switch" class="segmented" role="group" aria-label="Simple or Detailed view mode">
+            <button type="button" class="segmented-btn ${viewMode === "simple" ? "active" : ""}" data-view-mode="simple" aria-pressed="${viewMode === "simple"}">Simple</button>
+            <button type="button" class="segmented-btn ${viewMode === "detailed" ? "active" : ""}" data-view-mode="detailed" aria-pressed="${viewMode === "detailed"}">Detailed</button>
+          </div>
+          <button type="button" id="help-btn" class="icon-btn" aria-haspopup="dialog" aria-controls="help-modal">
+            ${getIconSvg("help")}<span>Help</span>
+          </button>
           <div class="popover-wrap" id="colour-key-wrap">
-            <button type="button" id="colour-key-btn" class="icon-btn" aria-expanded="false" aria-controls="colour-key-popover">
-              ${getIconSvg("palette")}<span>Colour key</span>
+            <button type="button" id="colour-key-btn" class="icon-btn" aria-label="Colour key" title="Colour key" aria-expanded="false" aria-controls="colour-key-popover">
+              ${getIconSvg("palette")}<span class="colour-key-label">Colour key</span>
             </button>
-            <div id="colour-key-popover" class="popover-panel hidden" style="width:330px;">
+            <div id="colour-key-popover" class="popover-panel hidden" style="width:340px;">
               ${buildColourKeyPopoverHtml()}
             </div>
           </div>
-          <select id="role-switcher" aria-label="Active User Role" class="role-select ${role === "analyst" ? "is-analyst" : ""}">
-            <option value="planner" ${role === "planner" ? "selected" : ""}>Planner &middot; can edit</option>
-            <option value="analyst" ${role === "analyst" ? "selected" : ""}>Analyst (Read-Only)</option>
+          <select id="role-switcher" aria-label="Viewing role" class="role-select ${role === "analyst" ? "is-analyst" : ""}">
+            <option value="planner" ${role === "planner" ? "selected" : ""}>Viewing as: Manager (can edit)</option>
+            <option value="analyst" ${role === "analyst" ? "selected" : ""}>Viewing as: Analyst (read-only)</option>
           </select>
           <div class="popover-wrap" id="alerts-wrap">
-            <button type="button" id="alerts-btn" class="icon-btn" aria-label="Peak demand alerts" aria-expanded="false" aria-controls="alerts-popover">
+            <button type="button" id="alerts-btn" class="icon-btn" aria-label="Busy evening alerts" aria-expanded="false" aria-controls="alerts-popover">
               ${getIconSvg("bell")}<span id="alerts-count" class="bell-count hidden">0</span>
             </button>
             <div id="alerts-popover" class="popover-panel hidden">
               <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border-subtle);padding-bottom:8px;">
-                <strong style="font-size:13px;">UK peak alerts (17:00-19:00)</strong>
-                <a href="peak-load.html" style="font-size:13px;font-weight:700;color:var(--actual);">Thresholds &rarr;</a>
+                <strong style="font-size:14px;">Busiest evenings (5–7 pm)</strong>
+                <a href="peak-load.html" style="font-size:14px;font-weight:700;color:var(--actual);">See limits &rarr;</a>
               </div>
-              <div id="alerts-popover-body" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--text-2);">Loading alerts...</div>
+              <div id="alerts-popover-body" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;font-size:14px;color:var(--text-2);">Loading alerts...</div>
             </div>
           </div>
           <div class="popover-wrap" id="profile-wrap">
-            <button type="button" id="profile-btn" class="avatar-btn" aria-label="Workspace telemetry status" aria-expanded="false" aria-controls="profile-popover">V</button>
-            <div id="profile-popover" class="popover-panel hidden" style="width:290px;">
+            <button type="button" id="profile-btn" class="avatar-btn" aria-label="System connection status" aria-expanded="false" aria-controls="profile-popover">M</button>
+            <div id="profile-popover" class="popover-panel hidden" style="width:300px;">
               <div style="border-bottom:1px solid var(--border-subtle);padding-bottom:10px;">
-                <strong style="font-size:13px;">PeakSignal Day-Ahead Engine</strong>
-                <p style="font-size:13px;color:var(--text-2);margin-top:2px;">UK Power Networks Smart Meter Trial</p>
+                <strong style="font-size:15px;">PeakSignal Home Planner</strong>
+                <p style="font-size:14px;color:var(--text-2);margin-top:2px;">London Smart Meter Trial (2013)</p>
               </div>
-              <div id="profile-telemetry-body" style="margin-top:10px;font-size:13px;display:flex;flex-direction:column;gap:6px;">
-                <div style="display:flex;justify-content:space-between;"><span class="text-muted">API Status</span><strong id="telemetry-status">Checking...</strong></div>
-                <div style="display:flex;justify-content:space-between;"><span class="text-muted">Active Model</span><strong id="telemetry-model">Calibrated LightGBM</strong></div>
+              <div id="profile-telemetry-body" style="margin-top:10px;font-size:14px;display:flex;flex-direction:column;gap:6px;">
+                <div style="display:flex;justify-content:space-between;"><span class="text-muted">System status</span><strong id="telemetry-status">Checking...</strong></div>
+                <div style="display:flex;justify-content:space-between;"><span class="text-muted">Forecast engine</span><strong id="telemetry-model">Calibrated LightGBM</strong></div>
               </div>
-              <button type="button" id="refresh-telemetry-btn" class="btn btn-tint btn-sm" style="width:100%;margin-top:12px;">Refresh telemetry</button>
+              <button type="button" id="refresh-telemetry-btn" class="btn btn-tint btn-sm" style="width:100%;margin-top:12px;">Refresh data</button>
             </div>
           </div>
         </div>
       </header>
     </div>
+    <div class="demo-banner-wrap no-print" id="demo-data-banner">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+        <span class="demo-banner">${getIconSvg("calendar")} <span>Demo data: December 2013 test period (historical trial)</span></span>
+        ${detailedSubBanner}
+      </div>
+    </div>
     ${subHtml}
     <div class="subnav-wrap no-print ${role === "analyst" ? "" : "hidden"}" id="analyst-readonly-banner">
       <div class="alert-banner alert-warn">
         ${getIconSvg("alert")}
-        <span><strong>Analyst mode (read-only):</strong> Create, edit, and delete actions are disabled in the UI and return HTTP 403 from the API.</span>
+        <span><strong>Read-only Analyst view:</strong> Saving, adding, or deleting items is locked. Switch back to "Viewing as: Manager (can edit)" to save changes.</span>
       </div>
     </div>
+    <div id="tour-slot" class="subnav-wrap no-print"></div>
+    <div id="help-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Page Help">
+      <div class="confirm-dialog" style="max-width:620px;">${buildHelpModalBodyHtml(pageFile)}</div>
+    </div>
+    <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Confirm action">
+      <div class="confirm-dialog" id="confirm-dialog-box"></div>
+    </div>
+    <div id="toast-stack" class="toast-stack no-print" aria-live="polite"></div>
   `;
 
   bindShellEvents(onRoleChange, onRefreshClick);
@@ -259,10 +629,50 @@ function bindShellEvents(onRoleChange, onRefreshClick) {
   const profileBtn = document.getElementById("profile-btn");
   const profilePop = document.getElementById("profile-popover");
   const refreshBtn = document.getElementById("refresh-telemetry-btn");
+  const helpBtn = document.getElementById("help-btn");
+  const helpModal = document.getElementById("help-modal");
+  const helpCloseBtn = document.getElementById("help-modal-close");
+  const helpTourBtn = document.getElementById("help-start-tour-btn");
+  const viewSwitch = document.getElementById("view-mode-switch");
 
   function closeAllPopovers() {
     [keyPop, alertsPop, profilePop].forEach((p) => p && p.classList.add("hidden"));
     [keyBtn, alertsBtn, profileBtn].forEach((b) => b && b.setAttribute("aria-expanded", "false"));
+  }
+
+  if (viewSwitch) {
+    viewSwitch.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-view-mode]");
+      if (!btn) return;
+      const newMode = btn.getAttribute("data-view-mode");
+      if (newMode === getViewMode()) return;
+      setViewMode(newMode, () => {
+        initAppShell(onRoleChange, onRefreshClick);
+        if (typeof onRefreshClick === "function") onRefreshClick();
+      });
+    });
+  }
+
+  if (helpBtn && helpModal) {
+    helpBtn.addEventListener("click", () => {
+      closeAllPopovers();
+      helpModal.classList.remove("hidden");
+      if (helpCloseBtn) helpCloseBtn.focus();
+    });
+  }
+  if (helpCloseBtn && helpModal) {
+    helpCloseBtn.addEventListener("click", () => helpModal.classList.add("hidden"));
+  }
+  if (helpModal) {
+    helpModal.addEventListener("click", (e) => {
+      if (e.target === helpModal) helpModal.classList.add("hidden");
+    });
+  }
+  if (helpTourBtn && helpModal) {
+    helpTourBtn.addEventListener("click", () => {
+      helpModal.classList.add("hidden");
+      startFirstRunTour(true);
+    });
   }
 
   roleSelect.addEventListener("change", (e) => {
@@ -291,11 +701,13 @@ function bindShellEvents(onRoleChange, onRefreshClick) {
     });
   });
 
-  refreshBtn.addEventListener("click", () => {
-    closeAllPopovers();
-    refreshShellTelemetry();
-    if (typeof onRefreshClick === "function") onRefreshClick();
-  });
+  if (refreshBtn) {
+    refreshBtn.addEventListener("click", () => {
+      closeAllPopovers();
+      refreshShellTelemetry();
+      if (typeof onRefreshClick === "function") onRefreshClick();
+    });
+  }
 
   if (!window.__peaksignalGlobalListenersBound) {
     window.__peaksignalGlobalListenersBound = true;
@@ -309,6 +721,12 @@ function bindShellEvents(onRoleChange, onRefreshClick) {
       if (kWrap && !kWrap.contains(e.target) && kPopEl) kPopEl.classList.add("hidden");
       if (aWrap && !aWrap.contains(e.target) && aPopEl) aPopEl.classList.add("hidden");
       if (pWrap && !pWrap.contains(e.target) && pPopEl) pPopEl.classList.add("hidden");
+
+      const replayTourBtn = e.target.closest("#panel-replay-tour-btn");
+      if (replayTourBtn) {
+        startFirstRunTour(true);
+        return;
+      }
 
       const gBtn = e.target.closest("button[data-glossary-toggle]");
       document.querySelectorAll(".glossary-tip").forEach((tip) => {
@@ -331,7 +749,7 @@ function bindShellEvents(onRoleChange, onRefreshClick) {
     });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
-        document.querySelectorAll(".popover-panel, .glossary-tip").forEach((el) => el.classList.add("hidden"));
+        document.querySelectorAll(".popover-panel, .glossary-tip, #help-modal").forEach((el) => el.classList.add("hidden"));
         document.querySelectorAll("[aria-expanded='true']").forEach((el) => el.setAttribute("aria-expanded", "false"));
       }
     });
@@ -351,26 +769,224 @@ async function refreshShellTelemetry() {
     ]);
     if (statusEl) {
       const ok = Boolean(health.database_connected || (health.status === "healthy" && health.model_loaded));
-      statusEl.textContent = health.database_connected ? "Connected (MySQL 8)" : ok ? "Connected (SQLite)" : "Degraded";
+      statusEl.textContent = health.database_connected ? "Online (MySQL)" : ok ? "Online (SQLite)" : "Degraded";
       statusEl.className = ok ? "text-green" : "text-red";
     }
     if (modelEl && info && info.model_name) modelEl.textContent = `Calibrated ${info.model_name}`;
     if (alertsBody && peakData && peakData.high_demand_alerts) {
+      const total = peakData.high_demand_alerts.length;
       const list = peakData.high_demand_alerts.slice(0, 4);
       if (alertsCountEl) {
-        alertsCountEl.textContent = String(peakData.high_demand_alerts.length);
-        alertsCountEl.classList.toggle("hidden", peakData.high_demand_alerts.length === 0);
+        alertsCountEl.textContent = String(total);
+        alertsCountEl.classList.toggle("hidden", total === 0);
       }
       alertsBody.innerHTML = list.length
-        ? list.map((a) => `<div style="display:flex;justify-content:space-between;align-items:center;background:var(--bg);padding:8px 10px;border-radius:8px;border:1px solid var(--border-subtle);"><div><strong class="mono-ts" style="color:var(--text);">${escapeHtml(a.date)}</strong><div style="font-size:13px;">Peak avg: ${Number(a.peak_period_kwh).toFixed(3)} kWh</div></div>${createStatusBadge(a.severity)}</div>`).join("")
-        : "<p>No critical peak alerts recorded.</p>";
+        ? `<div class="text-muted" style="font-size:13px;">Showing top ${list.length} of ${total} busy evenings</div>` +
+          list
+            .map(
+              (a) =>
+                `<div style="display:flex;justify-content:space-between;align-items:center;background:var(--bg);padding:8px 10px;border-radius:8px;border:1px solid var(--border-subtle);"><div><strong class="mono-ts" style="color:var(--text);">${escapeHtml(a.date)}</strong><div style="font-size:14px;">Evening peak: ${Number(a.peak_period_kwh).toFixed(2)} kWh</div></div>${createStatusBadge("Poor", "High")}</div>`
+            )
+            .join("")
+        : "<p>No busy evening alerts recorded.</p>";
     }
   } catch {
     if (statusEl) {
       statusEl.textContent = "Offline";
       statusEl.className = "text-red";
     }
-    if (alertsBody) alertsBody.innerHTML = "<p>Backend offline.</p>";
+    if (alertsBody) alertsBody.innerHTML = "<p>Cannot connect to the data server. Make sure it is running and click Refresh data.</p>";
+  }
+}
+
+/* ---------------- Safe Actions: Confirm Modal, Undo Toast, Friendly Errors ---------------- */
+
+function confirmPlainAction({ title, message, confirmLabel = "Yes, delete", cancelLabel = "Cancel", destructive = true }) {
+  return new Promise((resolve) => {
+    const modal = document.getElementById("confirm-modal");
+    const box = document.getElementById("confirm-dialog-box");
+    if (!modal || !box) {
+      resolve(window.confirm(`${title}\n\n${message}`));
+      return;
+    }
+    box.innerHTML = `
+      <h2 style="font-size:20px;font-weight:800;color:var(--text);">${escapeHtml(title)}</h2>
+      <p style="font-size:16px;color:var(--text-2);margin-top:10px;line-height:1.5;">${escapeHtml(message)}</p>
+      <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:20px;">
+        <button type="button" id="confirm-cancel-btn" class="btn btn-secondary">${escapeHtml(cancelLabel)}</button>
+        <button type="button" id="confirm-ok-btn" class="btn ${destructive ? "btn-danger" : "btn-primary"}">${escapeHtml(confirmLabel)}</button>
+      </div>`;
+    modal.classList.remove("hidden");
+
+    const cancelBtn = document.getElementById("confirm-cancel-btn");
+    const okBtn = document.getElementById("confirm-ok-btn");
+    const finish = (val) => {
+      modal.classList.add("hidden");
+      document.removeEventListener("keydown", onEsc);
+      resolve(val);
+    };
+    const onEsc = (e) => {
+      if (e.key === "Escape") finish(false);
+    };
+    document.addEventListener("keydown", onEsc);
+    cancelBtn.focus();
+    cancelBtn.addEventListener("click", () => finish(false));
+    okBtn.addEventListener("click", () => finish(true));
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) finish(false);
+    }, { once: true });
+  });
+}
+
+function showUndoToast({ message, onUndo = null, undoLabel = "Undo", nextLabel = "", nextHref = "", durationMs = 9500 }) {
+  const stack = document.getElementById("toast-stack");
+  if (!stack) return;
+  const el = document.createElement("div");
+  el.className = "undo-toast";
+  el.setAttribute("role", "status");
+  el.innerHTML = `
+    <div style="flex:1;min-width:190px;">
+      <strong style="font-size:15px;color:var(--text);">${escapeHtml(message)}</strong>
+      ${nextLabel && nextHref ? `<div style="margin-top:4px;"><a href="${escapeHtml(nextHref)}" style="font-size:14px;font-weight:700;color:var(--actual);text-decoration:underline;">${escapeHtml(nextLabel)} &rarr;</a></div>` : ""}
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      ${typeof onUndo === "function" ? `<button type="button" class="btn btn-tint btn-sm toast-undo-btn">${escapeHtml(undoLabel)}</button>` : ""}
+      <button type="button" class="btn btn-secondary btn-sm toast-close-btn" aria-label="Dismiss notification">Close</button>
+    </div>`;
+  stack.appendChild(el);
+  const timer = setTimeout(() => el.remove(), Math.max(8500, durationMs));
+  const undoBtn = el.querySelector(".toast-undo-btn");
+  if (undoBtn && typeof onUndo === "function") {
+    undoBtn.addEventListener("click", async () => {
+      clearTimeout(timer);
+      undoBtn.disabled = true;
+      undoBtn.textContent = "Undoing...";
+      try {
+        await onUndo();
+      } finally {
+        el.remove();
+      }
+    });
+  }
+  const closeBtn = el.querySelector(".toast-close-btn");
+  if (closeBtn) {
+    closeBtn.addEventListener("click", () => {
+      clearTimeout(timer);
+      el.remove();
+    });
+  }
+}
+
+function showActionConfirmation({ message, nextLabel = "", nextHref = "" }) {
+  showUndoToast({ message, nextLabel, nextHref, durationMs: 8500 });
+}
+
+function formatFriendlyError(err) {
+  const raw = typeof err === "string" ? err : (err && err.message) || String(err || "");
+  if (/network|failed to fetch|timed out|offline/i.test(raw)) {
+    return "Could not reach the forecast service. Check that the local app server is running and press Try again.";
+  }
+  if (/403|forbidden|analyst/i.test(raw)) {
+    return "Changes are locked in Analyst view. Switch 'Viewing as' at the top right to Manager (can edit).";
+  }
+  if (/humidity/i.test(raw)) {
+    return "Humidity should be between 0% and 100%. Try 75%.";
+  }
+  if (/temp|temperature/i.test(raw)) {
+    return "Temperature looks out of range. Try a normal UK temperature between -10 and 35 degrees C.";
+  }
+  if (/capacity|limit/i.test(raw)) {
+    return "Please enter a kilowatt limit greater than zero (for example 50).";
+  }
+  if (/household|empty/i.test(raw)) {
+    return "Please pick at least one home before saving this group.";
+  }
+  return "Something went wrong with that request. Check your numbers and try again.";
+}
+
+/* ---------------- 5-Step Guided Tour (Skippable & Re-openable from Help) ---------------- */
+
+function renderTourBannerIfNeeded(forceStep = null) {
+  const slot = document.getElementById("tour-slot");
+  if (!slot) return;
+  const pageFile = getCurrentPageFile();
+  const isHome = pageFile === "index.html";
+  const dismissed = localStorage.getItem("peaksignal_tour_done") === "1";
+
+  // Only show unobtrusive 1-click prompt on first visit to Home unless actively opened via Help
+  if (forceStep === null && (dismissed || !isHome)) {
+    slot.innerHTML = "";
+    return;
+  }
+
+  const activeIdx = forceStep === null ? Number(sessionStorage.getItem("peaksignal_tour_step") || "-1") : forceStep;
+  if (activeIdx < 0) {
+    slot.innerHTML = `
+      <div class="tour-banner">
+        <div>
+          <strong style="font-size:16px;color:var(--text);">New here? Take a quick 5-step guide tour</strong>
+          <p class="text-muted" style="font-size:15px;margin-top:2px;">Learn where to check your 50 kW limit, view top homes, test weather what-ifs, and print reports.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="tour-skip-btn" class="btn btn-secondary btn-sm">Skip</button>
+          <button type="button" id="tour-begin-btn" class="btn btn-tint btn-sm">Start 5-step tour</button>
+        </div>
+      </div>`;
+    document.getElementById("tour-skip-btn")?.addEventListener("click", () => {
+      localStorage.setItem("peaksignal_tour_done", "1");
+      sessionStorage.removeItem("peaksignal_tour_step");
+      slot.innerHTML = "";
+    });
+    document.getElementById("tour-begin-btn")?.addEventListener("click", () => renderTourBannerIfNeeded(0));
+    return;
+  }
+
+  const step = TOUR_STEPS[Math.min(TOUR_STEPS.length - 1, Math.max(0, activeIdx))];
+  const isLast = activeIdx >= TOUR_STEPS.length - 1;
+  slot.innerHTML = `
+    <div class="tour-banner" role="region" aria-label="Guided tour step">
+      <div style="flex:1;min-width:260px;">
+        <span class="badge badge-neutral">${escapeHtml(step.title)}</span>
+        <p style="font-size:16px;color:var(--text);margin-top:8px;">${escapeHtml(step.text)}</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <a href="${escapeHtml(step.href)}" class="btn btn-secondary btn-sm">Open ${escapeHtml(step.page.split(" ")[0])}</a>
+        ${activeIdx > 0 ? `<button type="button" id="tour-prev-btn" class="btn btn-secondary btn-sm">Back</button>` : ""}
+        <button type="button" id="tour-skip-btn" class="btn btn-secondary btn-sm">Skip</button>
+        <button type="button" id="tour-next-btn" class="btn btn-tint btn-sm">${isLast ? "Finish tour" : "Next step"}</button>
+      </div>
+    </div>`;
+
+  document.getElementById("tour-skip-btn")?.addEventListener("click", () => {
+    localStorage.setItem("peaksignal_tour_done", "1");
+    sessionStorage.removeItem("peaksignal_tour_step");
+    slot.innerHTML = "";
+  });
+  document.getElementById("tour-prev-btn")?.addEventListener("click", () => {
+    const prev = Math.max(0, activeIdx - 1);
+    sessionStorage.setItem("peaksignal_tour_step", String(prev));
+    renderTourBannerIfNeeded(prev);
+  });
+  document.getElementById("tour-next-btn")?.addEventListener("click", () => {
+    if (isLast) {
+      localStorage.setItem("peaksignal_tour_done", "1");
+      sessionStorage.removeItem("peaksignal_tour_step");
+      slot.innerHTML = "";
+      showActionConfirmation({ message: "Tour complete. You can open it again anytime from Help." });
+    } else {
+      const next = activeIdx + 1;
+      sessionStorage.setItem("peaksignal_tour_step", String(next));
+      renderTourBannerIfNeeded(next);
+    }
+  });
+}
+
+function startFirstRunTour(fromHelp = false) {
+  if (fromHelp) {
+    sessionStorage.setItem("peaksignal_tour_step", "0");
+    renderTourBannerIfNeeded(0);
+  } else {
+    renderTourBannerIfNeeded(null);
   }
 }
 
@@ -385,7 +1001,7 @@ function createCardHtml({ title, subtitle, kicker, icon = "", actionHtml = "", b
            <div>
              ${kicker ? `<p class="card-kicker">${escapeHtml(kicker)}</p>` : ""}
              ${title ? `<h2 class="card-title">${title}</h2>` : ""}
-             ${subtitle ? `<p class="card-subtitle">${subtitle}</p>` : ""}
+             ${subtitle ? `<p class="card-subtitle" style="font-size:15px;">${subtitle}</p>` : ""}
            </div>
          </div>
          ${actionHtml ? `<div>${actionHtml}</div>` : ""}
@@ -395,47 +1011,45 @@ function createCardHtml({ title, subtitle, kicker, icon = "", actionHtml = "", b
 }
 
 function createKpiCardHtml({ title, value, unit = "", subtitle = "", statusBadgeHtml = "", deltaHtml = "", glossaryKey = "" }) {
-  const titleMarkup = glossaryKey ? createGlossaryTip(glossaryKey, title) : escapeHtml(title);
-  const footerParts = [deltaHtml, subtitle ? `<span>${escapeHtml(subtitle)}</span>` : ""].filter(Boolean).join("");
+  const tip = glossaryKey ? ` ${createGlossaryTip(glossaryKey)}` : "";
   return `
     <div class="kpi-card print-card">
-      <div>
-        <div class="kpi-top">
-          <p class="kpi-label">${titleMarkup}</p>
-          ${statusBadgeHtml}
-        </div>
-        <div class="kpi-value-row">
-          <span class="kpi-value tabular-nums">${escapeHtml(value)}</span>
-          ${unit ? `<span class="kpi-unit">${escapeHtml(unit)}</span>` : ""}
-        </div>
+      <div class="kpi-top">
+        <span class="kpi-label" style="font-size:14px;">${escapeHtml(title)}${tip}</span>
+        ${statusBadgeHtml}
       </div>
-      ${footerParts ? `<div class="kpi-footer">${footerParts}</div>` : ""}
+      <div class="kpi-value-row">
+        <span class="kpi-value tabular-nums">${escapeHtml(value)}</span>
+        ${unit ? `<span class="kpi-unit">${escapeHtml(unit)}</span>` : ""}
+      </div>
+      ${deltaHtml ? `<div style="margin-top:6px;font-size:14px;">${deltaHtml}</div>` : ""}
+      ${subtitle ? `<div class="kpi-footer" style="font-size:14px;">${escapeHtml(subtitle)}</div>` : ""}
     </div>`;
 }
 
 function createStatusBadge(status, label) {
-  const text = label || status;
-  const map = {
-    Good: { cls: "badge-good", icon: "check" },
-    Normal: { cls: "badge-good", icon: "check" },
-    Online: { cls: "badge-good", icon: "check" },
-    Sufficient: { cls: "badge-good", icon: "check" },
-    Watch: { cls: "badge-watch", icon: "alert" },
-    Elevated: { cls: "badge-watch", icon: "alert" },
-    Peak: { cls: "badge-watch", icon: "alert" },
-    "Limited Headroom": { cls: "badge-watch", icon: "alert" },
-    Poor: { cls: "badge-poor", icon: "alert" },
-    Critical: { cls: "badge-poor", icon: "alert" },
-    Offline: { cls: "badge-poor", icon: "alert" },
-    Exceeded: { cls: "badge-poor", icon: "alert" },
-    Forecast: { cls: "badge-forecast", icon: "trend" },
-  };
-  const cfg = map[status] || { cls: "badge-neutral", icon: "info" };
-  return `<span class="badge ${cfg.cls}">${getIconSvg(cfg.icon)}<span>${escapeHtml(text)}</span></span>`;
+  const text = label || status || "Normal";
+  const norm = String(status || "Neutral").toLowerCase();
+  let cls = "badge-neutral";
+  let icon = "info";
+  if (["good", "normal", "online", "sufficient", "ok"].includes(norm)) {
+    cls = "badge-good";
+    icon = "check";
+  } else if (["watch", "elevated", "peak", "warning", "getting close"].includes(norm)) {
+    cls = "badge-watch";
+    icon = "alert";
+  } else if (["poor", "critical", "offline", "exceeded", "over limit", "high"].includes(norm)) {
+    cls = "badge-poor";
+    icon = "alert";
+  } else if (norm === "forecast") {
+    cls = "badge-forecast";
+    icon = "trend";
+  }
+  return `<span class="badge ${cls}" style="font-size:14px;">${getIconSvg(icon)}<span>${escapeHtml(text)}</span></span>`;
 }
 
 function createChartLegendHtml(items) {
-  return `<div class="chart-legend-custom">${items
+  const spans = (items || [])
     .map((item) => {
       if (item.kind === "actual") return `<span class="legend-item"><span class="swatch-solid"></span><span>${escapeHtml(item.label)}</span></span>`;
       if (item.kind === "forecast") return `<span class="legend-item"><span class="swatch-dashed"></span><span>${escapeHtml(item.label)}</span></span>`;
@@ -443,7 +1057,8 @@ function createChartLegendHtml(items) {
       if (item.kind === "baseline") return `<span class="legend-item"><span class="swatch-baseline"></span><span>${escapeHtml(item.label)}</span></span>`;
       return `<span class="legend-item"><span class="swatch-box" style="background:${item.tokenVar || "var(--tint)"};"></span><span>${escapeHtml(item.label)}</span></span>`;
     })
-    .join("")}</div>`;
+    .join("");
+  return `<div class="chart-legend-custom">${spans}</div>`;
 }
 
 function createChartCardHtml({
@@ -457,6 +1072,7 @@ function createChartCardHtml({
   primary = false,
   extraClass = "",
 }) {
+  const captionId = `${canvasId}-caption`;
   return createCardHtml({
     title,
     subtitle,
@@ -464,18 +1080,21 @@ function createChartCardHtml({
     primary,
     extraClass,
     bodyHtml: `
-      <div class="chart-box ${chartBoxClass}"><canvas id="${escapeHtml(canvasId)}"></canvas></div>
+      <div class="chart-box ${chartBoxClass}">
+        <canvas id="${escapeHtml(canvasId)}" role="img" aria-label="${escapeHtml(String(title).replace(/<[^>]+>/g, ""))}" aria-describedby="${caption ? escapeHtml(captionId) : ""}"></canvas>
+      </div>
       ${legendHtml}
-      ${caption ? `<p class="chart-caption">${escapeHtml(caption)}</p>` : ""}`,
+      ${caption ? `<p id="${escapeHtml(captionId)}" class="chart-caption">${escapeHtml(caption)}</p>` : ""}
+    `,
   });
 }
 
 function createInsightTileHtml({ label, value, detail = "" }) {
   return `
     <div class="insight-tile">
-      <div style="font-size:13px;font-weight:600;color:var(--text-2);">${escapeHtml(label)}</div>
-      <div class="font-display tabular-nums" style="font-size:20px;font-weight:800;margin-top:4px;color:var(--text);">${escapeHtml(value)}</div>
-      ${detail ? `<div style="font-size:13px;color:var(--text-2);margin-top:4px;">${escapeHtml(detail)}</div>` : ""}
+      <div class="text-muted" style="font-size:14px;font-weight:600;">${escapeHtml(label)}</div>
+      <div class="kpi-value tabular-nums" style="font-size:22px;margin-top:4px;">${escapeHtml(value)}</div>
+      ${detail ? `<div class="text-muted" style="font-size:14px;margin-top:4px;">${escapeHtml(detail)}</div>` : ""}
     </div>`;
 }
 
@@ -491,7 +1110,7 @@ function createFormFieldHtml({ labelHtml, inputHtml, helper = "" }) {
 function createFormGroupHtml({ title, bodyHtml }) {
   return `
     <fieldset class="form-group">
-      <legend class="form-group-title">${escapeHtml(title)}</legend>
+      <legend class="form-group-title" style="padding:0 6px;">${escapeHtml(title)}</legend>
       ${bodyHtml}
     </fieldset>`;
 }
@@ -499,8 +1118,8 @@ function createFormGroupHtml({ title, bodyHtml }) {
 function createEmptyStateHtml({ title, message, actionHtml = "" }) {
   return `
     <div class="empty-state">
-      <p style="font-size:15px;font-weight:700;color:var(--text);">${escapeHtml(title)}</p>
-      <p style="max-width:480px;font-size:13px;color:var(--text-2);">${escapeHtml(message)}</p>
+      <p style="font-size:17px;font-weight:700;color:var(--text);">${escapeHtml(title)}</p>
+      <p style="max-width:480px;font-size:16px;color:var(--text-2);">${escapeHtml(message)}</p>
       ${actionHtml}
     </div>`;
 }
@@ -522,40 +1141,44 @@ function createScenarioCardHtml({ title, desc, attrName, attrVal, active = false
   return `
     <button type="button" class="scenario-card ${active ? "active" : ""}" ${attrName}="${escapeHtml(attrVal)}" aria-pressed="${active}">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;">
-        <strong style="font-size:13px;color:var(--text);">${escapeHtml(title)}</strong>
+        <strong style="font-size:15px;color:var(--text);">${escapeHtml(title)}</strong>
         ${active ? `<span aria-hidden="true" style="color:var(--actual);font-weight:800;">&#10003;</span>` : ""}
       </div>
-      ${desc ? `<span style="font-size:13px;color:var(--text-2);margin-top:6px;">${escapeHtml(desc)}</span>` : ""}
+      ${desc ? `<span style="font-size:14px;color:var(--text-2);margin-top:6px;">${escapeHtml(desc)}</span>` : ""}
       ${tag ? `<div style="margin-top:8px;">${tag}</div>` : ""}
     </button>`;
 }
 
 function createProvenanceFooterHtml({
-  dataset = "UCI / UKPN London Smart Meter Trial (180 households, 1,576,800 hourly readings)",
-  windowText = "Train Jan-Oct 2013; held-out test Nov-Dec 2013",
-  modelText = "Day-ahead LightGBM (lags >= 24h)",
-  calibrationText = "October hourly residual calibration",
+  dataset = "UKPN / UCI London Smart Meter Trial (180 homes, 1,576,800 hourly readings)",
+  windowText = "Train Jan–Oct 2013; test period Nov–Dec 2013",
+  modelText = "Next-day LightGBM forecast",
+  calibrationText = "October hourly adjustment",
 } = {}) {
+  const text = isSimpleMode()
+    ? `Source: 2013 London smart-meter trial (180 homes) · Test period: Nov–Dec 2013`
+    : `${dataset} · ${windowText} · ${modelText} · ${calibrationText}`;
   return `
     <footer class="provenance-footer no-print">
-      <span><strong>Provenance:</strong> ${escapeHtml(dataset)} &middot; ${escapeHtml(windowText)} &middot; ${escapeHtml(modelText)} &middot; ${escapeHtml(calibrationText)}</span>
+      <span><strong>${isSimpleMode() ? "Data source" : "Provenance"}:</strong> ${escapeHtml(text)}</span>
     </footer>`;
 }
 
-function showLoading(container, message = "Loading PeakSignal telemetry...") {
-  container.innerHTML = `<div class="state-card"><div class="spinner" aria-hidden="true"></div><p class="text-muted" style="font-size:14px;font-weight:500;">${escapeHtml(message)}</p></div>`;
+function showLoading(container, message = "Loading your home electricity numbers...") {
+  container.innerHTML = `<div class="state-card"><div class="spinner" aria-hidden="true"></div><p class="text-muted" style="font-size:16px;font-weight:500;">${escapeHtml(message)}</p></div>`;
 }
 
 function showError(container, message, onRetry) {
   const retryId = `retry-btn-${Date.now()}`;
+  const friendly = formatFriendlyError(message);
   container.innerHTML = `
     <div class="state-card error">
       <div style="color:var(--poor);">${getIconSvg("alert")}</div>
       <div>
-        <p style="font-size:15px;font-weight:700;color:var(--text);">Telemetry request failed</p>
-        <p class="text-muted" style="max-width:520px;font-size:13px;margin-top:4px;">${escapeHtml(message)}</p>
+        <p style="font-size:17px;font-weight:700;color:var(--text);">Could not load this screen</p>
+        <p class="text-muted" style="max-width:520px;font-size:16px;margin-top:4px;">${escapeHtml(friendly)}</p>
       </div>
-      ${onRetry ? `<button type="button" id="${retryId}" class="btn btn-secondary btn-sm">Retry request</button>` : ""}
+      ${onRetry ? `<button type="button" id="${retryId}" class="btn btn-secondary">Try again</button>` : ""}
     </div>`;
   if (onRetry) {
     const btn = document.getElementById(retryId);
@@ -565,9 +1188,9 @@ function showError(container, message, onRetry) {
 
 function classifyDemand(kwh, elevatedThreshold = 0.65, criticalThreshold = 0.85) {
   const t = typeof getClarityTokens === "function" ? getClarityTokens() : {};
-  if (kwh >= criticalThreshold) return { label: "Critical", status: "Poor", color: t.poor || "", textClass: "text-red" };
-  if (kwh >= elevatedThreshold) return { label: "Elevated", status: "Watch", color: t.watch || "", textClass: "text-amber" };
-  return { label: "Normal", status: "Good", color: t.good || "", textClass: "text-green" };
+  if (kwh >= criticalThreshold) return { label: "Very busy", detailedLabel: "Critical", status: "Poor", color: t.poor || "", textClass: "text-red" };
+  if (kwh >= elevatedThreshold) return { label: "Busy", detailedLabel: "Elevated", status: "Watch", color: t.watch || "", textClass: "text-amber" };
+  return { label: "Normal", detailedLabel: "Normal", status: "Good", color: t.good || "", textClass: "text-green" };
 }
 
 function downloadCsv(filename, rows) {
