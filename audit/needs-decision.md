@@ -21,3 +21,23 @@ Recorded per Rules & Section D during Phase 0. No backend, database, or model fi
    - `playwright` (Python/Node) and `axe-core` npm packages are not installed in this environment. Automated visual/DOM/contrast/interaction QA uses `chrome.exe --headless=new` + Chrome DevTools / Node computed-style & WCAG audit + Python `Pillow` (`PIL`) grayscale, deuteranopia, and protanopia filters.
 5. **Active Local Backend Note:**
    - Port `8000` is currently running the root SQLite `main.py` (`database_connected` is absent in `/api/status`), whereas `common.js` currently reads `health.database_connected ? "Connected (MySQL 8)" : "Degraded"`. Keep backend untouched; handle `health.status === "healthy"` cleanly in `common.js` if `database_connected` is undefined, or note cleanly in telemetry popover.
+
+---
+
+## 3. Addendum v3 Decisions, Fallback Rules & Gaps (Non-Technical Manager Spec)
+
+1. **Assumed Shared Status Rule Thresholds (`< 80%` / `80–100%` / `> 100%`) — *Assumed thresholds, please confirm*:**
+   - Addendum v3 overrides the earlier `70% / 85%` capacity rule with a single shared threshold function `evaluateCapacityStatus(peak, limit)` used on Home, My Homes, What If?, and Reports:
+     - **OK:** `utilisation < 80%`
+     - **Getting close:** `80% <= utilisation <= 100%` (e.g., `88.0%` of `50 kW` = `Getting close`, `6.0 kW` spare)
+     - **Over limit:** `utilisation > 100%`
+2. **24-Hour Strip Forecast Data Gap (Section 5 Fallback + Demo-Data Honesty):**
+   - `/analytics/overview` provides held-out December 2013 slices ending `2013-12-31 23:00` plus the 180-household 24-hour distribution (`hourly_distribution`), not real-time live "tomorrow" hours. Per Addendum v3 fallback & Demo-Data Honesty, Home displays the latest available 24-hour forecast slice (`2013-12-31`) labelled honestly as `"Showing the forecast for 2013-12-31"` alongside the persistent banner `"Demo data: December 2013 test period"`, classifying each hour into `Quiet / Normal / Busy / Very busy` using quartiles computed directly from that 24-hour slice.
+   - Note also: portfolio peak (`43.98 kW` / `50.0 kW` limit) is supplied by `/api/portfolio/capacity` as an aggregate coincident peak across the 60 homes (no hourly time-of-day array for the 60-home subset exists on `/api/portfolio/capacity` — logged as a backend gap if true 60-home hourly portfolio kW arrays are desired later).
+3. **Undo Limitation on Destructive Backend Deletes (Section 8):**
+   - Inspecting `main.py` (`DELETE /api/portfolios/{id}`, `DELETE /predictions/history/{id}`, `DELETE /predictions/history`, `DELETE /api/scenarios/history/{run_id}`): all four endpoints execute immediate irreversible SQL deletes with no soft-delete/restore API. Per Section 8 (*"do not fake undo: use the confirmation dialog and log the limitation"*), destructive deletions use plain-English modal confirmation dialogs explaining that deletion cannot be undone.
+   - By contrast, saving membership/name/limit edits (`PUT /api/portfolio/{id}`) IS reversible via the client caching the prior snapshot and re-calling `updatePortfolio`, so `My Homes` displays an authentic **>= 8-second Undo toast** on portfolio edits.
+4. **Unit Consistency (`kW` vs `kWh`) in Simple View (Section 6):**
+   - Backend API returns aggregate portfolio capacity/coincident peak in **kilowatts (`kW`)** while hourly meter readings, forecasts, scenarios, and peak-load thresholds return **kilowatt-hours (`kWh`)** (`1 kWh` in a 1-hour slot = `1 kW` average power). Rather than modifying API values, Simple view displays the existing numeric values with plain unit explanations on first use + `"What do kW and kWh mean?"` (speed vs. distance analogy), and logs this cross-endpoint unit mix here.
+5. **Browser Reference Study Fallback (Section 10):**
+   - `chrome_devtools` MCP (`DevToolsActivePort`) was unavailable on the desktop Chrome process; public reference UX pattern research was completed via web search and documented in `audit/reference-patterns.md`.
