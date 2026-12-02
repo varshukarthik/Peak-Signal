@@ -1,9 +1,10 @@
 /**
- * PeakSignal Exportable CSV & PDF Reports Page (Clarity Design System)
+ * PeakSignal Reports & Capacity Brief Page (Addendum v3 — Simple & Detailed)
  * Module: js/reports.js
  *
- * Compiles 5 downloadable CSV datasets and renders a printable Residential
- * Portfolio Capacity Planning Brief (Option C) with dynamic KPI summaries.
+ * Compiles 5 downloadable CSV datasets and renders a live, printable Residential
+ * Portfolio Capacity Planning Brief (Option C) using the shared capacity rule
+ * (<80% OK, 80-100% Getting close, >100% Over limit).
  * Zero hardcoded hex literals permitted in this file.
  */
 
@@ -15,9 +16,17 @@ const reportsState = {
   capacityReport: null,
 };
 
-async function loadReportsPage() {
+async function loadReportsPage(fromCreateAction = false) {
   const root = document.getElementById("page-root");
-  showLoading(root, "Compiling exportable datasets and portfolio capacity telemetry...");
+  if (!fromCreateAction) {
+    showLoading(root, "Compiling report summary and exportable datasets...");
+  } else {
+    const createBtn = document.getElementById("create-report-btn");
+    if (createBtn) {
+      createBtn.disabled = true;
+      createBtn.textContent = "Updating...";
+    }
+  }
   try {
     const [ov, mi, pl, hist, cap] = await Promise.all([
       getOverviewAnalytics(),
@@ -32,38 +41,50 @@ async function loadReportsPage() {
     reportsState.history = hist.records || [];
     reportsState.capacityReport = cap;
     renderReportsPage();
+    if (fromCreateAction) {
+      showActionConfirmation({
+        message: "Report summary updated and ready to print or save as PDF.",
+      });
+    }
   } catch (err) {
-    showError(root, extractApiError(err), loadReportsPage);
+    showError(root, extractApiError(err), () => loadReportsPage(false));
   }
 }
 
-function getUtilizationEvaluation(pct) {
-  if (pct > 85) return { status: "Poor", barVar: "var(--poor)", note: "Above 85% critical band" };
-  if (pct >= 70) return { status: "Watch", barVar: "var(--watch)", note: "70-85% watch band" };
-  return { status: "Good", barVar: "var(--good)", note: "Below 70% healthy band" };
+function getUtilizationEvaluation(peakKw, limitKw) {
+  return evaluateCapacityStatus(peakKw, limitKw);
+}
+
+function formatPlainTariff(tariff) {
+  const s = String(tariff || "");
+  if (/tou|time/i.test(s)) return "Time-based rate";
+  if (/flat|std|standard/i.test(s)) return "Standard rate";
+  return s || "-";
 }
 
 function computeReportInsightTiles() {
   const { overview, insights, peakLoad, history, capacityReport } = reportsState;
+  const simple = isSimpleMode();
   const tiles = [];
 
   if (capacityReport && capacityReport.portfolio) {
     const p = capacityReport.portfolio;
-    const utilPct = Number(p.utilization_pct);
-    const evalInfo = getUtilizationEvaluation(utilPct);
+    const peakKw = Number(p.coincident_peak_kw);
+    const limitKw = Number(p.allocated_capacity_kw);
+    const evalInfo = evaluateCapacityStatus(peakKw, limitKw);
     tiles.push(
       createInsightTileHtml({
-        label: "Portfolio coincident peak",
-        value: `${Number(p.coincident_peak_kw).toFixed(2)} kW`,
-        detail: `${p.monitored_households} households · ${evalInfo.status} (${utilPct.toFixed(1)}% of ${Number(p.allocated_capacity_kw).toFixed(0)} kW)`,
+        label: simple ? "Highest group use" : "Portfolio coincident peak",
+        value: `${peakKw.toFixed(2)} kW`,
+        detail: `${p.monitored_households} ${simple ? "homes" : "households"} · ${evalInfo.label} (${evalInfo.pct.toFixed(1)}% of ${limitKw.toFixed(0)} kW)`,
       })
     );
   } else if (overview && overview.kpis) {
     tiles.push(
       createInsightTileHtml({
-        label: "Dataset baseline mean",
+        label: simple ? "Average hourly use" : "Dataset baseline mean",
         value: `${Number(overview.kpis.dataset_mean_kwh).toFixed(4)} kWh`,
-        detail: `${Number(overview.kpis.dataset_households).toLocaleString()} monitored households`,
+        detail: `${Number(overview.kpis.dataset_households).toLocaleString()} monitored homes`,
       })
     );
   }
@@ -76,7 +97,7 @@ function computeReportInsightTiles() {
       const ratio = Number(peakPt.mean_kwh) / Math.max(0.001, Number(lowPt.mean_kwh));
       tiles.push(
         createInsightTileHtml({
-          label: "Diurnal peak vs. overnight low",
+          label: simple ? "Busiest vs. quietest hour" : "Diurnal peak vs. overnight low",
           value: `${Number(peakPt.mean_kwh).toFixed(3)} kWh`,
           detail: `Peaks at ${peakPt.label} (${ratio.toFixed(1)}x the ${lowPt.label} low of ${Number(lowPt.mean_kwh).toFixed(3)} kWh)`,
         })
@@ -94,9 +115,11 @@ function computeReportInsightTiles() {
     const testMae = Number(bestTest.house_mae ?? bestTest.mae);
     tiles.push(
       createInsightTileHtml({
-        label: "Best held-out peak WAPE",
+        label: simple ? "Average forecast error" : "Best held-out peak WAPE",
         value: `${Number(bestTest.peak_wape).toFixed(2)}%`,
-        detail: `${bestTest.model} · R2 ${testR2.toFixed(3)} · MAE ${testMae.toFixed(4)} kWh`,
+        detail: simple
+          ? `${bestTest.model} · average gap ${testMae.toFixed(4)} kWh`
+          : `${bestTest.model} · R2 ${testR2.toFixed(3)} · MAE ${testMae.toFixed(4)} kWh`,
       })
     );
   }
@@ -106,17 +129,195 @@ function computeReportInsightTiles() {
   const elevCount = Number(plSummary.elevated_days_count || 0);
   tiles.push(
     createInsightTileHtml({
-      label: "Audit log & peak stress days",
+      label: simple ? "Saved forecasts & busy days" : "Audit log & peak stress days",
       value: `${history.length.toLocaleString()} forecasts`,
-      detail: `${critCount} critical & ${elevCount} elevated evening-peak days in 2013`,
+      detail: simple
+        ? `${critCount} very busy & ${elevCount} busy evenings in 2013`
+        : `${critCount} critical & ${elevCount} elevated evening-peak days in 2013`,
     })
   );
 
   return tiles.join("");
 }
 
+function buildFallbackMeetingVerdictHtml() {
+  const { overview, history } = reportsState;
+  const kpis = (overview && overview.kpis) || {};
+  const homes = Number(kpis.dataset_households || 60);
+  const meanKwh = Number(kpis.dataset_mean_kwh || 0);
+  return `
+    <section class="verdict-card print-card" aria-label="Meeting preview">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;">
+        <div style="flex:1;min-width:260px;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px;">
+            ${createStatusBadge("Neutral", "Preview ready")}
+          </div>
+          <p class="verdict-sentence">
+            Summary compiled for <span class="tabular-nums">${homes.toLocaleString()}</span> monitored homes (average hourly use <span class="tabular-nums">${meanKwh.toFixed(3)}</span> kWh, <span class="tabular-nums">${history.length.toLocaleString()}</span> saved forecasts).
+          </p>
+        </div>
+      </div>
+    </section>`;
+}
+
+function buildCapacityBriefHtml(cap) {
+  const simple = isSimpleMode();
+  const p = cap.portfolio;
+  const homes = Number(p.monitored_households || 0);
+  const peakKw = Number(p.coincident_peak_kw || 0);
+  const limitKw = Number(p.allocated_capacity_kw || 50);
+  const utilEval = evaluateCapacityStatus(peakKw, limitKw);
+  const fillPct = Math.min(Math.max(utilEval.pct, 0), 100);
+  const badgeText = simple ? utilEval.simpleBadge : utilEval.detailedBadge;
+  const spareAbs = Math.abs(utilEval.spare).toFixed(1);
+  const spareDetail =
+    utilEval.spare >= 0
+      ? `${utilEval.label} — ${spareAbs} kW spare`
+      : `${utilEval.label} — ${spareAbs} kW over limit`;
+
+  const verdictHtml = `
+    <div class="verdict-card" style="margin-bottom:16px;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px;">
+        ${createStatusBadge(utilEval.status, badgeText)}
+        <span class="text-muted tabular-nums" style="font-size:15px;font-weight:600;">${utilEval.pct.toFixed(0)}% of limit used (${escapeHtml(utilEval.ruleText)})</span>
+      </div>
+      <p class="verdict-sentence">
+        Your <span class="tabular-nums">${homes.toLocaleString()}</span> homes use up to <span class="tabular-nums">${peakKw.toFixed(1)}</span> kilowatts (kW) out of <span class="tabular-nums">${limitKw.toFixed(0)}</span> kilowatts (kW) (${escapeHtml(spareDetail)}).
+      </p>
+    </div>`;
+
+  // Simple mode keeps <= 6 headline bold numbers visible without expanding; Detailed shows all 6 capacity tiles.
+  const headlineTilesHtml = simple
+    ? `
+      <div class="grid-4" style="margin-bottom:14px;">
+        <div class="soft-tile"><span class="text-muted" style="font-size:13px;">Homes in group</span><p class="font-display tabular-nums" style="font-size:20px;font-weight:800;margin-top:4px;">${homes.toLocaleString()}</p></div>
+        <div class="soft-tile"><span class="text-muted" style="font-size:13px;">Highest group use</span><p class="font-display tabular-nums text-actual" style="font-size:20px;font-weight:800;margin-top:4px;">${peakKw.toFixed(1)} kW</p></div>
+        <div class="soft-tile"><span class="text-muted" style="font-size:13px;">Power limit</span><p class="font-display tabular-nums" style="font-size:20px;font-weight:800;margin-top:4px;">${limitKw.toFixed(0)} kW</p></div>
+        <div class="soft-tile"><span class="text-muted" style="font-size:13px;">Spare capacity</span><p class="font-display tabular-nums" style="font-size:20px;font-weight:800;margin-top:4px;">${utilEval.spare >= 0 ? utilEval.spare.toFixed(1) : "-" + spareAbs} kW</p></div>
+      </div>`
+    : `
+      <div class="grid-6" style="margin-bottom:14px;">
+        <div class="soft-tile"><span class="text-muted" style="font-size:13px;">Meters ${createGlossaryTip("MAC")}</span><p class="font-display tabular-nums" style="font-size:18px;font-weight:800;margin-top:4px;">${homes.toLocaleString()}</p></div>
+        <div class="soft-tile"><span class="text-muted" style="font-size:13px;">Allocated</span><p class="font-display tabular-nums" style="font-size:18px;font-weight:800;margin-top:4px;">${limitKw.toFixed(1)} kW</p></div>
+        <div class="soft-tile"><span class="text-muted" style="font-size:13px;">Coincident peak ${createGlossaryTip("coincident peak")}</span><p class="font-display tabular-nums text-actual" style="font-size:18px;font-weight:800;margin-top:4px;">${peakKw.toFixed(2)} kW</p></div>
+        <div class="soft-tile"><span class="text-muted" style="font-size:13px;">Headroom ${createGlossaryTip("headroom")}</span><p class="font-display tabular-nums" style="font-size:18px;font-weight:800;margin-top:4px;">${Number(p.headroom_kw).toFixed(2)} kW</p></div>
+        <div class="soft-tile"><span class="text-muted" style="font-size:13px;">Utilisation</span><p class="font-display tabular-nums" style="font-size:18px;font-weight:800;margin-top:4px;">${utilEval.pct.toFixed(1)}%</p></div>
+        <div class="soft-tile"><span class="text-muted" style="font-size:13px;">Coverage</span><p class="font-display tabular-nums" style="font-size:18px;font-weight:800;margin-top:4px;">${Number(p.coverage_pct).toFixed(1)}%</p></div>
+      </div>`;
+
+  const contribs = (cap.peak_analysis && (cap.peak_analysis.contributors || cap.peak_analysis.top_contributors)) || [];
+  const visibleContribs = simple ? contribs.slice(0, 6) : contribs;
+
+  const trs = visibleContribs.length
+    ? visibleContribs
+        .map(
+          (c) => `
+      <tr>
+        <td class="tabular-nums">${Number(c.rank)}</td>
+        <td class="mono-id" style="font-weight:700;">${escapeHtml(c.household_id)}</td>
+        <td>${escapeHtml(c.acorn_group || "-")}</td>
+        <td>${escapeHtml(simple ? formatPlainTariff(c.tariff) : (c.tariff || "-"))}</td>
+        <td class="num tabular-nums">${Number(c.peak_draw_kw).toFixed(3)} kW</td>
+        <td class="num tabular-nums">${Number(c.portfolio_peak_share_pct).toFixed(2)}%</td>
+      </tr>`
+        )
+        .join("")
+    : `<tr><td colspan="6" style="padding:0;border:0;">${createEmptyStateHtml({
+        title: simple ? "No home readings available" : "No household peak contributors available",
+        message: simple
+          ? "Open My Homes and select at least one home to see which homes use the most power."
+          : "Select or activate a household portfolio to inspect top coincident peak contributors.",
+        actionHtml: `<a href="portfolio.html" class="btn btn-secondary btn-sm">Open My Homes</a>`,
+      })}</td></tr>`;
+
+  const recentScenarios = cap.recent_scenarios || [];
+  const scenariosHtml = recentScenarios.length
+    ? `
+      <div style="margin-top:16px;">
+        <p style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:8px;">${simple ? `Recent saved what-if plans (${recentScenarios.length})` : `Recent logged scenario runs (${recentScenarios.length})`}</p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <caption>${simple ? "Recent saved what-if plans included in this meeting report" : "Recent logged counterfactual and manual scenario runs"}</caption>
+            <thead>
+              <tr>
+                <th scope="col">${simple ? "Plan name" : "Scenario"}</th>
+                <th scope="col">${simple ? "Category" : "Type"}</th>
+                <th scope="col" class="num">${simple ? "Normal use" : "Baseline"}</th>
+                <th scope="col" class="num">${simple ? "What-if use" : "Scenario"}</th>
+                <th scope="col" class="num">${simple ? "Change" : "Delta"}</th>
+                <th scope="col">${simple ? "How calculated" : "Basis"}</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${recentScenarios
+                .map(
+                  (s) => `
+                <tr>
+                  <td><strong>${escapeHtml(s.name)}</strong></td>
+                  <td>${escapeHtml(s.type)}</td>
+                  <td class="num tabular-nums">${Number(s.baseline_kwh).toFixed(3)} kWh</td>
+                  <td class="num tabular-nums">${Number(s.scenario_kwh).toFixed(3)} kWh</td>
+                  <td class="num tabular-nums">${Number(s.delta_pct) >= 0 ? "+" : ""}${Number(s.delta_pct).toFixed(1)}%</td>
+                  <td>${s.is_illustrative ? (simple ? "Rule of thumb (manual)" : "Manual adjustment (not ML)") : (simple ? "Computer model" : "ML counterfactual")}</td>
+                </tr>`
+                )
+                .join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>`
+    : "";
+
+  const methodologyNote =
+    !simple && cap.methodology
+      ? `<div class="alert-banner alert-info" style="margin-top:14px;">
+          ${getIconSvg("info")}
+          <span><strong>Methodology:</strong> ${escapeHtml(cap.methodology.coincident_aggregation || "")}. ${escapeHtml(cap.methodology.interval || "")}.</span>
+        </div>`
+      : "";
+
+  return createCardHtml({
+    title: simple ? "Meeting preview: Group capacity summary" : "Residential portfolio capacity planning report",
+    subtitle: simple
+      ? `Live summary for "${escapeHtml(p.portfolio_name)}" &middot; Updated <span class="mono-ts">${escapeHtml(cap.generated_at)}</span>`
+      : `Decision-support brief for "${escapeHtml(p.portfolio_name)}" &middot; Generated <span class="mono-ts">${escapeHtml(cap.generated_at)}</span>`,
+    icon: "gauge",
+    primary: true,
+    actionHtml: createStatusBadge(utilEval.status, badgeText),
+    bodyHtml: `
+      ${verdictHtml}
+      ${headlineTilesHtml}
+      <div style="margin-bottom:16px;">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:13px;color:var(--text-2);margin-bottom:6px;">
+          <span>Limit rule: OK under 80% &middot; Getting close 80–100% &middot; Over limit over 100%</span>
+          <strong class="tabular-nums">${utilEval.pct.toFixed(1)}% of ${limitKw.toFixed(0)} kW (${escapeHtml(utilEval.label)})</strong>
+        </div>
+        <div class="progress-track"><div class="progress-fill" style="width:${fillPct}%;background:${utilEval.barVar};"></div></div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <caption>${simple ? `Top ${visibleContribs.length} homes using the most power during evening peak hours` : "Top household contributors to coincident portfolio peak demand"}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Rank</th>
+              <th scope="col">${simple ? "Meter ID" : `Household ID ${createGlossaryTip("MAC")}`}</th>
+              <th scope="col">${simple ? "Household group" : `ACORN ${createGlossaryTip("ACORN")}`}</th>
+              <th scope="col">${simple ? "Electricity rate" : `Tariff ${createGlossaryTip("ToU")}`}</th>
+              <th scope="col" class="num">${simple ? "Peak use (kW)" : "Peak draw"}</th>
+              <th scope="col" class="num">${simple ? "Share of total" : "Peak share"}</th>
+            </tr>
+          </thead>
+          <tbody>${trs}</tbody>
+        </table>
+      </div>
+      ${scenariosHtml}
+      ${methodologyNote}`,
+  });
+}
+
 function renderReportsPage() {
   const root = document.getElementById("page-root");
+  const simple = isSimpleMode();
   const { overview, insights, peakLoad, history, capacityReport } = reportsState;
 
   const evalCount =
@@ -129,41 +330,51 @@ function renderReportsPage() {
     {
       key: "capacity",
       idx: "01",
-      title: "Residential portfolio capacity plan",
-      count: capacityReport ? `${capacityReport.portfolio.monitored_households} households` : "Unavailable",
-      descHtml: `Active portfolio capacity allocation, ${createGlossaryTip("coincident peak", "coincident peak demand")}, ${createGlossaryTip("headroom", "headroom")}, and top household contributors.`,
+      title: simple ? "Group power limit & top homes" : "Residential portfolio capacity plan",
+      count: capacityReport ? `${capacityReport.portfolio.monitored_households} ${simple ? "homes" : "households"}` : "Unavailable",
+      descHtml: simple
+        ? "Your active homes, power limit in kilowatts (kW), spare capacity, and highest-use Meter IDs."
+        : `Active portfolio capacity allocation, ${createGlossaryTip("coincident peak", "coincident peak demand")}, ${createGlossaryTip("headroom", "headroom")}, and top household contributors.`,
       disabled: !capacityReport,
     },
     {
       key: "history",
       idx: "02",
-      title: "Prediction audit log",
+      title: simple ? "Saved forecast log" : "Prediction audit log",
       count: `${history.length.toLocaleString()} rows`,
-      descHtml: "Saved day-ahead forecasts, 14 causal inputs, hourly calibration offsets, and observed actual errors.",
+      descHtml: simple
+        ? "All saved forecasts, weather inputs, and real meter readings you entered."
+        : "Saved day-ahead forecasts, 14 causal inputs, hourly calibration offsets, and observed actual errors.",
       disabled: history.length === 0,
     },
     {
       key: "hourly",
       idx: "03",
-      title: "24-hour diurnal demand profile",
+      title: simple ? "24-hour daily usage summary" : "24-hour diurnal demand profile",
       count: `${hourlyCount} hours`,
-      descHtml: `Hourly mean, median, and peak electricity demand across ${Number((overview && overview.kpis && overview.kpis.dataset_households) || 180).toLocaleString()} households (2013).`,
+      descHtml: simple
+        ? `Average electricity use for each hour across ${Number((overview && overview.kpis && overview.kpis.dataset_households) || 180).toLocaleString()} homes in 2013.`
+        : `Hourly mean, median, and peak electricity demand across ${Number((overview && overview.kpis && overview.kpis.dataset_households) || 180).toLocaleString()} households (2013).`,
       disabled: hourlyCount === 0,
     },
     {
       key: "eval",
       idx: "04",
-      title: "Model evaluation benchmarks",
+      title: simple ? "Forecast accuracy benchmarks" : "Model evaluation benchmarks",
       count: `${evalCount} benchmark rows`,
-      descHtml: `October validation and Nov-Dec ${createGlossaryTip("held-out", "held-out test")} metrics including MAE, RMSE, R2, and ${createGlossaryTip("WAPE", "WAPE")}.`,
+      descHtml: simple
+        ? "Average forecast error and accuracy comparisons across the 2013 test period."
+        : `October validation and Nov-Dec ${createGlossaryTip("held-out", "held-out test")} metrics including MAE, RMSE, R2, and ${createGlossaryTip("WAPE", "WAPE")}.`,
       disabled: evalCount === 0,
     },
     {
       key: "peak",
       idx: "05",
-      title: "Recent evening peak stress report",
+      title: simple ? "Busy evening days report" : "Recent evening peak stress report",
       count: `${peakDaysCount} winter days`,
-      descHtml: "Daily evening peak (17:00-19:00) averages and threshold classifications (0.65 / 0.85 kWh).",
+      descHtml: simple
+        ? "Daily evening peak (5–7 pm) averages and whether days were normal, busy, or very busy."
+        : "Daily evening peak (17:00-19:00) averages and threshold classifications (0.65 / 0.85 kWh).",
       disabled: peakDaysCount === 0,
     },
   ];
@@ -185,32 +396,59 @@ function renderReportsPage() {
     )
     .join("");
 
+  const csvCardHtml = createCardHtml({
+    title: simple ? "Spreadsheet exports (CSV)" : "Exportable intelligence datasets",
+    subtitle: simple
+      ? "Download raw numbers in spreadsheet format for committee or analyst review"
+      : "Structured CSV exports computed from active portfolio telemetry and evaluation splits",
+    icon: "file",
+    bodyHtml: `<div class="divider-list" id="reports-export-list">${listHtml}</div>`,
+  });
+
+  const extraInsightsHtml = `<div class="grid-4 print-card">${computeReportInsightTiles()}</div>`;
+
   const kpis = (overview && overview.kpis) || {};
   const datasetText = kpis.dataset_households
     ? `UKPN / UCI London Smart Meter Trial (${Number(kpis.dataset_households).toLocaleString()} households, ${Number(kpis.dataset_rows).toLocaleString()} hourly readings)`
     : undefined;
 
+  const headerActions = `
+    <button type="button" id="create-report-btn" class="btn btn-primary no-print">Create report</button>
+    <button type="button" id="print-report-btn" class="btn btn-secondary no-print">Print or Save PDF</button>`;
+
   root.innerHTML = `
     <div class="page-stack">
-      <div class="hero-row no-print">
-        <div>
-          <h1 class="hero-title">Exportable reports &amp; capacity brief</h1>
-          <p class="hero-sub">Download verified CSV tables or print the residential portfolio capacity planning brief.</p>
-        </div>
-      </div>
+      ${buildPageHeaderHtml({ pageFile: "reports.html", actionHtml: headerActions })}
 
-      ${createCardHtml({
-        title: "Exportable intelligence datasets",
-        subtitle: "Structured CSV exports computed from active portfolio telemetry and evaluation splits",
-        icon: "file",
-        primary: true,
-        actionHtml: `<button type="button" id="print-report-btn" class="btn btn-primary btn-sm no-print">Print executive summary</button>`,
-        bodyHtml: `<div class="divider-list" id="reports-export-list">${listHtml}</div>`,
-      })}
+      ${capacityReport ? buildCapacityBriefHtml(capacityReport) : buildFallbackMeetingVerdictHtml()}
 
-      <div class="grid-4 print-card">${computeReportInsightTiles()}</div>
+      ${
+        simple
+          ? `<details class="help-card no-print" id="reports-csv-details">
+              <summary>
+                <span>More details: Extra CSV spreadsheet downloads (${rows.length} files)</span>
+                <span style="font-size:14px;font-weight:600;">Open / Close</span>
+              </summary>
+              <div style="padding-top:12px;">${csvCardHtml}</div>
+            </details>
+            <details class="help-card print-card" id="reports-extra-metrics">
+              <summary>
+                <span>More details: Trial accuracy &amp; peak day summary</span>
+                <span style="font-size:14px;font-weight:600;">Open / Close</span>
+              </summary>
+              <div style="padding-top:12px;">${extraInsightsHtml}</div>
+            </details>`
+          : `${extraInsightsHtml}
+             <details class="help-card no-print" id="reports-csv-details" open>
+               <summary>
+                 <span>More details: Extra CSV spreadsheet downloads (${rows.length} files)</span>
+                 <span style="font-size:14px;font-weight:600;">Open / Close</span>
+               </summary>
+               <div style="padding-top:12px;">${csvCardHtml}</div>
+             </details>`
+      }
 
-      ${capacityReport ? buildCapacityBriefHtml(capacityReport) : ""}
+      ${buildPageHelpDetailsHtml("reports.html")}
 
       ${createProvenanceFooterHtml({
         dataset: datasetText,
@@ -224,96 +462,11 @@ function renderReportsPage() {
   applyRolePermissions();
 }
 
-function buildCapacityBriefHtml(cap) {
-  const p = cap.portfolio;
-  const utilPct = Number(p.utilization_pct);
-  const utilEval = getUtilizationEvaluation(utilPct);
-  const fillPct = Math.min(Math.max(utilPct, 0), 100);
-  const contribs = (cap.peak_analysis && (cap.peak_analysis.contributors || cap.peak_analysis.top_contributors)) || [];
-
-  const trs = contribs.length
-    ? contribs
-        .map(
-          (c) => `
-      <tr>
-        <td class="tabular-nums">${Number(c.rank)}</td>
-        <td class="mono-id" style="font-weight:700;">${escapeHtml(c.household_id)}</td>
-        <td>${escapeHtml(c.acorn_group || "-")}</td>
-        <td>${escapeHtml(c.tariff || "-")}</td>
-        <td class="num tabular-nums">${Number(c.peak_draw_kw).toFixed(3)} kW</td>
-        <td class="num tabular-nums">${Number(c.portfolio_peak_share_pct).toFixed(2)}%</td>
-      </tr>`
-        )
-        .join("")
-    : `<tr><td colspan="6" style="padding:0;border:0;">${createEmptyStateHtml({
-        title: "No household peak contributors available",
-        message: "Select or activate a household portfolio to inspect top coincident peak contributors.",
-      })}</td></tr>`;
-
-  const recentScenarios = cap.recent_scenarios || [];
-  const scenariosHtml = recentScenarios.length
-    ? `
-      <div style="margin-top:16px;">
-        <p style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:8px;">Recent logged scenario runs (${recentScenarios.length})</p>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead><tr><th>Scenario</th><th>Type</th><th class="num">Baseline</th><th class="num">Scenario</th><th class="num">Delta</th><th>Basis</th></tr></thead>
-            <tbody>
-              ${recentScenarios
-                .map(
-                  (s) => `
-                <tr>
-                  <td><strong>${escapeHtml(s.name)}</strong></td>
-                  <td>${escapeHtml(s.type)}</td>
-                  <td class="num tabular-nums">${Number(s.baseline_kwh).toFixed(3)} kWh</td>
-                  <td class="num tabular-nums">${Number(s.scenario_kwh).toFixed(3)} kWh</td>
-                  <td class="num tabular-nums">${Number(s.delta_pct) >= 0 ? "+" : ""}${Number(s.delta_pct).toFixed(1)}%</td>
-                  <td>${s.is_illustrative ? "Manual adjustment (not ML)" : "ML counterfactual"}</td>
-                </tr>`
-                )
-                .join("")}
-            </tbody>
-          </table>
-        </div>
-      </div>`
-    : "";
-
-  return createCardHtml({
-    title: "Residential portfolio capacity planning report",
-    subtitle: `Decision-support brief for "${escapeHtml(p.portfolio_name)}" &middot; Generated <span class="mono-ts">${escapeHtml(cap.generated_at)}</span>`,
-    icon: "gauge",
-    actionHtml: createStatusBadge(utilEval.status, `${utilEval.status} (${utilPct.toFixed(1)}% used)`),
-    bodyHtml: `
-      <div class="grid-6" style="margin-bottom:14px;">
-        <div class="soft-tile"><span class="text-muted" style="font-size:13px;">Meters</span><p class="font-display tabular-nums" style="font-size:18px;font-weight:800;margin-top:4px;">${Number(p.monitored_households).toLocaleString()}</p></div>
-        <div class="soft-tile"><span class="text-muted" style="font-size:13px;">Allocated</span><p class="font-display tabular-nums" style="font-size:18px;font-weight:800;margin-top:4px;">${Number(p.allocated_capacity_kw).toFixed(1)} kW</p></div>
-        <div class="soft-tile"><span class="text-muted" style="font-size:13px;">Coincident peak</span><p class="font-display tabular-nums text-actual" style="font-size:18px;font-weight:800;margin-top:4px;">${Number(p.coincident_peak_kw).toFixed(2)} kW</p></div>
-        <div class="soft-tile"><span class="text-muted" style="font-size:13px;">Headroom</span><p class="font-display tabular-nums" style="font-size:18px;font-weight:800;margin-top:4px;">${Number(p.headroom_kw).toFixed(2)} kW</p></div>
-        <div class="soft-tile"><span class="text-muted" style="font-size:13px;">Utilisation</span><p class="font-display tabular-nums" style="font-size:18px;font-weight:800;margin-top:4px;">${utilPct.toFixed(1)}%</p></div>
-        <div class="soft-tile"><span class="text-muted" style="font-size:13px;">Coverage</span><p class="font-display tabular-nums" style="font-size:18px;font-weight:800;margin-top:4px;">${Number(p.coverage_pct).toFixed(1)}%</p></div>
-      </div>
-      <div style="margin-bottom:16px;">
-        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:13px;color:var(--text-2);margin-bottom:6px;">
-          <span>Capacity utilisation thresholds: &lt;70% good, 70-85% watch, &gt;85% poor</span>
-          <strong class="tabular-nums">${utilPct.toFixed(1)}% of ${Number(p.allocated_capacity_kw).toFixed(0)} kW (${escapeHtml(utilEval.note)})</strong>
-        </div>
-        <div class="progress-track"><div class="progress-fill" style="width:${fillPct}%;background:${utilEval.barVar};"></div></div>
-      </div>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead><tr><th>Rank</th><th>Household ID</th><th>ACORN</th><th>Tariff</th><th class="num">Peak draw</th><th class="num">Peak share</th></tr></thead>
-          <tbody>${trs}</tbody>
-        </table>
-      </div>
-      ${scenariosHtml}
-      ${cap.methodology ? `<div class="alert-banner alert-info" style="margin-top:14px;">
-        ${getIconSvg("info")}
-        <span><strong>Methodology:</strong> ${escapeHtml(cap.methodology.coincident_aggregation || "")}. ${escapeHtml(cap.methodology.interval || "")}.</span>
-      </div>` : ""}`,
-  });
-}
-
 function bindReportEvents() {
+  const createBtn = document.getElementById("create-report-btn");
+  if (createBtn) {
+    createBtn.addEventListener("click", () => loadReportsPage(true));
+  }
   const printBtn = document.getElementById("print-report-btn");
   if (printBtn) {
     printBtn.addEventListener("click", () => window.print());
@@ -379,6 +532,6 @@ function handleCsvExport(key) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  initAppShell(() => applyRolePermissions(), loadReportsPage);
-  loadReportsPage();
+  initAppShell(() => applyRolePermissions(), () => loadReportsPage(false));
+  loadReportsPage(false);
 });

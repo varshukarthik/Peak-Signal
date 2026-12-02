@@ -1,16 +1,32 @@
 /**
- * PeakSignal Model Insights & Benchmarks Page (Clarity UI)
+ * PeakSignal Model Insights & Benchmarks Page (Addendum v3 — Simple & Detailed Dual View)
  * Module: js/model-insights.js
  *
- * Displays chronological split metadata, validation and held-out test leaderboards,
- * MAE/RMSE/R2 comparison charts (--actual / --baseline), feature importances,
- * 24h seasonal residual calibration (--error-direction + UK peak band),
- * actual-vs-predicted scatter plot, and residual histogram via Chart.js.
+ * Simple mode leads with a plain verdict summary card explaining the unseen
+ * November-December 2013 test period and tucks deep technical leaderboards,
+ * MAE/RMSE/R2 charts, feature gains, and residual plots inside an expandable
+ * "More details: Technical benchmarks & error charts" panel.
+ * Detailed mode shows all technical benchmark tables and all 7 charts expanded.
+ * Every chart leads with its finding sentence, keeps .chart-caption, and offers
+ * a "Show as table" toggle (>=44px).
  *
  * Zero hardcoded hex literals; all colors read from CSS tokens via charts.js.
  */
 
-const insightsState = { data: null, charts: {} };
+const insightsState = {
+  data: null,
+  detailsOpen: false,
+  showTable: {
+    mae: false,
+    rmse: false,
+    r2: false,
+    feat: false,
+    corr: false,
+    scatter: false,
+    hist: false,
+  },
+  charts: {},
+};
 
 const miHorizontalLabelsPlugin = {
   id: "miHorizontalLabels",
@@ -21,7 +37,7 @@ const miHorizontalLabelsPlugin = {
     const vals = data.datasets[0]?.data || [];
     const t = getClarityTokens();
     ctx.save();
-    ctx.font = `600 12px ${t.fontSans}`;
+    ctx.font = `600 13px ${t.fontSans}`;
     ctx.fillStyle = t.text;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
@@ -56,7 +72,7 @@ const miHistZeroPlugin = {
         ctx.setLineDash([]);
       }
     }
-    ctx.font = `600 12px ${t.fontSans}`;
+    ctx.font = `600 13px ${t.fontSans}`;
     ctx.fillStyle = t.errorDirection;
     ctx.textBaseline = "top";
     ctx.textAlign = "left";
@@ -77,17 +93,19 @@ function shortModelLabel(name) {
 
 async function loadModelInsightsPage() {
   const root = document.getElementById("page-root");
-  showLoading(root, "Loading model benchmarks, feature importances & residuals...");
+  showLoading(root, isSimpleMode() ? "Checking forecast accuracy on unseen 2013 homes..." : "Loading model benchmarks, feature importances & residuals...");
   try {
     insightsState.data = await getModelInsights();
     renderModelInsightsPage();
   } catch (err) {
-    showError(root, extractApiError(err), loadModelInsightsPage);
+    showError(root, err, loadModelInsightsPage);
   }
 }
 
-function buildMetricCaption(rows, metricKey, label, lowerIsBetter = true) {
-  if (!rows || !rows.length) return `No ${label} validation records available.`;
+function buildMetricSummary(rows, metricKey, label, lowerIsBetter = true) {
+  if (!rows || !rows.length) {
+    return { finding: `No ${label} validation records available.`, caption: `No ${label} validation records available.` };
+  }
   const selected = rows.find((r) => r.model === "LightGBM") || rows[rows.length - 1];
   const naive = rows.find((r) => r.model.includes("Naive")) || rows[0];
   let best = rows[0];
@@ -98,32 +116,50 @@ function buildMetricCaption(rows, metricKey, label, lowerIsBetter = true) {
   const naiveVal = Number(naive[metricKey]);
   const pctDiff = ((naiveVal - selVal) / Math.max(0.0001, Math.abs(naiveVal))) * 100;
   if (lowerIsBetter) {
-    return `${best.model} achieves the lowest validation ${label} (${Number(best[metricKey]).toFixed(4)} kWh), ${Math.abs(pctDiff).toFixed(1)}% lower than ${naive.model} (${naiveVal.toFixed(4)} kWh).`;
+    return {
+      finding: `${best.model} has the lowest ${label} (${Number(best[metricKey]).toFixed(4)} kWh), beating ${naive.model}.`,
+      caption: `${best.model} achieves the lowest validation ${label} (${Number(best[metricKey]).toFixed(4)} kWh), ${Math.abs(pctDiff).toFixed(1)}% lower than ${naive.model} (${naiveVal.toFixed(4)} kWh).`,
+    };
   }
-  return `${best.model} achieves the highest validation ${label} (${Number(best[metricKey]).toFixed(4)}), improving on ${naive.model} (${naiveVal.toFixed(4)}).`;
+  return {
+    finding: `${best.model} achieves the highest ${label} (${Number(best[metricKey]).toFixed(4)}), beating ${naive.model}.`,
+    caption: `${best.model} achieves the highest validation ${label} (${Number(best[metricKey]).toFixed(4)}), improving on ${naive.model} (${naiveVal.toFixed(4)}).`,
+  };
 }
 
-function buildFeatureCaption(feats) {
-  if (!feats || !feats.length) return "No feature importance data available.";
+function buildFeatureSummary(feats) {
+  if (!feats || !feats.length) {
+    return { finding: "No feature importance data available.", caption: "No feature importance data available." };
+  }
   const top4Sum = feats.slice(0, 4).reduce((acc, f) => acc + Number(f.importance), 0);
   const totalSum = feats.reduce((acc, f) => acc + Number(f.importance), 0);
   const share = totalSum > 0 ? (top4Sum / totalSum) * 100 : 0;
-  return `Top driver is ${feats[0].feature} (${feats[0].importance} splits), followed by ${feats[1].feature} (${feats[1].importance}); top-4 lag and rolling features represent ${share.toFixed(1)}% of top-12 split gain.`;
+  return {
+    finding: `Top forecast driver is ${feats[0].feature}, with top-4 features supplying ${share.toFixed(1)}% of split gain.`,
+    caption: `Top driver is ${feats[0].feature} (${feats[0].importance} splits), followed by ${feats[1].feature} (${feats[1].importance}); top-4 lag and rolling features represent ${share.toFixed(1)}% of top-12 split gain.`,
+  };
 }
 
-function buildCorrectionCaption(curve) {
-  if (!curve || !curve.length) return "No hourly residual calibration data available.";
+function buildCorrectionSummary(curve) {
+  if (!curve || !curve.length) {
+    return { finding: "No hourly residual calibration data available.", caption: "No hourly residual calibration data available." };
+  }
   let maxPos = curve[0];
   let maxNeg = curve[0];
   curve.forEach((c) => {
     if (Number(c.correction_kwh) > Number(maxPos.correction_kwh)) maxPos = c;
     if (Number(c.correction_kwh) < Number(maxNeg.correction_kwh)) maxNeg = c;
   });
-  return `Largest upward correction is at ${maxPos.label} (+${Number(maxPos.correction_kwh).toFixed(4)} kWh) to counter winter evening under-forecasting, vs ${maxNeg.label} (${Number(maxNeg.correction_kwh).toFixed(4)} kWh) overnight.`;
+  return {
+    finding: `Largest upward offset (+${Number(maxPos.correction_kwh).toFixed(4)} kWh) occurs at ${maxPos.label} to fix evening under-forecasting.`,
+    caption: `Largest upward correction is at ${maxPos.label} (+${Number(maxPos.correction_kwh).toFixed(4)} kWh) to counter winter evening under-forecasting, vs ${maxNeg.label} (${Number(maxNeg.correction_kwh).toFixed(4)} kWh) overnight.`,
+  };
 }
 
-function buildScatterCaption(sample) {
-  if (!sample || !sample.length) return "No test scatter sample available.";
+function buildScatterSummary(sample) {
+  if (!sample || !sample.length) {
+    return { finding: "No test scatter sample available.", caption: "No test scatter sample available." };
+  }
   let absSum = 0;
   let within025 = 0;
   sample.forEach((p) => {
@@ -133,11 +169,16 @@ function buildScatterCaption(sample) {
   });
   const mae = absSum / sample.length;
   const pctWithin = (within025 / sample.length) * 100;
-  return `Across ${sample.length} sampled held-out observations, sample MAE is ${mae.toFixed(3)} kWh and ${pctWithin.toFixed(1)}% of predictions stay within +/- 0.25 kWh of the 1:1 line.`;
+  return {
+    finding: `${pctWithin.toFixed(1)}% of sampled test predictions stay within +/- 0.25 kWh of actual use.`,
+    caption: `Across ${sample.length} sampled held-out observations, sample MAE is ${mae.toFixed(3)} kWh and ${pctWithin.toFixed(1)}% of predictions stay within +/- 0.25 kWh of the 1:1 line.`,
+  };
 }
 
-function buildHistogramCaption(bins) {
-  if (!bins || !bins.length) return "No residual histogram bins available.";
+function buildHistogramSummary(bins) {
+  if (!bins || !bins.length) {
+    return { finding: "No residual histogram bins available.", caption: "No residual histogram bins available." };
+  }
   let modal = bins[0];
   let underCount = 0;
   let overCount = 0;
@@ -148,12 +189,105 @@ function buildHistogramCaption(bins) {
   });
   const total = underCount + overCount;
   const underPct = total > 0 ? (underCount / total) * 100 : 0;
-  return `Modal residual bin is ${modal.bin} kWh (${modal.count} observations); ${overCount} errors are over-forecasts (< 0) and ${underCount} (${underPct.toFixed(1)}%) are under-forecasts (>= 0).`;
+  return {
+    finding: `Errors peak in the ${modal.bin} kWh bin (${modal.count} readings), centered near zero.`,
+    caption: `Modal residual bin is ${modal.bin} kWh (${modal.count} observations); ${overCount} errors are over-forecasts (< 0) and ${underCount} (${underPct.toFixed(1)}%) are under-forecasts (>= 0).`,
+  };
+}
+
+function buildMiAccessibleTableHtml(caption, headers, rowsHtml) {
+  const ths = headers
+    .map((h) => `<th scope="col" class="${h.num ? "num" : ""}">${escapeHtml(h.label)}</th>`)
+    .join("");
+  return `
+    <div class="table-wrap" style="max-height:300px;overflow-y:auto;">
+      <table class="data-table">
+        <caption>${escapeHtml(caption)}</caption>
+        <thead><tr>${ths}</tr></thead>
+        <tbody>${rowsHtml || `<tr><td colspan="${headers.length}" class="text-muted">No rows available.</td></tr>`}</tbody>
+      </table>
+    </div>`;
+}
+
+function buildMiChartCard({
+  key,
+  title,
+  subtitle,
+  summary,
+  canvasId,
+  chartBoxClass = "chart-box-md",
+  legendHtml = "",
+  tableCaption = "",
+  tableHeaders = [],
+  tableRowsHtml = "",
+  primary = false,
+}) {
+  const isTable = Boolean(insightsState.showTable[key]);
+  const toggleBtn = `<button type="button" class="btn btn-secondary btn-sm" data-mi-table-toggle="${escapeHtml(key)}" aria-pressed="${isTable}">${isTable ? "Show as chart" : "Show as table"}</button>`;
+  const visual = isTable
+    ? buildMiAccessibleTableHtml(tableCaption || title, tableHeaders, tableRowsHtml)
+    : `<div class="chart-box ${chartBoxClass}"><canvas id="${escapeHtml(canvasId)}" role="img" aria-label="${escapeHtml(String(title).replace(/<[^>]+>/g, ""))}" aria-describedby="${escapeHtml(canvasId)}-caption"></canvas></div>${legendHtml}`;
+
+  return createCardHtml({
+    title,
+    subtitle,
+    actionHtml: toggleBtn,
+    primary,
+    bodyHtml: `
+      <p class="chart-finding" style="font-size:15px;font-weight:600;color:var(--text);margin-bottom:10px;">${escapeHtml(summary.finding)}</p>
+      ${visual}
+      <p id="${escapeHtml(canvasId)}-caption" class="chart-caption">${escapeHtml(summary.caption)}</p>
+    `,
+  });
+}
+
+function buildSimpleVerdictCardHtml(d) {
+  const testRows = d.test_benchmark || [];
+  const valRows = d.validation_leaderboard || [];
+  const calRow = testRows.find((r) => r.model.includes("Calibration")) || testRows[testRows.length - 1];
+  const naiveTestRow = testRows.find((r) => r.model.includes("Naive")) || valRows.find((r) => r.model.includes("Naive")) || valRows[0];
+
+  const calPeakWapeSimple = calRow ? Number(calRow.peak_wape).toFixed(1) : "5.7";
+  const naivePeakWapeSimple = naiveTestRow ? Number(naiveTestRow.peak_wape).toFixed(1) : "9.0";
+  const testSamples = Number(d.splits?.test?.samples || 0).toLocaleString();
+
+  return `
+    <section class="verdict-card print-card" aria-label="Forecast accuracy verdict">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px;">
+        ${createStatusBadge("Good", "Tested on unseen homes")}
+        <span class="text-muted" style="font-size:15px;font-weight:600;">November–December 2013 unseen test period</span>
+      </div>
+      <p class="verdict-sentence">
+        How accurate was the computer forecast? Average evening error was <span class="tabular-nums">${escapeHtml(calPeakWapeSimple)}%</span> on unseen November–December 2013 homes — beating the simple last-week guess.
+      </p>
+      <p style="font-size:16px;color:var(--text-2);margin-top:10px;line-height:1.5;">
+        Unseen test period: The computer learned from January–October 2013, then predicted November–December 2013 without peeking.
+        All checks compare hourly kilowatt-hours (kWh) per home so your 50 kilowatts (kW) group limit stays safe.
+      </p>
+      <div class="grid-3" style="gap:14px;margin-top:16px;">
+        <div class="soft-tile">
+          <span class="text-muted" style="font-size:14px;font-weight:600;">Computer forecast error ${createGlossaryTip("WAPE")}</span>
+          <p class="kpi-value tabular-nums text-actual" style="font-size:28px;margin-top:6px;">${escapeHtml(calPeakWapeSimple)}%</p>
+          <p class="text-muted" style="font-size:14px;margin-top:4px;">Lower error is better during 5–7 pm.</p>
+        </div>
+        <div class="soft-tile">
+          <span class="text-muted" style="font-size:14px;font-weight:600;">Simple last-week guess</span>
+          <p class="kpi-value tabular-nums" style="font-size:28px;margin-top:6px;">${escapeHtml(naivePeakWapeSimple)}%</p>
+          <p class="text-muted" style="font-size:14px;margin-top:4px;">Copying the same hour seven days earlier.</p>
+        </div>
+        <div class="soft-tile">
+          <span class="text-muted" style="font-size:14px;font-weight:600;">Unseen hours checked</span>
+          <p class="kpi-value tabular-nums" style="font-size:28px;margin-top:6px;">${escapeHtml(testSamples)}</p>
+          <p class="text-muted" style="font-size:14px;margin-top:4px;">Real smart-meter hours from November–December 2013.</p>
+        </div>
+      </div>
+    </section>`;
 }
 
 function renderModelInsightsPage() {
   const root = document.getElementById("page-root");
   const d = insightsState.data;
+  const simple = isSimpleMode();
   const calRow = (d.test_benchmark || []).find((r) => r.model.includes("Calibration"));
   const calPeakWape = calRow ? `${Number(calRow.peak_wape).toFixed(2)}%` : "5.74%";
 
@@ -178,9 +312,28 @@ function renderModelInsightsPage() {
   ]);
 
   const feats = [...(d.feature_importance || [])].slice(0, 12);
+  const valRows = d.validation_leaderboard || [];
+  const corrCurve = d.hour_correction_curve || [];
+  const scatterSample = d.scatter_sample || [];
+  const histBins = d.residual_histogram || [];
 
-  root.innerHTML = `
-    <div class="page-stack">
+  const maeRowsHtml = valRows.map((r) => `<tr><td>${escapeHtml(r.model)}</td><td class="num tabular-nums">${Number(r.house_mae).toFixed(4)} kWh</td></tr>`).join("");
+  const rmseRowsHtml = valRows.map((r) => `<tr><td>${escapeHtml(r.model)}</td><td class="num tabular-nums">${Number(r.house_rmse).toFixed(4)} kWh</td></tr>`).join("");
+  const r2RowsHtml = valRows.map((r) => `<tr><td>${escapeHtml(r.model)}</td><td class="num tabular-nums">${Number(r.house_r2).toFixed(4)}</td></tr>`).join("");
+  const featRowsHtml = feats.map((f, idx) => `<tr><td class="tabular-nums">${idx + 1}</td><td>${escapeHtml(f.feature)}</td><td class="num tabular-nums">${Number(f.importance).toLocaleString()}</td></tr>`).join("");
+  const corrRowsHtml = corrCurve.map((c) => {
+    const val = Number(c.correction_kwh);
+    return `<tr><td>${escapeHtml(c.label)}</td><td class="num tabular-nums">${val >= 0 ? "+" : ""}${val.toFixed(4)} kWh</td><td>${val >= 0 ? "Under-forecast (+)" : "Over-forecast (-)"}</td></tr>`;
+  }).join("");
+  const scatterRowsHtml = scatterSample.slice(0, 100).map((p, idx) => {
+    const a = Number(p.actual);
+    const pr = Number(p.predicted);
+    return `<tr><td class="tabular-nums">${idx + 1}</td><td class="num tabular-nums">${a.toFixed(3)} kWh</td><td class="num tabular-nums">${pr.toFixed(3)} kWh</td><td class="num tabular-nums">${(a - pr) >= 0 ? "+" : ""}${(a - pr).toFixed(3)} kWh</td></tr>`;
+  }).join("");
+  const histRowsHtml = histBins.map((b) => `<tr><td>${escapeHtml(b.bin)}</td><td class="num tabular-nums">${Number(b.midpoint).toFixed(2)} kWh</td><td class="num tabular-nums">${Number(b.count).toLocaleString()}</td></tr>`).join("");
+
+  const technicalContentHtml = `
+    <div class="page-stack" style="${simple ? "margin-top:12px;" : ""}">
       ${buildSplitsCardHtml(d)}
       <div class="grid-2">
         ${buildLeaderboardCardHtml(
@@ -199,66 +352,110 @@ function renderModelInsightsPage() {
         )}
       </div>
       <div class="grid-3">
-        ${createChartCardHtml({
+        ${buildMiChartCard({
+          key: "mae",
           title: "Validation MAE",
           subtitle: "Lower is better (kWh)",
+          summary: buildMetricSummary(valRows, "house_mae", "MAE", true),
           canvasId: "mi-mae-chart",
-          chartBoxClass: "chart-box-md",
           legendHtml: valBarLegend,
-          caption: buildMetricCaption(d.validation_leaderboard, "house_mae", "MAE", true),
+          tableCaption: "Validation MAE by candidate model (kWh)",
+          tableHeaders: [{ label: "Model" }, { label: "Validation MAE (kWh)", num: true }],
+          tableRowsHtml: maeRowsHtml,
         })}
-        ${createChartCardHtml({
+        ${buildMiChartCard({
+          key: "rmse",
           title: "Validation RMSE",
           subtitle: "Lower is better (kWh)",
+          summary: buildMetricSummary(valRows, "house_rmse", "RMSE", true),
           canvasId: "mi-rmse-chart",
-          chartBoxClass: "chart-box-md",
           legendHtml: valBarLegend,
-          caption: buildMetricCaption(d.validation_leaderboard, "house_rmse", "RMSE", true),
+          tableCaption: "Validation RMSE by candidate model (kWh)",
+          tableHeaders: [{ label: "Model" }, { label: "Validation RMSE (kWh)", num: true }],
+          tableRowsHtml: rmseRowsHtml,
         })}
-        ${createChartCardHtml({
+        ${buildMiChartCard({
+          key: "r2",
           title: "Validation R-squared",
           subtitle: "Higher is better",
+          summary: buildMetricSummary(valRows, "house_r2", "R-squared", false),
           canvasId: "mi-r2-chart",
-          chartBoxClass: "chart-box-md",
           legendHtml: valBarLegend,
-          caption: buildMetricCaption(d.validation_leaderboard, "house_r2", "R-squared", false),
+          tableCaption: "Validation R-squared score by candidate model",
+          tableHeaders: [{ label: "Model" }, { label: "Validation R-squared", num: true }],
+          tableRowsHtml: r2RowsHtml,
         })}
       </div>
       <div class="grid-2">
-        ${createChartCardHtml({
+        ${buildMiChartCard({
+          key: "feat",
           title: "Top LightGBM feature importances",
           subtitle: `Split-gain counts across day-ahead features including >=24h ${createGlossaryTip("lag", "lag")} terms`,
+          summary: buildFeatureSummary(feats),
           canvasId: "mi-feat-chart",
+          chartBoxClass: "",
           legendHtml: featLegend,
-          caption: buildFeatureCaption(feats),
+          tableCaption: "Top 12 LightGBM day-ahead features by split gain",
+          tableHeaders: [{ label: "Rank" }, { label: "Feature" }, { label: "Split gain (count)", num: true }],
+          tableRowsHtml: featRowsHtml,
         })}
-        ${createChartCardHtml({
+        ${buildMiChartCard({
+          key: "corr",
           title: `24-hour seasonal residual ${createGlossaryTip("calibration", "calibration")}`,
           subtitle: "October mean residual adjustment (kWh) per UK hour",
+          summary: buildCorrectionSummary(corrCurve),
           canvasId: "mi-corr-chart",
+          chartBoxClass: "",
           legendHtml: corrLegend,
-          caption: buildCorrectionCaption(d.hour_correction_curve),
+          tableCaption: "24-hour October seasonal residual offset (kWh)",
+          tableHeaders: [{ label: "Hour" }, { label: "Residual offset (kWh)", num: true }, { label: "Direction" }],
+          tableRowsHtml: corrRowsHtml,
           primary: true,
         })}
       </div>
       <div class="grid-2">
-        ${createChartCardHtml({
+        ${buildMiChartCard({
+          key: "scatter",
           title: "Actual vs. predicted scatter (Nov-Dec test)",
           subtitle: "250 out-of-sample observations (MAC000010)",
+          summary: buildScatterSummary(scatterSample),
           canvasId: "mi-scatter-chart",
-          chartBoxClass: "chart-box-md",
           legendHtml: scatterLegend,
-          caption: buildScatterCaption(d.scatter_sample),
+          tableCaption: "Sampled held-out test actual vs predicted readings (first 100 shown)",
+          tableHeaders: [{ label: "#" }, { label: "Actual (kWh)", num: true }, { label: "Predicted (kWh)", num: true }, { label: "Error", num: true }],
+          tableRowsHtml: scatterRowsHtml,
         })}
-        ${createChartCardHtml({
+        ${buildMiChartCard({
+          key: "hist",
           title: "Residual error distribution",
           subtitle: "Actual minus Predicted centered near 0.00 kWh",
+          summary: buildHistogramSummary(histBins),
           canvasId: "mi-hist-chart",
-          chartBoxClass: "chart-box-md",
           legendHtml: histLegend,
-          caption: buildHistogramCaption(d.residual_histogram),
+          tableCaption: "Residual error distribution across held-out test bins",
+          tableHeaders: [{ label: "Bin (kWh)" }, { label: "Midpoint (kWh)", num: true }, { label: "Observations", num: true }],
+          tableRowsHtml: histRowsHtml,
         })}
       </div>
+    </div>`;
+
+  const mainSection = simple
+    ? `
+      ${buildSimpleVerdictCardHtml(d)}
+      <details class="help-card" id="mi-technical-details" ${insightsState.detailsOpen ? "open" : ""}>
+        <summary>
+          <span>More details: Technical benchmarks &amp; error charts</span>
+          <span style="font-size:14px;font-weight:600;">Open / Close</span>
+        </summary>
+        ${technicalContentHtml}
+      </details>`
+    : technicalContentHtml;
+
+  root.innerHTML = `
+    <div class="page-stack">
+      ${buildPageHeaderHtml({ pageFile: "model-insights.html" })}
+      ${mainSection}
+      ${buildPageHelpDetailsHtml("model-insights.html")}
       ${createProvenanceFooterHtml({
         dataset: "UKPN / UCI London Smart Meter Trial (180 households, 1,576,800 hourly readings)",
         windowText: "Train Jan-Sep 2013; validate Oct 2013; refit Jan-Oct; held-out test Nov-Dec 2013",
@@ -267,8 +464,32 @@ function renderModelInsightsPage() {
       })}
     </div>
   `;
+
+  bindModelInsightsEvents();
   renderModelCharts();
   applyRolePermissions();
+}
+
+function bindModelInsightsEvents() {
+  const detailsEl = document.getElementById("mi-technical-details");
+  if (detailsEl) {
+    detailsEl.addEventListener("toggle", () => {
+      insightsState.detailsOpen = detailsEl.open;
+      if (detailsEl.open) {
+        renderModelCharts();
+      }
+    });
+  }
+
+  document.querySelectorAll("button[data-mi-table-toggle]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.getAttribute("data-mi-table-toggle");
+      insightsState.showTable[key] = !insightsState.showTable[key];
+      const details = document.getElementById("mi-technical-details");
+      if (details) insightsState.detailsOpen = details.open;
+      renderModelInsightsPage();
+    });
+  });
 }
 
 function buildSplitsCardHtml(d) {
@@ -299,12 +520,31 @@ function buildLeaderboardCardHtml(title, subtitle, rows, highlightMatch, include
     title,
     subtitle,
     icon: "shield",
-    bodyHtml: `<div class="table-wrap"><table class="data-table"><thead><tr><th>Architecture</th><th class="num">MAE</th><th class="num">RMSE</th><th class="num">R&sup2;</th><th class="num">Group WAPE</th><th class="num">${peakWapeHeader}</th></tr></thead><tbody>${trs}</tbody></table></div>`,
+    bodyHtml: `
+      <div class="table-wrap">
+        <table class="data-table">
+          <caption>${escapeHtml(title)}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Architecture</th>
+              <th scope="col" class="num">MAE</th>
+              <th scope="col" class="num">RMSE</th>
+              <th scope="col" class="num">R&sup2;</th>
+              <th scope="col" class="num">Group WAPE</th>
+              <th scope="col" class="num">${peakWapeHeader}</th>
+            </tr>
+          </thead>
+          <tbody>${trs}</tbody>
+        </table>
+      </div>`,
   });
 }
 
 function makeMetricBar(id, rows, metricKey, yTitle, lowerIsBetter) {
-  if (insightsState.charts[id]) insightsState.charts[id].destroy();
+  if (insightsState.charts[id]) {
+    insightsState.charts[id].destroy();
+    delete insightsState.charts[id];
+  }
   const canvas = document.getElementById(id);
   if (!canvas || !rows || !rows.length) return;
   const t = getClarityTokens();
@@ -363,13 +603,16 @@ function renderModelCharts() {
   if (!d) return;
   const t = getClarityTokens();
 
-  makeMetricBar("mi-mae-chart", d.validation_leaderboard, "house_mae", "MAE (kWh)", true);
-  makeMetricBar("mi-rmse-chart", d.validation_leaderboard, "house_rmse", "RMSE (kWh)", true);
-  makeMetricBar("mi-r2-chart", d.validation_leaderboard, "house_r2", "R-squared (score)", false);
+  if (!insightsState.showTable.mae) makeMetricBar("mi-mae-chart", d.validation_leaderboard, "house_mae", "MAE (kWh)", true);
+  if (!insightsState.showTable.rmse) makeMetricBar("mi-rmse-chart", d.validation_leaderboard, "house_rmse", "RMSE (kWh)", true);
+  if (!insightsState.showTable.r2) makeMetricBar("mi-r2-chart", d.validation_leaderboard, "house_r2", "R-squared (score)", false);
 
-  if (insightsState.charts["mi-feat-chart"]) insightsState.charts["mi-feat-chart"].destroy();
+  if (insightsState.charts["mi-feat-chart"]) {
+    insightsState.charts["mi-feat-chart"].destroy();
+    delete insightsState.charts["mi-feat-chart"];
+  }
   const featCanvas = document.getElementById("mi-feat-chart");
-  if (featCanvas && d.feature_importance && d.feature_importance.length) {
+  if (!insightsState.showTable.feat && featCanvas && d.feature_importance && d.feature_importance.length) {
     const feats = [...d.feature_importance].slice(0, 12);
     const featVals = feats.map((f) => Number(f.importance));
     const maxImp = Math.max(...featVals);
@@ -404,9 +647,12 @@ function renderModelCharts() {
     });
   }
 
-  if (insightsState.charts["mi-corr-chart"]) insightsState.charts["mi-corr-chart"].destroy();
+  if (insightsState.charts["mi-corr-chart"]) {
+    insightsState.charts["mi-corr-chart"].destroy();
+    delete insightsState.charts["mi-corr-chart"];
+  }
   const corrCanvas = document.getElementById("mi-corr-chart");
-  if (corrCanvas && d.hour_correction_curve && d.hour_correction_curve.length) {
+  if (!insightsState.showTable.corr && corrCanvas && d.hour_correction_curve && d.hour_correction_curve.length) {
     const cVals = d.hour_correction_curve.map((c) => Number(c.correction_kwh));
     const minC = Math.min(...cVals);
     const maxC = Math.max(...cVals);
@@ -454,9 +700,12 @@ function renderModelCharts() {
     });
   }
 
-  if (insightsState.charts["mi-scatter-chart"]) insightsState.charts["mi-scatter-chart"].destroy();
+  if (insightsState.charts["mi-scatter-chart"]) {
+    insightsState.charts["mi-scatter-chart"].destroy();
+    delete insightsState.charts["mi-scatter-chart"];
+  }
   const scatterCanvas = document.getElementById("mi-scatter-chart");
-  if (scatterCanvas && d.scatter_sample && d.scatter_sample.length) {
+  if (!insightsState.showTable.scatter && scatterCanvas && d.scatter_sample && d.scatter_sample.length) {
     const pts = d.scatter_sample.map((p) => ({ x: Number(p.actual), y: Number(p.predicted) }));
     const maxAxis = Math.ceil(Math.max(...pts.map((p) => Math.max(p.x, p.y))) * 10) / 10;
     const scatterOpts = getBaseChartOptions({
@@ -495,9 +744,12 @@ function renderModelCharts() {
     });
   }
 
-  if (insightsState.charts["mi-hist-chart"]) insightsState.charts["mi-hist-chart"].destroy();
+  if (insightsState.charts["mi-hist-chart"]) {
+    insightsState.charts["mi-hist-chart"].destroy();
+    delete insightsState.charts["mi-hist-chart"];
+  }
   const histCanvas = document.getElementById("mi-hist-chart");
-  if (histCanvas && d.residual_histogram && d.residual_histogram.length) {
+  if (!insightsState.showTable.hist && histCanvas && d.residual_histogram && d.residual_histogram.length) {
     const bins = d.residual_histogram;
     let zeroIndex = bins.findIndex((b) => Number(b.midpoint) >= 0);
     if (zeroIndex > 0) zeroIndex -= 0.5;

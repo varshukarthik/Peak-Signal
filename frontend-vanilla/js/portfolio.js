@@ -1,10 +1,10 @@
 /**
- * PeakSignal Household Portfolio & Capacity Management Page (Clarity UI)
+ * PeakSignal Household Portfolio & Capacity Management Page (Addendum v3 — Manager & Detailed Dual View)
  * Module: js/portfolio.js
  *
- * Manages named residential portfolios (create, update, activate, delete),
- * allocated capacity limits (kW), multi-filter household selection, and
- * peak-hour contributor ranking. Zero hardcoded hex literals permitted.
+ * Manages named residential groups/portfolios (open, create, rename, update with real Undo,
+ * delete with confirmation), allocated capacity limits (kW), multi-filter home selection,
+ * and peak-hour contributor ranking. Zero hardcoded hex literals permitted.
  */
 
 const portfolioState = {
@@ -15,10 +15,12 @@ const portfolioState = {
   capacity: null,
   contributors: null,
   contributorsChart: null,
+  contributorsView: "chart",
   selectedIds: new Set(),
   editingId: null,
   name: "Default portfolio",
   capacityKw: 50.0,
+  capacityInput: "50",
   firstN: "60",
   search: "",
   acornFilter: "all",
@@ -27,15 +29,9 @@ const portfolioState = {
   errorMsg: null,
 };
 
-function getUtilizationStatus(pct) {
-  if (pct > 85) return { status: "Poor", barVar: "var(--poor)" };
-  if (pct >= 70) return { status: "Watch", barVar: "var(--watch)" };
-  return { status: "Good", barVar: "var(--good)" };
-}
-
-async function loadPortfolioPage() {
+async function loadPortfolioPage(opts = {}) {
   const root = document.getElementById("page-root");
-  showLoading(root, "Loading household portfolio and capacity telemetry...");
+  showLoading(root, tView("Loading your homes and group limit...", "Loading household portfolio and capacity telemetry..."));
   try {
     const [insights, portfolio, allPortfolios, available, capacity, contributors] = await Promise.all([
       getPortfolioInsights(),
@@ -53,8 +49,11 @@ async function loadPortfolioPage() {
     portfolioState.contributors = contributors;
     syncFormFromActivePortfolio(portfolio, available);
     renderPortfolioPage();
+    if (opts && opts.focusName) {
+      focusBuilderNameInput();
+    }
   } catch (err) {
-    showError(root, extractApiError(err), loadPortfolioPage);
+    showError(root, formatFriendlyError(err), loadPortfolioPage);
   }
 }
 
@@ -62,7 +61,9 @@ function syncFormFromActivePortfolio(portfolio, available) {
   if (portfolio && portfolio.configured && portfolio.household_ids) {
     portfolioState.editingId = portfolio.id;
     portfolioState.name = portfolio.portfolio_name;
-    portfolioState.capacityKw = Number(portfolio.allocated_capacity_kw || 50.0);
+    const capNum = Number(portfolio.allocated_capacity_kw || 50.0);
+    portfolioState.capacityKw = capNum;
+    portfolioState.capacityInput = Number.isInteger(capNum) ? String(capNum) : capNum.toFixed(1);
     portfolioState.selectedIds = new Set(portfolio.household_ids);
     portfolioState.firstN = String(portfolio.household_ids.length);
     localStorage.setItem("peaksignal_active_portfolio_id", String(portfolio.id));
@@ -71,57 +72,66 @@ function syncFormFromActivePortfolio(portfolio, available) {
     const initIds = available.slice(0, Math.min(60, available.length)).map((h) => h.household_id);
     portfolioState.selectedIds = new Set(initIds);
     portfolioState.firstN = String(initIds.length);
+    portfolioState.capacityKw = 50.0;
+    portfolioState.capacityInput = "50";
   }
+}
+
+function focusBuilderNameInput() {
+  const panel = document.getElementById("portfolio-builder-panel");
+  const input = document.getElementById("port-name-input");
+  if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (input) {
+    input.focus();
+    input.select();
+  }
+}
+
+function formatKwNumber(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return "0";
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }
 
 function renderPortfolioPage() {
   const root = document.getElementById("page-root");
   const { insights, portfolio, capacity, contributors } = portfolioState;
+  const simple = isSimpleMode();
   const monitored = portfolio && portfolio.configured ? portfolio.household_count : insights.total_available;
   const hhList = (portfolio && portfolio.household_ids) || [];
 
+  const headerActions = `
+    <a href="reports.html" class="btn btn-secondary">${simple ? "Reports" : "Capacity reports"}</a>
+    <a href="simulator.html" class="btn btn-primary">${simple ? "What If?" : "Scenario simulator"}</a>
+  `;
+
+  const secondaryKpisHtml = buildSecondaryKpisHtml(insights, capacity, monitored);
+  const monitoredGridHtml = buildMonitoredGridHtml(hhList);
+
   root.innerHTML = `
     <div class="page-stack">
-      <div class="hero-row">
-        <div>
-          <h1 class="hero-title">Household portfolio &amp; capacity</h1>
-          <p class="hero-sub">Configure monitored residential smart meters, review aggregate peak demand, and evaluate portfolio capacity limits.</p>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:10px;">
-          <a href="reports.html" class="btn btn-secondary">Capacity reports</a>
-          <a href="simulator.html" class="btn btn-primary">Scenario simulator</a>
-        </div>
-      </div>
+      ${buildPageHeaderHtml({ pageFile: "portfolio.html", actionHtml: headerActions })}
       ${capacity ? buildCapacityBanner(capacity) : ""}
-      <div class="grid-4">
-        ${createKpiCardHtml({
-          title: "Monitored households",
-          value: String(monitored),
-          unit: `/ ${insights.total_available}`,
-          subtitle: `${Number(insights.coverage_pct).toFixed(1)}% active coverage`,
-        })}
-        ${createKpiCardHtml({
-          title: "Est. aggregate peak (kWh in hour)",
-          value: Number(insights.est_aggregate_peak_kwh).toFixed(1),
-          unit: "kWh",
-          subtitle: "Expected 17:00-19:00 draw (1 kWh/h = 1 kW)",
-        })}
-        ${createKpiCardHtml({
-          title: "Per-household peak avg",
-          value: Number(insights.per_hh_peak_avg_kwh).toFixed(3),
-          unit: "kWh",
-          subtitle: "Mean 17:00-19:00 meter load",
-        })}
-        ${createKpiCardHtml({
-          title: "Per-household overall avg",
-          value: Number(insights.per_hh_daily_avg_kwh).toFixed(3),
-          unit: "kWh",
-          subtitle: "24-hour mean per household",
-        })}
-      </div>
-      ${buildConfigPanelHtml()}
+      ${
+        simple
+          ? `<details class="help-card" id="portfolio-more-details">
+               <summary><span>More details: Group summary numbers</span><span style="font-size:14px;font-weight:600;">Open / Close</span></summary>
+               <div style="margin-top:12px;">${secondaryKpisHtml}</div>
+             </details>`
+          : secondaryKpisHtml
+      }
+      ${buildSavedGroupsCardHtml()}
+      ${buildBuilderPanelHtml()}
       ${buildPeakContributorsSectionHtml(contributors)}
-      ${buildMonitoredGridHtml(hhList)}
+      ${
+        simple
+          ? `<details class="help-card" id="portfolio-monitored-details">
+               <summary><span>More details: Active Meter IDs (${hhList.length})</span><span style="font-size:14px;font-weight:600;">Open / Close</span></summary>
+               <div style="margin-top:12px;">${monitoredGridHtml}</div>
+             </details>`
+          : monitoredGridHtml
+      }
+      ${buildPageHelpDetailsHtml("portfolio.html")}
       ${createProvenanceFooterHtml({
         dataset: `UKPN / UCI London Smart Meter Trial (${insights.total_available} households, 1,576,800 hourly readings)`,
         windowText: "Train Jan-Oct 2013; held-out test Nov-Dec 2013",
@@ -133,48 +143,94 @@ function renderPortfolioPage() {
 
   bindPortfolioEvents();
   renderFilteredTableRows();
-  renderPeakContributorsChart(contributors);
+  if (portfolioState.contributorsView === "chart") {
+    renderPeakContributorsChart(contributors);
+  }
   applyRolePermissions();
 }
 
+function buildSecondaryKpisHtml(insights, capacity, monitored) {
+  const simple = isSimpleMode();
+  const capBreakdownHtml =
+    capacity && simple
+      ? `
+        <div class="grid-4" style="gap:12px;margin-bottom:14px;">
+          <div class="soft-tile">
+            <span class="text-muted" style="font-size:13px;font-weight:600;">Group limit</span>
+            <p class="kpi-value tabular-nums" style="font-size:22px;margin-top:4px;">${formatKwNumber(capacity.allocated_capacity_kw)} kW</p>
+          </div>
+          <div class="soft-tile">
+            <span class="text-muted" style="font-size:13px;font-weight:600;">Highest total use</span>
+            <p class="kpi-value tabular-nums" style="font-size:22px;margin-top:4px;">${Number(capacity.coincident_peak_kw).toFixed(2)} kW</p>
+          </div>
+          <div class="soft-tile">
+            <span class="text-muted" style="font-size:13px;font-weight:600;">Spare capacity</span>
+            <p class="kpi-value tabular-nums" style="font-size:22px;margin-top:4px;">${Number(capacity.headroom_kw) >= 0 ? "+" : ""}${Number(capacity.headroom_kw).toFixed(2)} kW</p>
+          </div>
+          <div class="soft-tile">
+            <span class="text-muted" style="font-size:13px;font-weight:600;">Limit used</span>
+            <p class="kpi-value tabular-nums" style="font-size:22px;margin-top:4px;">${Number(capacity.utilization_pct).toFixed(1)}%</p>
+          </div>
+        </div>`
+      : "";
+
+  return `
+    ${capBreakdownHtml}
+    <div class="grid-4">
+      ${createKpiCardHtml({
+        title: simple ? "Homes in group" : "Monitored households",
+        value: String(monitored),
+        unit: `/ ${insights.total_available}`,
+        subtitle: simple ? `${Number(insights.coverage_pct).toFixed(1)}% of trial homes` : `${Number(insights.coverage_pct).toFixed(1)}% active coverage`,
+      })}
+      ${createKpiCardHtml({
+        title: simple ? "Expected evening peak" : "Est. aggregate peak (kWh in hour)",
+        value: Number(insights.est_aggregate_peak_kwh).toFixed(1),
+        unit: simple ? "kilowatt-hours (kWh)" : "kWh",
+        subtitle: simple ? "Total group use between 5 and 7 pm" : "Expected 17:00-19:00 draw (1 kWh/h = 1 kW)",
+      })}
+      ${createKpiCardHtml({
+        title: simple ? "Evening average per home" : "Per-household peak avg",
+        value: Number(insights.per_hh_peak_avg_kwh).toFixed(3),
+        unit: "kWh",
+        subtitle: simple ? "Typical 5-7 pm use per home" : "Mean 17:00-19:00 meter load",
+      })}
+      ${createKpiCardHtml({
+        title: simple ? "24-hour average per home" : "Per-household overall avg",
+        value: Number(insights.per_hh_daily_avg_kwh).toFixed(3),
+        unit: "kWh",
+        subtitle: simple ? "Full-day average per home" : "24-hour mean per household",
+      })}
+    </div>
+  `;
+}
+
 function buildCapacityBanner(cap) {
+  const simple = isSimpleMode();
   const allocKw = Number(cap.allocated_capacity_kw);
   const peakKw = Number(cap.coincident_peak_kw);
-  const headroomKw = Number(cap.headroom_kw);
-  const utilPct = Number(cap.utilization_pct);
-  const utilEval = getUtilizationStatus(utilPct);
-  const fillPct = Math.min(100, Math.max(0, utilPct));
+  const statusInfo = evaluateCapacityStatus(peakKw, allocKw);
+  const fillPct = Math.min(100, Math.max(0, statusInfo.pct));
+  const pctStr = statusInfo.pct.toFixed(1);
+  const limitStr = formatKwNumber(allocKw);
+  const spareAbs = Math.abs(statusInfo.spare).toFixed(1);
 
-  const watchLimitKw = allocKw * 0.7;
-  const poorLimitKw = allocKw * 0.85;
-  let thresholdSummary = "";
-  if (utilPct > 85) {
-    const excessOverWatch = peakKw - poorLimitKw;
-    thresholdSummary = `Poor (>85%): coincident peak (${peakKw.toFixed(2)} kW) exceeds the 85% threshold (${poorLimitKw.toFixed(1)} kW) by ${excessOverWatch.toFixed(2)} kW, leaving ${headroomKw >= 0 ? "+" : ""}${headroomKw.toFixed(2)} kW headroom.`;
-  } else if (utilPct >= 70) {
-    const marginToPoor = poorLimitKw - peakKw;
-    thresholdSummary = `Watch (70-85%): ${headroomKw >= 0 ? "+" : ""}${headroomKw.toFixed(2)} kW total headroom remains (${marginToPoor.toFixed(2)} kW below the 85% Poor threshold at ${poorLimitKw.toFixed(1)} kW).`;
-  } else {
-    const marginToWatch = watchLimitKw - peakKw;
-    thresholdSummary = `Good (<70%): ${marginToWatch.toFixed(2)} kW below the 70% Watch threshold (${watchLimitKw.toFixed(1)} kW), with ${headroomKw >= 0 ? "+" : ""}${headroomKw.toFixed(2)} kW headroom remaining.`;
-  }
+  const verdictSentence =
+    statusInfo.spare >= 0
+      ? `You are using ${pctStr}% of your ${limitStr} kilowatt (kW) limit. ${spareAbs} kilowatts (kW) is spare.`
+      : `You are using ${pctStr}% of your ${limitStr} kilowatt (kW) limit. You are ${spareAbs} kilowatts (kW) over your ${limitStr} kilowatt (kW) limit.`;
 
   const alertsHtml = (cap.alerts || [])
     .map((a) => {
       const msg = typeof a === "string" ? a : a.message;
-      const cls = utilPct > 100 ? "alert-err" : "alert-warn";
+      const cls = statusInfo.pct > 100 ? "alert-err" : "alert-warn";
       return `<div class="alert-banner ${cls}" style="margin-top:12px;">${getIconSvg("alert")}<span>${escapeHtml(msg)}</span></div>`;
     })
     .join("");
 
-  return createCardHtml({
-    primary: true,
-    title: `Capacity utilisation ${createGlossaryTip("headroom")}`,
-    subtitle: `${escapeHtml(cap.portfolio_name)} &middot; Coincident peak ${createGlossaryTip("coincident peak")} vs allocated portfolio limit`,
-    icon: "activity",
-    actionHtml: createStatusBadge(utilEval.status, `${utilEval.status} (${utilPct.toFixed(1)}% used)`),
-    bodyHtml: `
-      <div class="grid-4" style="gap:12px;margin-bottom:14px;">
+  const detailedTilesHtml = !simple
+    ? `
+      <div class="grid-4" style="gap:12px;margin:14px 0;">
         <div class="soft-tile">
           <span class="text-muted" style="font-size:13px;font-weight:600;">Allocated capacity</span>
           <p class="kpi-value tabular-nums" style="font-size:22px;margin-top:4px;">${allocKw.toFixed(1)} kW</p>
@@ -185,128 +241,265 @@ function buildCapacityBanner(cap) {
         </div>
         <div class="soft-tile">
           <span class="text-muted" style="font-size:13px;font-weight:600;">Remaining headroom</span>
-          <p class="kpi-value tabular-nums" style="font-size:22px;margin-top:4px;">${headroomKw >= 0 ? "+" : ""}${headroomKw.toFixed(2)} kW</p>
+          <p class="kpi-value tabular-nums" style="font-size:22px;margin-top:4px;">${statusInfo.spare >= 0 ? "+" : ""}${statusInfo.spare.toFixed(2)} kW</p>
         </div>
         <div class="soft-tile">
           <span class="text-muted" style="font-size:13px;font-weight:600;">Capacity utilisation</span>
-          <p class="kpi-value tabular-nums" style="font-size:22px;margin-top:4px;">${utilPct.toFixed(1)}%</p>
+          <p class="kpi-value tabular-nums" style="font-size:22px;margin-top:4px;">${pctStr}%</p>
         </div>
-      </div>
+      </div>`
+    : "";
+
+  return createCardHtml({
+    primary: true,
+    title: simple ? "Group limit check" : `Capacity utilisation ${createGlossaryTip("headroom")}`,
+    subtitle: simple
+      ? `${escapeHtml(cap.portfolio_name)} &middot; Highest total use vs. your group limit`
+      : `${escapeHtml(cap.portfolio_name)} &middot; Coincident peak ${createGlossaryTip("coincident peak")} vs allocated portfolio limit`,
+    icon: "activity",
+    actionHtml: createStatusBadge(statusInfo.status, simple ? statusInfo.simpleBadge : statusInfo.detailedBadge),
+    bodyHtml: `
+      <p class="verdict-sentence" style="margin-bottom:${simple ? "14px" : "4px"};">${escapeHtml(verdictSentence)}</p>
+      ${detailedTilesHtml}
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:13px;color:var(--text-2);margin-bottom:6px;">
-        <span>Thresholds: &lt;70% Good (&lt;${watchLimitKw.toFixed(1)} kW) &middot; 70-85% Watch (${watchLimitKw.toFixed(1)}-${poorLimitKw.toFixed(1)} kW) &middot; &gt;85% Poor (&gt;${poorLimitKw.toFixed(1)} kW)</span>
-        <strong class="tabular-nums" style="color:var(--text);">${utilPct.toFixed(1)}% of ${allocKw.toFixed(1)} kW</strong>
+        <span>OK &lt;80% &middot; Getting close 80-100% &middot; Over limit &gt;100%</span>
+        <span class="tabular-nums" style="color:var(--text);font-weight:600;">${pctStr}% used</span>
       </div>
-      <div class="progress-track"><div class="progress-fill" style="width:${fillPct}%;background:${utilEval.barVar};"></div></div>
-      <p style="font-size:13px;color:var(--text);margin-top:10px;">${escapeHtml(thresholdSummary)}</p>
+      <div class="progress-track"><div class="progress-fill" style="width:${fillPct}%;background:${statusInfo.barVar};"></div></div>
       ${alertsHtml}
     `,
   });
 }
 
-function buildConfigPanelHtml() {
-  const opts = portfolioState.allPortfolios.length
-    ? portfolioState.allPortfolios.map((p) => {
-        const sel = p.id === portfolioState.editingId ? "selected" : "";
-        return `<option value="${p.id}" ${sel}>${escapeHtml(p.portfolio_name)} (${p.household_count} homes, ${Number(p.allocated_capacity_kw).toFixed(1)} kW)${p.is_active ? " [Active]" : ""}</option>`;
-      }).join("")
-    : `<option value="">No saved portfolios</option>`;
+function buildSavedGroupsCardHtml() {
+  const simple = isSimpleMode();
+  const list = portfolioState.allPortfolios || [];
 
-  const msgHtml = portfolioState.errorMsg
-    ? `<div class="alert-banner alert-err" style="margin-bottom:12px;">${getIconSvg("alert")}<span>${escapeHtml(portfolioState.errorMsg)}</span></div>`
-    : portfolioState.statusMsg
-    ? `<div class="alert-banner alert-ok" style="margin-bottom:12px;">${getIconSvg("shield")}<span>${escapeHtml(portfolioState.statusMsg)}</span></div>`
-    : "";
+  const opts = list.length
+    ? list
+        .map((p) => {
+          const sel = p.id === portfolioState.editingId ? "selected" : "";
+          return `<option value="${p.id}" ${sel}>${escapeHtml(p.portfolio_name)} (${p.household_count} homes, ${Number(p.allocated_capacity_kw).toFixed(1)} kW)${p.is_active ? " [Active]" : ""}</option>`;
+        })
+        .join("")
+    : `<option value="">${simple ? "No saved groups" : "No saved portfolios"}</option>`;
 
-  const maxHh = Math.max(1, portfolioState.availableHouseholds.length || 180);
+  const listHtml = list.length
+    ? `<div class="divider-list" style="border:1px solid var(--border);border-radius:var(--radius-control);background:var(--bg);padding:4px 14px;">
+        ${list
+          .map((p) => {
+            const isActive = Boolean(p.is_active);
+            const activeBadge = isActive ? createStatusBadge("Good", simple ? "Active" : "Active") : "";
+            const limitUnit = simple ? "kilowatts (kW) limit" : "kW limit";
+            return `
+              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;">
+                <div style="min-width:200px;flex:1;">
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                    <strong style="font-size:16px;color:var(--text);">${escapeHtml(p.portfolio_name)}</strong>
+                    ${activeBadge}
+                  </div>
+                  <p class="text-muted tabular-nums" style="font-size:14px;margin-top:2px;">${p.household_count} homes &middot; ${formatKwNumber(p.allocated_capacity_kw)} ${limitUnit}</p>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                  <button type="button" class="btn ${isActive ? "btn-tint" : "btn-secondary"}" data-group-open="${p.id}" data-write-action>Open</button>
+                  <button type="button" class="btn btn-secondary" data-group-rename="${p.id}" data-write-action>Rename</button>
+                  <button type="button" class="btn btn-danger" data-group-delete="${p.id}" data-group-name="${escapeHtml(p.portfolio_name)}" data-write-action>Delete</button>
+                </div>
+              </div>`;
+          })
+          .join("")}
+      </div>`
+    : createEmptyStateHtml({
+        title: simple ? "No saved groups yet" : "No saved portfolios yet",
+        message: simple
+          ? "Press New group of homes to make your first group."
+          : "Click + New portfolio to configure and save a household group.",
+      });
+
+  const switcherTileHtml = `
+    <div class="soft-tile" style="margin-top:12px;">
+      <label class="field-label" for="portfolio-switcher">${simple ? "Quick group dropdown" : "Saved portfolios"} (${list.length})</label>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <select id="portfolio-switcher" class="select-control" style="flex:1;min-width:220px;">${opts}</select>
+        <button type="button" id="activate-portfolio-btn" class="btn btn-secondary" data-write-action>${simple ? "Open" : "Set active"}</button>
+        <button type="button" id="delete-portfolio-btn" class="btn btn-danger" data-write-action>Delete</button>
+      </div>
+    </div>`;
 
   return createCardHtml({
-    title: "Portfolio configuration & household selection",
-    subtitle: "Switch saved portfolios, update allocated capacity (kW), or filter participating smart meters",
-    icon: "sliders",
-    actionHtml: `<button type="button" id="new-portfolio-btn" class="btn btn-tint btn-sm" data-write-action>+ New portfolio</button>`,
+    title: simple ? "Saved groups of homes" : "Saved portfolios",
+    subtitle: simple
+      ? "Open, rename, or remove a saved group of homes."
+      : "Open an active portfolio, rename a saved configuration, or delete unused portfolios.",
+    icon: "home",
+    actionHtml: `<button type="button" id="new-portfolio-btn" class="btn btn-tint" data-write-action>${simple ? "New group of homes" : "+ New portfolio"}</button>`,
     bodyHtml: `
-      ${msgHtml}
-      <div class="soft-tile" style="margin-bottom:14px;">
-        <label class="field-label" for="portfolio-switcher">Saved portfolios (${portfolioState.allPortfolios.length})</label>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;">
-          <select id="portfolio-switcher" class="select-control" style="flex:1;min-width:240px;">${opts}</select>
-          <button type="button" id="activate-portfolio-btn" class="btn btn-secondary btn-sm" data-write-action>Set active</button>
-          <button type="button" id="delete-portfolio-btn" class="btn btn-danger btn-sm" data-write-action>Delete</button>
+      ${listHtml}
+      ${
+        simple
+          ? `<details class="help-card" style="margin-top:12px;">
+               <summary><span>More controls: Quick group dropdown</span><span style="font-size:14px;font-weight:600;">Open / Close</span></summary>
+               ${switcherTileHtml}
+             </details>`
+          : switcherTileHtml
+      }
+    `,
+  });
+}
+
+function buildBuilderPanelHtml() {
+  const simple = isSimpleMode();
+  const isNew = !portfolioState.editingId;
+  const maxHh = Math.max(1, portfolioState.availableHouseholds.length || 180);
+
+  const msgHtml = portfolioState.errorMsg
+    ? `<div class="alert-banner alert-err" role="alert" style="margin-bottom:12px;">${getIconSvg("alert")}<span>${escapeHtml(portfolioState.errorMsg)}</span></div>`
+    : portfolioState.statusMsg
+    ? `<div class="alert-banner alert-ok" role="status" style="margin-bottom:12px;">${getIconSvg("shield")}<span>${escapeHtml(portfolioState.statusMsg)}</span></div>`
+    : "";
+
+  const modeBanner = isNew
+    ? `<div class="alert-banner alert-info" style="margin-bottom:14px;justify-content:space-between;align-items:center;flex-wrap:wrap;">
+         <span><strong>${simple ? "Making a new group of homes." : "Creating a new portfolio."}</strong> ${simple ? "Finish Steps 1 to 4 below." : "Complete Steps 1 to 4 and save."}</span>
+         ${portfolioState.portfolio && portfolioState.portfolio.configured ? `<button type="button" id="cancel-new-portfolio-btn" class="btn btn-secondary btn-sm">${simple ? "Back to current group" : "Cancel new portfolio"}</button>` : ""}
+       </div>`
+    : "";
+
+  const saveLabel = isNew
+    ? simple
+      ? "Create and open group"
+      : "Create & activate portfolio"
+    : "Save changes to group";
+
+  return createCardHtml({
+    title: isNew
+      ? simple
+        ? "New group of homes"
+        : "New portfolio builder"
+      : simple
+      ? `Edit group: ${escapeHtml(portfolioState.name)}`
+      : `Portfolio configuration & household selection`,
+    subtitle: simple
+      ? "Follow Steps 1 to 4 to name your group, pick homes, set a limit, and save."
+      : "Step 1: Name -> Step 2: Choose homes -> Step 3: Set limit in kilowatts (kW) -> Step 4: Save.",
+    icon: "sliders",
+    extraClass: isNew ? "card-primary" : "",
+    bodyHtml: `
+      <div id="portfolio-builder-panel">
+        ${msgHtml}
+        ${modeBanner}
+
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          ${createFormGroupHtml({
+            title: simple ? "Step 1: Name" : "Step 1: Portfolio name",
+            bodyHtml: createFormFieldHtml({
+              labelHtml: `<span>${simple ? "Group name" : "Portfolio name"}</span>`,
+              inputHtml: `<input id="port-name-input" class="input-control" value="${escapeHtml(portfolioState.name)}" />`,
+              helper: simple ? "Pick a clear name you will know later." : "Identifier shown in reports and capacity checks.",
+            }),
+          })}
+
+          ${createFormGroupHtml({
+            title: simple ? "Step 2: Choose homes" : "Step 2: Choose homes (smart meters)",
+            bodyHtml: `
+              <div class="grid-3" style="gap:12px;margin-bottom:12px;align-items:end;">
+                <div>
+                  <label class="field-label" for="first-n-input">${simple ? "Quick pick first homes" : "Quick select first N"}</label>
+                  <div style="display:flex;gap:8px;">
+                    <input id="first-n-input" type="number" min="1" max="${maxHh}" class="input-control tabular-nums" value="${escapeHtml(portfolioState.firstN)}" />
+                    <button type="button" id="apply-first-n-btn" class="btn btn-secondary">Apply</button>
+                  </div>
+                </div>
+                <div>
+                  <label class="field-label" for="hh-search-input">${simple ? "Find by Meter ID" : `Filter by MAC ID ${createGlossaryTip("MAC")}`}</label>
+                  <input id="hh-search-input" class="input-control" placeholder="${simple ? "Type Meter ID (e.g. MAC0001)..." : "Search household ID (e.g. MAC0001)..."}" value="${escapeHtml(portfolioState.search)}" />
+                </div>
+                <div>
+                  <label class="field-label" for="hh-acorn-filter">${simple ? "Household type" : `ACORN group ${createGlossaryTip("ACORN")}`}</label>
+                  <select id="hh-acorn-filter" class="select-control">
+                    <option value="all">${simple ? "All types" : "All ACORN"}</option>
+                    <option value="Affluent" ${portfolioState.acornFilter === "Affluent" ? "selected" : ""}>Affluent</option>
+                    <option value="Comfortable" ${portfolioState.acornFilter === "Comfortable" ? "selected" : ""}>Comfortable</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid-3" style="gap:12px;margin-bottom:12px;align-items:end;">
+                <div>
+                  <label class="field-label" for="hh-tariff-filter">${simple ? "Price plan" : `Tariff contract ${createGlossaryTip("ToU")}`}</label>
+                  <select id="hh-tariff-filter" class="select-control">
+                    <option value="all">${simple ? "All plans" : "All tariffs"}</option>
+                    <option value="tou" ${portfolioState.tariffFilter === "tou" ? "selected" : ""}>${simple ? "Time-based price" : "Dynamic ToU"}</option>
+                    <option value="flat" ${portfolioState.tariffFilter === "flat" ? "selected" : ""}>${simple ? "Fixed flat price" : "Standard Flat"}</option>
+                  </select>
+                </div>
+                <div style="display:flex;align-items:center;min-height:44px;">
+                  <span class="text-muted" style="font-size:14px;">Showing <strong id="filtered-count-label" class="tabular-nums">${getFilteredHouseholds().length}</strong> of <span class="tabular-nums">${portfolioState.availableHouseholds.length}</span> ${simple ? "homes" : "households"}</span>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;">
+                  <button type="button" id="select-visible-btn" class="btn btn-secondary">${simple ? "Pick shown" : "Select filtered"}</button>
+                  <button type="button" id="clear-selection-btn" class="btn btn-secondary">Clear all</button>
+                </div>
+              </div>
+              <div class="table-wrap" style="max-height:280px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--card);padding:0 12px;">
+                <table class="data-table">
+                  <caption class="sr-only">${simple ? "List of homes you can include in this group" : "Available smart-meter households for portfolio selection"}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" style="width:48px;">Pick</th>
+                      <th scope="col">${simple ? "Meter ID" : "Household ID (MAC)"}</th>
+                      <th scope="col">${simple ? "Household type" : "ACORN group"}</th>
+                      <th scope="col">${simple ? "Price plan" : "Tariff contract"}</th>
+                    </tr>
+                  </thead>
+                  <tbody id="hh-selector-tbody"></tbody>
+                </table>
+              </div>
+            `,
+          })}
+
+          ${createFormGroupHtml({
+            title: simple ? "Step 3: Set limit in kilowatts (kW)" : "Step 3: Set limit in kilowatts (kW)",
+            bodyHtml: createFormFieldHtml({
+              labelHtml: `<span>${simple ? "Group limit in kilowatts (kW)" : "Allocated capacity (kW)"}</span>`,
+              inputHtml: `<input id="port-cap-input" type="number" step="0.5" min="1" class="input-control tabular-nums" value="${escapeHtml(portfolioState.capacityInput)}" />`,
+              helper: simple
+                ? "We check your group's evening peak against this limit."
+                : "Limit evaluated against coincident 17:00-19:00 peak.",
+            }),
+          })}
+
+          ${createFormGroupHtml({
+            title: simple ? "Step 4: Save" : "Step 4: Save portfolio",
+            bodyHtml: `
+              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
+                <span class="text-muted" style="font-size:15px;">Selected: <strong id="selected-count-label" class="tabular-nums" style="color:var(--text);">${portfolioState.selectedIds.size}</strong> / <span class="tabular-nums">${portfolioState.availableHouseholds.length}</span> ${simple ? "homes" : "households"}</span>
+                <button type="button" id="save-portfolio-btn" class="btn btn-primary" data-write-action>${escapeHtml(saveLabel)}</button>
+              </div>
+            `,
+          })}
         </div>
-      </div>
-      <div class="grid-3" style="gap:12px;margin-bottom:14px;">
-        ${createFormFieldHtml({
-          labelHtml: `<span>Portfolio name</span>`,
-          inputHtml: `<input id="port-name-input" class="input-control" value="${escapeHtml(portfolioState.name)}" />`,
-        })}
-        ${createFormFieldHtml({
-          labelHtml: `<span>Allocated capacity (kW)</span>`,
-          inputHtml: `<input id="port-cap-input" type="number" step="0.5" min="1" class="input-control tabular-nums" value="${portfolioState.capacityKw}" />`,
-          helper: "Limit evaluated against coincident 17:00-19:00 peak",
-        })}
-        <div>
-          <label class="field-label" for="first-n-input">Quick select first N</label>
-          <div style="display:flex;gap:6px;">
-            <input id="first-n-input" type="number" min="1" max="${maxHh}" class="input-control tabular-nums" value="${escapeHtml(portfolioState.firstN)}" />
-            <button type="button" id="apply-first-n-btn" class="btn btn-secondary btn-sm">Apply</button>
-          </div>
-        </div>
-      </div>
-      <div class="grid-3" style="gap:12px;margin-bottom:12px;align-items:end;">
-        <div>
-          <label class="field-label" for="hh-search-input">Filter by MAC ID ${createGlossaryTip("MAC")}</label>
-          <input id="hh-search-input" class="input-control" placeholder="Search household ID (e.g. MAC0001)..." value="${escapeHtml(portfolioState.search)}" />
-        </div>
-        <div>
-          <label class="field-label" for="hh-acorn-filter">ACORN group ${createGlossaryTip("ACORN")}</label>
-          <select id="hh-acorn-filter" class="select-control">
-            <option value="all">All ACORN</option>
-            <option value="Affluent" ${portfolioState.acornFilter === "Affluent" ? "selected" : ""}>Affluent</option>
-            <option value="Comfortable" ${portfolioState.acornFilter === "Comfortable" ? "selected" : ""}>Comfortable</option>
-          </select>
-        </div>
-        <div>
-          <label class="field-label" for="hh-tariff-filter">Tariff contract ${createGlossaryTip("ToU")}</label>
-          <select id="hh-tariff-filter" class="select-control">
-            <option value="all">All tariffs</option>
-            <option value="tou" ${portfolioState.tariffFilter === "tou" ? "selected" : ""}>Dynamic ToU</option>
-            <option value="flat" ${portfolioState.tariffFilter === "flat" ? "selected" : ""}>Standard Flat</option>
-          </select>
-        </div>
-      </div>
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
-        <span class="text-muted" style="font-size:13px;">Showing <strong id="filtered-count-label" class="tabular-nums">${getFilteredHouseholds().length}</strong> of <span class="tabular-nums">${portfolioState.availableHouseholds.length}</span> households</span>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;">
-          <button type="button" id="select-visible-btn" class="btn btn-secondary btn-sm">Select filtered</button>
-          <button type="button" id="clear-selection-btn" class="btn btn-secondary btn-sm">Clear all</button>
-        </div>
-      </div>
-      <div class="table-wrap" style="max-height:280px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-control);padding:0 12px;">
-        <table class="data-table">
-          <thead><tr><th style="width:44px;">Pick</th><th>Household ID (MAC)</th><th>ACORN group</th><th>Tariff contract</th></tr></thead>
-          <tbody id="hh-selector-tbody"></tbody>
-        </table>
-      </div>
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;">
-        <span class="text-muted" style="font-size:13px;">Selected: <strong id="selected-count-label" class="tabular-nums" style="color:var(--text);">${portfolioState.selectedIds.size}</strong> / <span class="tabular-nums">${portfolioState.availableHouseholds.length}</span> households</span>
-        <button type="button" id="save-portfolio-btn" class="btn btn-primary" data-write-action>${portfolioState.editingId ? "Save portfolio changes" : "Create & activate portfolio"}</button>
       </div>
     `,
   });
 }
 
 function buildPeakContributorsSectionHtml(contributorsData) {
+  const simple = isSimpleMode();
   const list = contributorsData && Array.isArray(contributorsData.contributors) ? contributorsData.contributors : [];
   if (!list.length) {
-    return createCardHtml({
-      title: "Top peak-hour contributors",
-      subtitle: "Households contributing most to the 17:00-19:00 portfolio coincident peak",
-      icon: "trend",
-      bodyHtml: createEmptyStateHtml({
-        title: "No peak contributors available",
-        message: "Select at least one household and save the portfolio to view peak-hour contributors.",
-      }),
-    });
+    return `<section id="contributors">
+      ${createCardHtml({
+        title: simple ? "Homes that use the most power" : "Top peak-hour contributors",
+        subtitle: simple ? "Highest users during evening peak hours (5-7 pm)" : "Households contributing most to the 17:00-19:00 portfolio coincident peak",
+        icon: "trend",
+        bodyHtml: createEmptyStateHtml({
+          title: simple ? "No top users to show yet" : "No peak contributors available",
+          message: simple
+            ? "Pick at least one home and save to see top users."
+            : "Select at least one household and save the portfolio to view peak-hour contributors.",
+        }),
+      })}
+    </section>`;
   }
 
   const draws = list.map((c) => Number(c.peak_draw_kw));
@@ -330,60 +523,76 @@ function buildPeakContributorsSectionHtml(contributorsData) {
   const top = list[0];
   const top3Share = list.slice(0, 3).reduce((sum, c) => sum + Number(c.portfolio_peak_share_pct || 0), 0);
   const peakTotal = Number(contributorsData.portfolio_coincident_peak_kw || contributorsData.portfolio_peak_kw || 0);
-  const caption = `Top contributor ${top.household_id} (${top.acorn_group}, ${top.tariff}) draws ${Number(top.peak_draw_kw).toFixed(2)} kW (${Number(top.portfolio_peak_share_pct).toFixed(1)}% of the ${peakTotal.toFixed(2)} kW portfolio peak); the top ${Math.min(3, list.length)} households account for ${top3Share.toFixed(1)}% of total peak load.`;
 
-  const tableRowsHtml = list.map((c) => {
-    const tariffShort = c.tariff === "Dynamic ToU" ? "ToU" : "Flat";
-    return `
-      <tr>
-        <td class="tabular-nums" style="font-weight:700;">${c.rank}</td>
-        <td class="mono-id" style="font-weight:600;">${escapeHtml(c.household_id)}</td>
-        <td>${escapeHtml(c.acorn_group)} &middot; ${tariffShort}</td>
-        <td class="num tabular-nums" style="font-weight:700;">${Number(c.peak_draw_kw).toFixed(2)}</td>
-        <td class="num tabular-nums">${Number(c.overall_mean_kw).toFixed(2)}</td>
-        <td class="num tabular-nums">${Number(c.max_observed_kw).toFixed(2)}</td>
-        <td class="num tabular-nums">${Number(c.portfolio_peak_share_pct).toFixed(1)}%</td>
-      </tr>`;
-  }).join("");
+  const findingSentence = simple
+    ? `Home ${top.household_id} uses the most electricity during evening peak hours (${Number(top.peak_draw_kw).toFixed(2)} kilowatts (kW)).`
+    : `Home ${top.household_id} (${top.acorn_group}, ${top.tariff}) uses the most electricity during evening peak hours (${Number(top.peak_draw_kw).toFixed(2)} kW, ${Number(top.portfolio_peak_share_pct).toFixed(1)}% of the ${peakTotal.toFixed(2)} kW coincident peak); top ${Math.min(3, list.length)} account for ${top3Share.toFixed(1)}%.`;
+
+  const isTable = portfolioState.contributorsView === "table";
+  const toggleBtnHtml = `<button type="button" id="contributors-view-toggle" class="btn btn-secondary">${isTable ? "Show as chart" : "Show as table"}</button>`;
+
+  const tableRowsHtml = list
+    .map((c) => {
+      const tariffLabel = simple
+        ? c.tariff === "Dynamic ToU"
+          ? "Time-based price"
+          : "Fixed flat"
+        : c.tariff === "Dynamic ToU"
+        ? "ToU"
+        : "Flat";
+      return `
+        <tr>
+          <td class="tabular-nums" style="font-weight:700;">${c.rank}</td>
+          <td class="mono-id" style="font-weight:600;">${escapeHtml(c.household_id)}</td>
+          <td>${escapeHtml(c.acorn_group)} &middot; ${escapeHtml(tariffLabel)}</td>
+          <td class="num tabular-nums" style="font-weight:700;">${Number(c.peak_draw_kw).toFixed(2)}</td>
+          <td class="num tabular-nums">${Number(c.overall_mean_kw).toFixed(2)}</td>
+          <td class="num tabular-nums">${Number(c.max_observed_kw).toFixed(2)}</td>
+          <td class="num tabular-nums">${Number(c.portfolio_peak_share_pct).toFixed(1)}%</td>
+        </tr>`;
+    })
+    .join("");
+
+  const contentHtml = isTable
+    ? `
+      <div class="table-wrap" style="max-height:360px;overflow-y:auto;">
+        <table class="data-table">
+          <caption>${simple ? `Top ${list.length} homes during evening peak hours (5-7 pm)` : `Ranked top ${list.length} peak-hour contributors for ${escapeHtml(contributorsData.portfolio_name || "active portfolio")}`}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Rank</th>
+              <th scope="col">${simple ? "Meter ID" : "Household ID"}</th>
+              <th scope="col">${simple ? "Type &amp; plan" : "Segment"}</th>
+              <th scope="col" class="num">${simple ? "Evening peak (kW)" : "Peak (kW)"}</th>
+              <th scope="col" class="num">${simple ? "Daily avg (kW)" : "24h avg"}</th>
+              <th scope="col" class="num">${simple ? "Max (kW)" : "Max (kW)"}</th>
+              <th scope="col" class="num">${simple ? "Share" : "Share"}</th>
+            </tr>
+          </thead>
+          <tbody>${tableRowsHtml}</tbody>
+        </table>
+      </div>`
+    : `
+      <div class="chart-box chart-box-md">
+        <canvas id="portfolio-contributors-chart" role="img" aria-label="Top evening peak electricity users by home" aria-describedby="contributors-finding-caption"></canvas>
+      </div>
+      ${legendHtml}`;
 
   return `
-    <div class="grid-12">
-      <div class="col-span-5">
-        ${createChartCardHtml({
-          title: `Top ${list.length} peak contributors`,
-          subtitle: "Mean 17:00-19:00 draw per household (kW)",
-          canvasId: "portfolio-contributors-chart",
-          chartBoxClass: "chart-box-md",
-          legendHtml,
-          caption,
-        })}
-      </div>
-      <div class="col-span-7">
-        ${createCardHtml({
-          title: "Peak contributor breakdown",
-          subtitle: `${escapeHtml(contributorsData.portfolio_name || "Active portfolio")} (${contributorsData.portfolio_household_count || list.length} households)`,
-          icon: "trend",
-          bodyHtml: `
-            <div class="table-wrap" style="max-height:360px;overflow-y:auto;">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Rank</th>
-                    <th>Household ID</th>
-                    <th>Segment</th>
-                    <th class="num">Peak (kW)</th>
-                    <th class="num">24h avg</th>
-                    <th class="num">Max (kW)</th>
-                    <th class="num">Share</th>
-                  </tr>
-                </thead>
-                <tbody>${tableRowsHtml}</tbody>
-              </table>
-            </div>
-          `,
-        })}
-      </div>
-    </div>`;
+    <section id="contributors">
+      ${createCardHtml({
+        title: simple ? `Top ${list.length} evening power users` : `Top ${list.length} peak-hour contributors`,
+        subtitle: simple
+          ? "Average power used between 5 and 7 pm"
+          : `${escapeHtml(contributorsData.portfolio_name || "Active portfolio")} (${contributorsData.portfolio_household_count || list.length} households) &middot; Mean 17:00-19:00 draw (kW)`,
+        icon: "trend",
+        actionHtml: toggleBtnHtml,
+        bodyHtml: `
+          <p id="contributors-finding-caption" class="chart-caption" style="margin-top:0;margin-bottom:14px;">${escapeHtml(findingSentence)}</p>
+          ${contentHtml}
+        `,
+      })}
+    </section>`;
 }
 
 function renderPeakContributorsChart(contributorsData) {
@@ -411,7 +620,7 @@ function renderPeakContributorsChart(contributorsData) {
       labels: list.map((c) => c.household_id),
       datasets: [
         {
-          label: "Peak-hour draw (kW)",
+          label: isSimpleMode() ? "Evening peak use (kW)" : "Peak-hour draw (kW)",
           data: vals,
           backgroundColor: bgColors,
           borderRadius: 4,
@@ -419,7 +628,7 @@ function renderPeakContributorsChart(contributorsData) {
       ],
     },
     options: getBaseChartOptions({
-      yTitle: "Peak draw (kW)",
+      yTitle: isSimpleMode() ? "Evening power (kW)" : "Peak draw (kW)",
       xMaxTicks: 5,
       showLegend: false,
       topPad: 28,
@@ -437,17 +646,22 @@ function renderPeakContributorsChart(contributorsData) {
 }
 
 function buildMonitoredGridHtml(hhList) {
+  const simple = isSimpleMode();
   const chips = hhList.map((id) => `<span class="chip mono-id">${escapeHtml(id)}</span>`).join("");
   const bodyHtml = chips
     ? `<div class="chip-list">${chips}</div>`
     : createEmptyStateHtml({
-        title: "No households monitored",
-        message: "Select households in the configuration table above and save the portfolio to monitor coincident demand.",
+        title: simple ? "No homes in group yet" : "No households monitored",
+        message: simple
+          ? "Pick homes above and save to monitor them here."
+          : "Select households in the configuration table above and save the portfolio to monitor coincident demand.",
       });
 
   return createCardHtml({
-    title: `Active monitored household IDs (${hhList.length})`,
-    subtitle: "Simultaneous measurements from these meters drive portfolio coincident peak and capacity headroom",
+    title: simple ? `Active Meter IDs (${hhList.length})` : `Active monitored household IDs (${hhList.length})`,
+    subtitle: simple
+      ? "These homes add up to make your group's evening peak."
+      : "Simultaneous measurements from these meters drive portfolio coincident peak and capacity headroom",
     icon: "home",
     bodyHtml,
   });
@@ -470,11 +684,14 @@ function renderFilteredTableRows() {
   const filteredEl = document.getElementById("filtered-count-label");
   if (!tbody) return;
 
+  const simple = isSimpleMode();
   const rows = getFilteredHouseholds();
   if (!rows.length) {
     tbody.innerHTML = `<tr><td colspan="4" style="padding:14px 0;border-bottom:none;">${createEmptyStateHtml({
-      title: "No matching households",
-      message: "Try clearing the MAC ID search or resetting the ACORN and tariff filters.",
+      title: simple ? "No matching homes" : "No matching households",
+      message: simple
+        ? "Clear the Meter ID box or reset the filters."
+        : "Try clearing the MAC ID search or resetting the ACORN and tariff filters.",
       actionHtml: `<button type="button" id="reset-hh-filters-btn" class="btn btn-secondary btn-sm">Reset filters</button>`,
     })}</td></tr>`;
     const resetBtn = document.getElementById("reset-hh-filters-btn");
@@ -493,16 +710,24 @@ function renderFilteredTableRows() {
       });
     }
   } else {
-    tbody.innerHTML = rows.map((h) => {
-      const checked = portfolioState.selectedIds.has(h.household_id) ? "checked" : "";
-      const tariff = h.is_tou === 1 ? "Dynamic ToU" : "Standard Flat";
-      return `<tr>
-        <td><input type="checkbox" data-hh-id="${escapeHtml(h.household_id)}" ${checked} /></td>
-        <td class="mono-id" style="font-weight:600;">${escapeHtml(h.household_id)}</td>
-        <td>${escapeHtml(h.acorn_group)}</td>
-        <td>${tariff}</td>
-      </tr>`;
-    }).join("");
+    tbody.innerHTML = rows
+      .map((h) => {
+        const checked = portfolioState.selectedIds.has(h.household_id) ? "checked" : "";
+        const tariff = simple
+          ? h.is_tou === 1
+            ? "Time-based price"
+            : "Fixed flat price"
+          : h.is_tou === 1
+          ? "Dynamic ToU"
+          : "Standard Flat";
+        return `<tr>
+          <td><input type="checkbox" data-hh-id="${escapeHtml(h.household_id)}" aria-label="Select ${escapeHtml(h.household_id)}" style="width:20px;height:20px;cursor:pointer;" ${checked} /></td>
+          <td class="mono-id" style="font-weight:600;">${escapeHtml(h.household_id)}</td>
+          <td>${escapeHtml(h.acorn_group)}</td>
+          <td>${tariff}</td>
+        </tr>`;
+      })
+      .join("");
   }
 
   if (countEl) countEl.textContent = String(portfolioState.selectedIds.size);
@@ -510,42 +735,94 @@ function renderFilteredTableRows() {
 }
 
 function bindPortfolioEvents() {
-  document.getElementById("portfolio-switcher").addEventListener("change", (e) => {
-    const id = Number(e.target.value);
-    const chosen = portfolioState.allPortfolios.find((p) => p.id === id);
-    if (!chosen) return;
-    portfolioState.editingId = chosen.id;
-    portfolioState.name = chosen.portfolio_name;
-    portfolioState.capacityKw = Number(chosen.allocated_capacity_kw);
-    document.getElementById("port-name-input").value = portfolioState.name;
-    document.getElementById("port-cap-input").value = portfolioState.capacityKw;
-  });
+  const switcher = document.getElementById("portfolio-switcher");
+  if (switcher) {
+    switcher.addEventListener("change", (e) => {
+      const id = Number(e.target.value);
+      const chosen = portfolioState.allPortfolios.find((p) => p.id === id);
+      if (!chosen) return;
+      portfolioState.editingId = chosen.id;
+      portfolioState.name = chosen.portfolio_name;
+      const capNum = Number(chosen.allocated_capacity_kw || 50);
+      portfolioState.capacityKw = capNum;
+      portfolioState.capacityInput = formatKwNumber(capNum);
+      const nameIn = document.getElementById("port-name-input");
+      const capIn = document.getElementById("port-cap-input");
+      if (nameIn) nameIn.value = portfolioState.name;
+      if (capIn) capIn.value = portfolioState.capacityInput;
+    });
+  }
 
   document.getElementById("port-name-input").addEventListener("input", (e) => {
     portfolioState.name = e.target.value;
   });
 
   document.getElementById("port-cap-input").addEventListener("input", (e) => {
+    portfolioState.capacityInput = e.target.value;
     const val = Number(e.target.value);
     if (!Number.isNaN(val)) portfolioState.capacityKw = val;
   });
 
   document.getElementById("new-portfolio-btn").addEventListener("click", () => {
     portfolioState.editingId = null;
-    portfolioState.name = "New custom portfolio";
-    portfolioState.statusMsg = "Configuring a new portfolio. Pick households and click Create & activate portfolio.";
+    portfolioState.name = isSimpleMode() ? "New group of homes" : "New custom portfolio";
+    portfolioState.statusMsg = isSimpleMode()
+      ? "Making a new group. Follow Steps 1 to 4 below and save."
+      : "Configuring a new portfolio. Pick households and click Create & activate portfolio.";
     portfolioState.errorMsg = null;
     renderPortfolioPage();
+    focusBuilderNameInput();
   });
+
+  const cancelNewBtn = document.getElementById("cancel-new-portfolio-btn");
+  if (cancelNewBtn) {
+    cancelNewBtn.addEventListener("click", () => {
+      portfolioState.statusMsg = null;
+      portfolioState.errorMsg = null;
+      syncFormFromActivePortfolio(portfolioState.portfolio, portfolioState.availableHouseholds);
+      renderPortfolioPage();
+    });
+  }
 
   document.getElementById("activate-portfolio-btn").addEventListener("click", handleActivatePortfolio);
   document.getElementById("delete-portfolio-btn").addEventListener("click", handleDeletePortfolio);
   document.getElementById("save-portfolio-btn").addEventListener("click", handleSavePortfolio);
 
+  document.querySelectorAll("button[data-group-open]").forEach((btn) => {
+    btn.addEventListener("click", () => handleOpenGroupById(Number(btn.getAttribute("data-group-open"))));
+  });
+
+  document.querySelectorAll("button[data-group-rename]").forEach((btn) => {
+    btn.addEventListener("click", () => handleRenameGroupById(Number(btn.getAttribute("data-group-rename"))));
+  });
+
+  document.querySelectorAll("button[data-group-delete]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = Number(btn.getAttribute("data-group-delete"));
+      const name = btn.getAttribute("data-group-name") || "this group";
+      handleDeleteGroupById(id, name);
+    });
+  });
+
+  const contribToggle = document.getElementById("contributors-view-toggle");
+  if (contribToggle) {
+    contribToggle.addEventListener("click", () => {
+      portfolioState.contributorsView = portfolioState.contributorsView === "table" ? "chart" : "table";
+      renderPortfolioPage();
+    });
+  }
+
   document.getElementById("apply-first-n-btn").addEventListener("click", () => {
     const maxHh = Math.max(1, portfolioState.availableHouseholds.length);
-    const n = Math.max(1, Math.min(maxHh, Number(document.getElementById("first-n-input").value) || 1));
+    const rawVal = Number(document.getElementById("first-n-input").value);
+    if (!Number.isFinite(rawVal) || rawVal < 1) {
+      portfolioState.errorMsg = `Please enter a whole number from 1 to ${maxHh} to select homes.`;
+      renderPortfolioPage();
+      return;
+    }
+    const n = Math.max(1, Math.min(maxHh, Math.floor(rawVal)));
     portfolioState.firstN = String(n);
+    portfolioState.errorMsg = null;
     portfolioState.selectedIds = new Set(portfolioState.availableHouseholds.slice(0, n).map((h) => h.household_id));
     renderFilteredTableRows();
   });
@@ -582,51 +859,168 @@ function bindPortfolioEvents() {
   });
 }
 
-async function handleActivatePortfolio() {
-  const id = Number(document.getElementById("portfolio-switcher").value);
+async function handleOpenGroupById(id) {
   if (!id) return;
+  const chosen = portfolioState.allPortfolios.find((p) => p.id === id);
+  const groupName = chosen ? chosen.portfolio_name : "group";
   try {
     await activatePortfolio(id);
-    portfolioState.statusMsg = "Active portfolio switched.";
+    portfolioState.statusMsg = `Opened "${groupName}".`;
     portfolioState.errorMsg = null;
     await loadPortfolioPage();
+    showActionConfirmation({ message: `Opened "${groupName}".` });
   } catch (err) {
-    portfolioState.errorMsg = extractApiError(err);
+    portfolioState.errorMsg = formatFriendlyError(err);
+    renderPortfolioPage();
+  }
+}
+
+async function handleRenameGroupById(id) {
+  if (!id) return;
+  const chosen = portfolioState.allPortfolios.find((p) => p.id === id);
+  if (!chosen) return;
+  if (portfolioState.portfolio && portfolioState.portfolio.id === id) {
+    portfolioState.editingId = chosen.id;
+    portfolioState.name = chosen.portfolio_name;
+    const capNum = Number(chosen.allocated_capacity_kw || 50);
+    portfolioState.capacityKw = capNum;
+    portfolioState.capacityInput = formatKwNumber(capNum);
+    portfolioState.errorMsg = null;
+    portfolioState.statusMsg = `Type a new name in Step 1, then press Save changes to group.`;
+    renderPortfolioPage();
+    focusBuilderNameInput();
+    return;
+  }
+  try {
+    await activatePortfolio(id);
+    portfolioState.statusMsg = `Type a new name in Step 1, then press Save changes to group.`;
+    portfolioState.errorMsg = null;
+    await loadPortfolioPage({ focusName: true });
+  } catch (err) {
+    portfolioState.errorMsg = formatFriendlyError(err);
+    renderPortfolioPage();
+  }
+}
+
+async function handleActivatePortfolio() {
+  const switcher = document.getElementById("portfolio-switcher");
+  const id = Number(switcher ? switcher.value : 0);
+  await handleOpenGroupById(id);
+}
+
+async function handleDeleteGroupById(id, groupName) {
+  if (!id) return;
+  const ok = await confirmPlainAction({
+    title: "Delete group of homes?",
+    message: `Delete group "${groupName}"? This cannot be undone.`,
+    confirmLabel: "Yes, delete group",
+    cancelLabel: "Cancel",
+    destructive: true,
+  });
+  if (!ok) return;
+
+  try {
+    await deletePortfolio(id);
+    portfolioState.statusMsg = `Deleted group "${groupName}".`;
+    portfolioState.errorMsg = null;
+    await loadPortfolioPage();
+    showActionConfirmation({ message: `Deleted group "${groupName}".` });
+  } catch (err) {
+    portfolioState.errorMsg = formatFriendlyError(err);
     renderPortfolioPage();
   }
 }
 
 async function handleDeletePortfolio() {
-  const id = Number(document.getElementById("portfolio-switcher").value);
+  const switcher = document.getElementById("portfolio-switcher");
+  const id = Number(switcher ? switcher.value : 0);
   if (!id) return;
-  if (!window.confirm("Delete this portfolio? Its household links will cascade-delete.")) return;
-  try {
-    await deletePortfolio(id);
-    portfolioState.statusMsg = "Portfolio deleted.";
-    portfolioState.errorMsg = null;
-    await loadPortfolioPage();
-  } catch (err) {
-    portfolioState.errorMsg = extractApiError(err);
-    renderPortfolioPage();
-  }
+  const chosen = portfolioState.allPortfolios.find((p) => p.id === id);
+  const groupName = chosen ? chosen.portfolio_name : "this group";
+  await handleDeleteGroupById(id, groupName);
+}
+
+async function updatePortfolio(id, snapshot) {
+  const hhIds = Array.isArray(snapshot.household_ids) ? snapshot.household_ids : [];
+  return savePortfolio(
+    snapshot.portfolio_name,
+    hhIds.length,
+    id,
+    hhIds,
+    Number(snapshot.allocated_capacity_kw || 50.0)
+  );
 }
 
 async function handleSavePortfolio() {
-  const name = document.getElementById("port-name-input").value.trim() || "Custom portfolio";
-  const cap = Number(document.getElementById("port-cap-input").value) || 50.0;
+  const nameRaw = document.getElementById("port-name-input").value.trim();
+  const capRaw = document.getElementById("port-cap-input").value.trim();
+  const cap = Number(capRaw);
   const ids = Array.from(portfolioState.selectedIds);
+
+  if (!nameRaw) {
+    portfolioState.errorMsg = "Please enter a name for this group (for example, My 60 Homes).";
+    portfolioState.statusMsg = null;
+    renderPortfolioPage();
+    focusBuilderNameInput();
+    return;
+  }
+  if (!capRaw || !Number.isFinite(cap) || cap <= 0) {
+    portfolioState.errorMsg = "Please enter a kilowatt limit greater than zero (for example 50).";
+    portfolioState.statusMsg = null;
+    renderPortfolioPage();
+    document.getElementById("port-cap-input")?.focus();
+    return;
+  }
   if (!ids.length) {
-    portfolioState.errorMsg = "Select at least 1 household before saving.";
+    portfolioState.errorMsg = "Please pick at least one home before saving.";
+    portfolioState.statusMsg = null;
     renderPortfolioPage();
     return;
   }
+
+  const targetId = portfolioState.editingId;
+  const canUndo = Boolean(
+    targetId &&
+      portfolioState.portfolio &&
+      portfolioState.portfolio.id === targetId &&
+      Array.isArray(portfolioState.portfolio.household_ids) &&
+      portfolioState.portfolio.household_ids.length > 0
+  );
+  const priorSnapshot = canUndo
+    ? {
+        portfolio_name: portfolioState.portfolio.portfolio_name,
+        allocated_capacity_kw: Number(portfolioState.portfolio.allocated_capacity_kw || 50.0),
+        household_ids: [...portfolioState.portfolio.household_ids],
+      }
+    : null;
+
   try {
-    await savePortfolio(name, ids.length, portfolioState.editingId, ids, cap);
-    portfolioState.statusMsg = portfolioState.editingId ? "Portfolio updated in audit database." : "New portfolio created in audit database.";
+    await savePortfolio(nameRaw, ids.length, targetId, ids, cap);
+    portfolioState.statusMsg = targetId
+      ? `Saved changes to "${nameRaw}".`
+      : `Created and opened "${nameRaw}".`;
     portfolioState.errorMsg = null;
     await loadPortfolioPage();
+
+    if (targetId && priorSnapshot) {
+      showUndoToast({
+        message: `Saved changes to "${nameRaw}".`,
+        durationMs: 9500,
+        onUndo: async () => {
+          await updatePortfolio(targetId, priorSnapshot);
+          await loadPortfolioPage();
+          showActionConfirmation({ message: `Restored "${priorSnapshot.portfolio_name}".` });
+        },
+      });
+    } else {
+      showActionConfirmation({
+        message: targetId ? `Saved changes to "${nameRaw}".` : `Created and opened "${nameRaw}".`,
+        nextLabel: "See Home summary",
+        nextHref: "index.html",
+      });
+    }
   } catch (err) {
-    portfolioState.errorMsg = extractApiError(err);
+    portfolioState.errorMsg = formatFriendlyError(err);
     renderPortfolioPage();
   }
 }

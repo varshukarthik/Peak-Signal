@@ -1,8 +1,8 @@
-# Phase 3 Audit Report: Household Portfolio (`portfolio.html` + `js/portfolio.js`)
+# Phase 3 + Addendum v3 Audit Report: My Homes / Household Portfolio (`portfolio.html` + `js/portfolio.js`)
 
 - **Date:** 2026-12-02
 - **Scope Modified:**
-  - `frontend-vanilla/js/portfolio.js` (Clarity UI restyling, `0` hardcoded hex literals)
+  - `frontend-vanilla/js/portfolio.js` (Addendum v3 Manager & Detailed dual-view UX, safe actions, real Undo, `0` hardcoded hex literals)
   - `audit/portfolio.md` (this report)
 - **Untouched Shared/Backend Files:** `tokens.css`, `style.css`, `common.js`, `charts.js`, `api.js`, `portfolio.html`, and all backend/model/data files remain untouched.
 
@@ -10,35 +10,46 @@
 
 ## 1. Preserved IDs, Selectors & Workflows
 
-All original DOM IDs, `data-*` attributes, CRUD handlers, and role-gating hooks were verified and preserved:
+All existing DOM IDs, `data-*` attributes, CRUD handlers, and role-gating hooks were verified and preserved:
 
-- **Portfolio management:** `#new-portfolio-btn` (`[data-write-action]`), `#portfolio-switcher`, `#activate-portfolio-btn` (`[data-write-action]`), `#delete-portfolio-btn` (`[data-write-action]`), `#port-name-input`, `#port-cap-input`, `#save-portfolio-btn` (`[data-write-action]`).
-- **Household selection & filters:** `#first-n-input`, `#apply-first-n-btn`, `#hh-search-input`, `#hh-acorn-filter`, `#hh-tariff-filter`, `#select-visible-btn`, `#clear-selection-btn`, `#hh-selector-tbody`, `[data-hh-id]` checkboxes, `#selected-count-label` (plus `#filtered-count-label` and `#reset-hh-filters-btn` in the filtered empty state).
-- **Role gating:** `initAppShell(() => applyRolePermissions(), loadPortfolioPage)` and `applyRolePermissions()` continue to disable `[data-write-action]` buttons in Analyst read-only mode.
-- **API calls:** `getPortfolioInsights()`, `getPortfolio()`, `getAllPortfolios()`, `getAvailableHouseholds()`, `getCapacityAdequacy()`, plus `getPeakContributors(null, 10)` (graceful fallback), and write calls `activatePortfolio()`, `deletePortfolio()`, `savePortfolio()`.
-
----
-
-## 2. Clarity Restyling & Data Integrity Summary
-
-- **Option C Household Portfolio Framing:** Removed legacy `"microgrid"` wording and `accentColor: "purple"` KPI options; framed capacity and peak draw strictly around monitored residential smart meters (`1-hour interval kWh = average kW draw`).
-- **Capacity Utilisation Primary Card (`buildCapacityBanner`):**
-  - Marked `primary: true` so it anchors the top of the page cleanly above the fold at `1280x720`.
-  - Evaluates `utilization_pct` dynamically against Section D rules via `getUtilizationStatus(pct)`: `<70%` -> `Good` (`var(--good)`), `70-85%` -> `Watch` (`var(--watch)`), `>85%` -> `Poor` (`var(--poor)`).
-  - Pairs `createStatusBadge(status, label)` (icon + word) with matching progress fill and dynamically computed kW threshold boundaries (`0.70 * allocated_capacity_kw`, `0.85 * allocated_capacity_kw`), live headroom summary, and API `alerts`.
-- **Peak Contributors Chart & Table (`buildPeakContributorsSectionHtml` + `renderPeakContributorsChart`):**
-  - Renders top-10 contributors (`#portfolio-contributors-chart`) with `getBaseChartOptions`, `getLoadIntensityStyle`, direct bar labels on key ranks (`[0, 1, 2, last]`), 5-step numeric load-intensity legend (`kW`), and a live computed `.chart-caption`.
-  - Renders companion ranked breakdown table with `.mono-id` solely on MAC IDs and `.num.tabular-nums` on all numeric metrics.
-  - Uses `createEmptyStateHtml(...)` when peak contributors, filtered households, or active monitored IDs are empty.
-- **Typography & Inputs:** Removed `.font-mono` from `<input>` fields (`#port-cap-input`, `#first-n-input` use `.input-control.tabular-nums`), applied `.mono-id` strictly to MAC IDs, enforced sentence case, kept all inline UI text `>= 13px`, and included `createProvenanceFooterHtml(...)` at the bottom.
+- **Header, Help & Provenance:** `buildPageHeaderHtml({ pageFile: "portfolio.html", actionHtml })`, `buildPageHelpDetailsHtml("portfolio.html")`, and `createProvenanceFooterHtml(...)`.
+- **Portfolio management:** `#new-portfolio-btn` (`[data-write-action]`), `#portfolio-switcher`, `#activate-portfolio-btn` (`[data-write-action]`), `#delete-portfolio-btn` (`[data-write-action]`), `#port-name-input`, `#port-cap-input`, `#save-portfolio-btn` (`[data-write-action]`), `#cancel-new-portfolio-btn`.
+- **Saved groups plain list:** Large (`btn`, `min-height: 44px`) **Open** (`[data-group-open]`), **Rename** (`[data-group-rename]`), and **Delete** (`[data-group-delete]`) actions on every saved group row.
+- **Step-by-step guided builder (`#portfolio-builder-panel`):** Wraps Step 1 (`#port-name-input`), Step 2 (`#first-n-input`, `#apply-first-n-btn`, `#hh-search-input`, `#hh-acorn-filter`, `#hh-tariff-filter`, `#select-visible-btn`, `#clear-selection-btn`, `#filtered-count-label`, `#hh-selector-tbody`, `[data-hh-id]`, `#reset-hh-filters-btn`), Step 3 (`#port-cap-input`), and Step 4 (`#selected-count-label`, `#save-portfolio-btn`).
+- **Peak contributors (`#contributors`):** Preserves `#contributors` anchor/section and `#portfolio-contributors-chart` canvas, plus `#contributors-view-toggle` (`"Show as table"` / `"Show as chart"`, `min-height: 44px`).
+- **Role gating:** `initAppShell(() => applyRolePermissions(), loadPortfolioPage)` and `applyRolePermissions()` continue to lock `[data-write-action]` controls in Analyst read-only mode.
+- **API calls:** `getPortfolioInsights()`, `getPortfolio()`, `getAllPortfolios()`, `getAvailableHouseholds()`, `getCapacityAdequacy()`, `getPeakContributors(null, 10)`, `activatePortfolio()`, `deletePortfolio()`, `savePortfolio()` (and local `updatePortfolio(id, snapshot)` wrapper for real Undo via `PUT /api/portfolio/{id}`).
 
 ---
 
-## 3. Glossary Tooltips Added (`createGlossaryTip`)
+## 2. Addendum v3 Manager UX & Data Integrity Summary
 
-- `headroom` — Capacity utilisation card title (first mention of capacity margin / headroom)
-- `coincident peak` — Capacity utilisation card subtitle (first mention of coincident peak)
-- `MAC` — `Filter by MAC ID` label above the household selection table (placed outside the scrollable `.table-wrap` so tooltips are never clipped)
+- **Verdict-First Capacity Card (`buildCapacityBanner`):**
+  - Replaced legacy `70/85%` rule (`getUtilizationStatus`) with `evaluateCapacityStatus(peakKw, allocKw)` (`<80% OK`, `80-100% Getting close`, `>100% Over limit`).
+  - Leads with a single plain-language verdict sentence dynamically computed from live API values (`"You are using {pct}% of your {limit} kilowatt (kW) limit. {spare} kilowatts (kW) is spare."` or `"You are using {pct}% of your {limit} kilowatt (kW) limit. You are {over} kilowatts (kW) over your {limit} kilowatt (kW) limit."`).
+  - Displays progress bar with visible zone labels (`OK <80% · Getting close 80-100% · Over limit >100%`) and API `alerts`.
+  - Respects the Simple view number budget (`<= 6` headline bold numbers without scrolling/expanding) by moving secondary KPI tiles and active Meter ID chips into collapsed `<details class="help-card">` blocks (`#portfolio-more-details`, `#portfolio-monitored-details`) in Simple view while showing all KPIs immediately in Detailed view.
+- **Saved Groups & Guided 4-Step Builder:**
+  - `#new-portfolio-btn` displays `"New group of homes"` (Simple) / `"+ New portfolio"` (Detailed) and focuses Step 1 of `#portfolio-builder-panel`.
+  - Plain saved-groups list renders `Open`, `Rename` (activates if needed and focuses `#port-name-input`), and `Delete` buttons (`min-height: 44px`). `#portfolio-switcher`, `#activate-portfolio-btn`, and `#delete-portfolio-btn` remain accessible in both modes.
+- **Top Peak Contributors (`#contributors`):**
+  - Leads with a live computed finding sentence (`"Home {topMac} uses the most electricity during evening peak hours ({kw} kilowatts (kW))."` in Simple view; detailed coincident-peak share breakdown in Detailed view).
+  - Includes `"Show as table"` / `"Show as chart"` toggle (`#contributors-view-toggle`, `>= 44px`). Table mode uses `<caption>` and `<th scope="col">`. Chart mode uses `getBaseChartOptions`, `getLoadIntensityStyle`, `clarityDirectLabelsPlugin`, and a 5-step numeric load-intensity legend.
+- **Safe Actions & Plain Validation:**
+  - **Delete:** Replaced `window.confirm()` with `confirmPlainAction({ title: "Delete group of homes?", message: \`Delete group "\${groupName}"? This cannot be undone.\`, confirmLabel: "Yes, delete group" })` (no fake undo).
+  - **Save (`PUT /api/portfolio/{id}`):** Captures `priorSnapshot = { portfolio_name, allocated_capacity_kw, household_ids }` before calling `savePortfolio`, then calls `showUndoToast({ message: \`Saved changes to "\${nameRaw}".\`, durationMs: 9500, onUndo: ... })` which calls `updatePortfolio(targetId, priorSnapshot)` and reloads the page.
+  - **Validation & API Errors:** Plain `"What is wrong AND how to fix it"` messages (`"Please pick at least one home before saving."`, `"Please enter a kilowatt limit greater than zero (for example 50)."`) and `formatFriendlyError(err)`.
+- **Dual-View Language (`isSimpleMode()` / `tView()`):**
+  - Simple view spells out `kilowatts (kW)` and `kilowatt-hours (kWh)` on first use, translates `MAC ID` -> `Meter ID`, `ACORN` -> `Household type`, `ToU` -> `Time-based price`, `Coincident peak` -> `Highest total use`, `Headroom` -> `Spare capacity`, and keeps sentences concise (`<= 20` words).
+  - Detailed view exposes all technical terms, `?` glossary tips, and full KPI grids immediately.
+
+---
+
+## 3. Glossary Tooltips Added (`createGlossaryTip`, Detailed view)
+
+- `headroom` — Capacity utilisation card title
+- `coincident peak` — Capacity utilisation card subtitle
+- `MAC` — `Filter by MAC ID` label above the household selection table
 - `ACORN` — `ACORN group` filter label
 - `ToU` — `Tariff contract` filter label
 
@@ -55,5 +66,6 @@ All original DOM IDs, `data-*` attributes, CRUD handlers, and role-gating hooks 
 | Check | Command | Result |
 |---|---|---|
 | JS syntax check | `node --check frontend-vanilla/js/portfolio.js` | **PASS** (exit code `0`) |
-| Hex literal scan (`#[0-9a-fA-F]{3,8}\b` and `#\S+`) | Python regex check on `frontend-vanilla/js/portfolio.js` | **PASS** (`hex_3_8: []`, `any_hash: []`) |
-| Inline UI font size scan (`< 13px`) | Python regex check for `font-size:\s*(\d+)px` in `frontend-vanilla/js/portfolio.js` | **PASS** (`small_fonts: []`) |
+| Hex literal & `window.confirm` scan | Python regex check (`#[0-9a-fA-F]{3,8}\b`, `#\S+`, `'window.confirm' in s`) | **PASS** (`hex_3_8: []`, `any_hash: []`, `win_confirm: False`) |
+| Inline UI font size scan (`< 13px`) | Python regex check for `font-size:\s*(\d+)px` | **PASS** (`small_fonts: []`) |
+| Required IDs & attributes check | Python substring check for all 19 required IDs/hooks | **PASS** (`missing: []`) |

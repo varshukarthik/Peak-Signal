@@ -1,10 +1,10 @@
 /**
- * PeakSignal Prediction & Scenario Audit Log Page (Clarity Design System)
+ * PeakSignal Saved Log / Prediction & Scenario Audit Log Page (Addendum v3)
  * Module: js/history.js
  *
  * Provides search, peak-only filtering, pagination, inline Actual kWh updates
- * (PATCH), row deletion, Clear All confirmation, CSV export, accuracy chart,
- * and Scenario Simulation Audit Log management.
+ * (PATCH), safe confirmation before permanent DELETEs, CSV export, accuracy chart
+ * with "Show as table" toggle, and Scenario Audit Log management.
  * Zero hardcoded hex literals permitted in this file.
  */
 
@@ -16,9 +16,9 @@ const historyState = {
   page: 0,
   pageSize: 15,
   editingId: null,
-  confirmClear: false,
   errorMsg: null,
   chart: null,
+  showAsTable: false,
   scenarioRecords: [],
   scenarioTotal: 0,
   scenarioPage: 0,
@@ -36,18 +36,62 @@ function formatAuditTimestamp(ts) {
 function renderSourceOrMac(source, inputFeatures) {
   const hhId = inputFeatures && inputFeatures.household_id ? String(inputFeatures.household_id) : "";
   const srcStr = String(source || "live_forecast");
+  const friendlySource = isSimpleMode() && srcStr === "live_forecast" ? "Forecast tool" : srcStr;
   if (/^MAC\d+/i.test(hhId)) {
-    return `${escapeHtml(srcStr)} <span class="mono-id" style="color:var(--text-2);">(${escapeHtml(hhId)})</span>`;
+    return `${escapeHtml(friendlySource)} <span class="mono-id" style="color:var(--text-2);">(${escapeHtml(hhId)})</span>`;
   }
   if (/^MAC\d+/i.test(srcStr)) {
     return `<span class="mono-id">${escapeHtml(srcStr)}</span>`;
   }
-  return escapeHtml(srcStr);
+  return escapeHtml(friendlySource);
+}
+
+function formatSegmentRateLabel(acornGroup, priceBand) {
+  const rawGroup = String(acornGroup || "-");
+  const rawBand = String(priceBand || "-");
+  if (!isSimpleMode()) {
+    return `${escapeHtml(rawGroup)} / ${escapeHtml(rawBand)}`;
+  }
+  const simpleGroup = /^comfort$/i.test(rawGroup)
+    ? "Household type"
+    : /^comfortable$/i.test(rawGroup)
+    ? "Comfortable"
+    : /^affluent$/i.test(rawGroup)
+    ? "Affluent"
+    : /^adversity$/i.test(rawGroup)
+    ? "Budget-conscious"
+    : rawGroup;
+
+  const simpleBand = /^(flat|std|standard)$/i.test(rawBand)
+    ? "Standard rate"
+    : /^(tou|dtou)$/i.test(rawBand)
+    ? "Time-based rate"
+    : /^high$/i.test(rawBand)
+    ? "High rate"
+    : /^low$/i.test(rawBand)
+    ? "Low rate"
+    : /^normal$/i.test(rawBand)
+    ? "Normal rate"
+    : rawBand;
+
+  return `${escapeHtml(simpleGroup)} / ${escapeHtml(simpleBand)}`;
+}
+
+function renderDemandBadgeForMode(kwhVal) {
+  const kwh = Number(kwhVal) || 0;
+  if (!isSimpleMode()) {
+    const demandEval = classifyDemand(kwh, 0.65, 0.85);
+    return createStatusBadge(demandEval.status);
+  }
+  if (kwh >= 0.85) return createStatusBadge("Poor", "Very busy");
+  if (kwh >= 0.65) return createStatusBadge("Watch", "Busy");
+  if (kwh >= 0.25) return createStatusBadge("Good", "Normal");
+  return createStatusBadge("Good", "Quiet");
 }
 
 async function loadHistoryPage() {
   const root = document.getElementById("page-root");
-  showLoading(root, "Loading prediction and scenario audit logs...");
+  showLoading(root, "Loading saved forecasts and plans...");
   try {
     const [predRes, scenRes] = await Promise.allSettled([
       getPredictionHistory({
@@ -75,7 +119,7 @@ async function loadHistoryPage() {
     } else {
       historyState.scenarioRecords = [];
       historyState.scenarioTotal = 0;
-      historyState.scenarioError = scenRes.status === "rejected" ? extractApiError(scenRes.reason) : null;
+      historyState.scenarioError = scenRes.status === "rejected" ? formatFriendlyError(extractApiError(scenRes.reason)) : null;
     }
 
     renderHistoryPage();
@@ -97,12 +141,82 @@ function computeHistoryChartCaption(withActual) {
     return curAbs > bestAbs ? cur : best;
   }, null);
   const diff = Number(worst.predicted_kwh) - Number(worst.actual_kwh);
+  if (isSimpleMode()) {
+    const higherLower = diff >= 0 ? "higher than recorded" : "lower than recorded";
+    return `Across ${withActual.length} checked forecast${withActual.length === 1 ? "" : "s"} on this page, the average difference is ${meanAbs.toFixed(4)} kWh. Largest difference was entry #${worst.id} (${Math.abs(diff).toFixed(4)} kWh ${higherLower}).`;
+  }
   const dirText = diff >= 0 ? "over-predicted" : "under-predicted";
   return `Across ${withActual.length} verified forecast${withActual.length === 1 ? "" : "s"} on this page, mean absolute error is ${meanAbs.toFixed(4)} kWh; largest deviation on entry #${worst.id} (${dirText} by ${Math.abs(diff).toFixed(4)} kWh).`;
 }
 
+function buildAccuracyChartOrTableHtml(withActual) {
+  if (!withActual.length) return "";
+  const simple = isSimpleMode();
+  const caption = computeHistoryChartCaption(withActual);
+  const toggleBtnHtml = `<button type="button" id="history-chart-table-toggle" class="btn btn-secondary btn-sm">${historyState.showAsTable ? "Show as chart" : "Show as table"}</button>`;
+  const title = simple ? "Expected vs. recorded use" : "Predicted vs. observed actual trajectory";
+  const subtitle = simple
+    ? "Compares what the forecast expected against real meter readings you entered on this page"
+    : "Page comparison between day-ahead LightGBM forecast and entered ground-truth kWh";
+
+  if (!historyState.showAsTable) {
+    return createChartCardHtml({
+      title,
+      subtitle,
+      actionHtml: toggleBtnHtml,
+      canvasId: "history-accuracy-chart",
+      chartBoxClass: "chart-box-md",
+      legendHtml: createChartLegendHtml([
+        { kind: "actual", label: simple ? "Recorded use (kWh)" : "Observed actual (kWh)" },
+        { kind: "forecast", label: simple ? "Expected use (kWh)" : "Predicted (kWh)" },
+      ]),
+      caption,
+    });
+  }
+
+  const ordered = [...withActual].reverse();
+  const tableRows = ordered
+    .map((r) => {
+      const diff = Number(r.predicted_kwh) - Number(r.actual_kwh);
+      return `
+        <tr>
+          <td class="tabular-nums">#${r.id}</td>
+          <td class="tabular-nums">${String(r.input_features.hour).padStart(2, "0")}:00</td>
+          <td class="num tabular-nums">${Number(r.predicted_kwh).toFixed(4)} kWh</td>
+          <td class="num tabular-nums">${Number(r.actual_kwh).toFixed(4)} kWh</td>
+          <td class="num tabular-nums">${diff >= 0 ? "+" : ""}${diff.toFixed(4)} kWh</td>
+        </tr>`;
+    })
+    .join("");
+
+  return createCardHtml({
+    title,
+    subtitle,
+    icon: "chart",
+    actionHtml: toggleBtnHtml,
+    bodyHtml: `
+      <div class="table-wrap" style="max-height:280px;overflow-y:auto;">
+        <table class="data-table">
+          <caption>${simple ? "Comparison of expected use and recorded meter readings on this page" : "Page comparison of predicted versus observed actual kWh"}</caption>
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Hour</th>
+              <th scope="col" class="num">${simple ? "Expected use" : "Predicted (kWh)"}</th>
+              <th scope="col" class="num">${simple ? "Recorded use" : "Actual (kWh)"}</th>
+              <th scope="col" class="num">Difference</th>
+            </tr>
+          </thead>
+          <tbody>${tableRows}</tbody>
+        </table>
+      </div>
+      <p class="chart-caption">${escapeHtml(caption)}</p>`,
+  });
+}
+
 function renderHistoryPage() {
   const root = document.getElementById("page-root");
+  const simple = isSimpleMode();
   const withActual = historyState.records.filter((r) => r.actual_kwh !== null);
   const meanErr = withActual.length
     ? withActual.reduce((s, r) => s + (r.absolute_error || 0), 0) / withActual.length
@@ -110,119 +224,99 @@ function renderHistoryPage() {
   const maxPage = Math.max(0, Math.ceil(historyState.total / historyState.pageSize) - 1);
   const scenMaxPage = Math.max(0, Math.ceil(historyState.scenarioTotal / historyState.scenarioPageSize) - 1);
 
-  const chartCardHtml = withActual.length
-    ? createChartCardHtml({
-        title: "Predicted vs. observed actual trajectory",
-        subtitle: "Page comparison between day-ahead LightGBM forecast and entered ground-truth kWh",
-        canvasId: "history-accuracy-chart",
-        chartBoxClass: "chart-box-md",
-        legendHtml: createChartLegendHtml([
-          { kind: "actual", label: "Observed actual (kWh)" },
-          { kind: "forecast", label: "Predicted (kWh)" },
-        ]),
-        caption: computeHistoryChartCaption(withActual),
-      })
-    : "";
+  const headerActions = `
+    <a href="simulator.html" class="btn btn-secondary">${simple ? "Try a what-if" : "Scenario simulator"}</a>
+    <a href="forecast.html" class="btn btn-primary">${simple ? "Run a forecast" : "+ New forecast"}</a>`;
 
   root.innerHTML = `
     <div class="page-stack">
-      <div class="hero-row">
-        <div>
-          <h1 class="hero-title">Prediction &amp; scenario audit log</h1>
-          <p class="hero-sub">Review saved day-ahead forecasts, record observed meter actuals, and audit scenario simulations.</p>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:10px;">
-          <a href="simulator.html" class="btn btn-secondary">Scenario simulator</a>
-          <a href="forecast.html" class="btn btn-primary">+ New forecast</a>
-        </div>
-      </div>
+      ${buildPageHeaderHtml({ pageFile: "history.html", actionHtml: headerActions })}
 
       ${buildToolbarCardHtml()}
 
       <div class="grid-4">
         ${createKpiCardHtml({
-          title: "Logged forecasts",
+          title: simple ? "Saved forecasts" : "Logged forecasts",
           value: String(historyState.total.toLocaleString()),
-          subtitle: "Prediction audit records",
+          subtitle: simple ? "Total saved entries" : "Prediction audit records",
         })}
         ${createKpiCardHtml({
-          title: "Actuals recorded (page)",
+          title: simple ? "Checked actuals (this page)" : "Actuals recorded (page)",
           value: String(withActual.length),
           unit: `/ ${historyState.records.length}`,
-          subtitle: "Verified ground-truth entries",
+          subtitle: simple ? "With real meter reading" : "Verified ground-truth entries",
         })}
         ${createKpiCardHtml({
-          title: "Mean abs error (page)",
+          title: simple ? "Average difference (this page)" : "Mean abs error (page)",
           value: meanErr !== null ? meanErr.toFixed(4) : "—",
           unit: meanErr !== null ? "kWh" : "",
-          subtitle: "Across verified predictions",
+          subtitle: simple ? "Across checked entries" : "Across verified predictions",
         })}
         ${createKpiCardHtml({
-          title: "Scenario audit runs",
+          title: simple ? "Saved what-if plans" : "Scenario audit runs",
           value: String(historyState.scenarioTotal.toLocaleString()),
-          subtitle: "What-if & capacity simulations",
+          subtitle: simple ? "Weather & limit tests" : "What-if & capacity simulations",
         })}
       </div>
 
-      ${chartCardHtml}
+      ${buildAccuracyChartOrTableHtml(withActual)}
       ${buildLedgerTableCard(maxPage)}
       ${buildScenarioAuditCard(scenMaxPage)}
+      ${buildPageHelpDetailsHtml("history.html")}
       ${createProvenanceFooterHtml()}
     </div>
   `;
 
   bindHistoryEvents();
-  if (withActual.length) renderHistoryChart();
+  if (withActual.length && !historyState.showAsTable) renderHistoryChart();
   applyRolePermissions();
 }
 
 function buildToolbarCardHtml() {
-  const clearHtml = historyState.confirmClear
-    ? `<button type="button" id="hist-confirm-clear-btn" class="btn btn-danger btn-sm" data-write-action>Confirm clear all</button>
-       <button type="button" id="hist-cancel-clear-btn" class="btn btn-secondary btn-sm">Cancel</button>`
-    : `<button type="button" id="hist-clear-btn" class="btn btn-danger btn-sm" data-write-action ${historyState.total === 0 ? "disabled" : ""}>Clear all</button>`;
-
+  const simple = isSimpleMode();
   const errHtml = historyState.errorMsg
     ? `<div class="alert-banner alert-err" style="margin-top:12px;">${getIconSvg("alert")}<span>${escapeHtml(historyState.errorMsg)}</span></div>`
     : "";
 
   return createCardHtml({
-    title: "Audit log filters & export",
-    subtitle: `Search saved forecasts by ${createGlossaryTip("ACORN", "ACORN segment")}, ${createGlossaryTip("ToU", "tariff band")}, or source, and record observed actuals`,
+    title: simple ? "Filter & download saved log" : "Audit log filters & export",
+    subtitle: simple
+      ? "Search by household type, electricity rate, or meter, and record real meter readings later"
+      : `Search saved forecasts by ${createGlossaryTip("ACORN", "ACORN segment")}, ${createGlossaryTip("ToU", "tariff band")}, or source, and record observed actuals`,
     icon: "history",
     primary: true,
     bodyHtml: `
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-        <input id="hist-search-input" class="input-control" style="flex:1;min-width:220px;" placeholder="Search segment, tariff, source..." value="${escapeHtml(historyState.search)}" />
+        <input id="hist-search-input" class="input-control" style="flex:1;min-width:220px;" placeholder="${simple ? "Search household type, rate, or meter..." : "Search segment, tariff, source..."}" value="${escapeHtml(historyState.search)}" aria-label="Search saved forecasts" />
         <button type="button" id="hist-search-btn" class="btn btn-secondary btn-sm">Search</button>
-        <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer;color:var(--text);">
-          <input id="hist-peak-cb" type="checkbox" ${historyState.peakOnly ? "checked" : ""} /> UK peak only (17:00-19:00)
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;cursor:pointer;color:var(--text);">
+          <input id="hist-peak-cb" type="checkbox" ${historyState.peakOnly ? "checked" : ""} /> ${simple ? "Evening peak only (5–7 pm)" : "UK peak only (17:00-19:00)"}
         </label>
-        <button type="button" id="hist-export-btn" class="btn btn-tint btn-sm" ${historyState.records.length === 0 ? "disabled" : ""}>Export CSV</button>
-        ${clearHtml}
+        <button type="button" id="hist-export-btn" class="btn btn-tint btn-sm" ${historyState.records.length === 0 ? "disabled" : ""}>${simple ? "Download CSV" : "Export CSV"}</button>
+        <button type="button" id="hist-clear-btn" class="btn btn-danger btn-sm" data-write-action ${historyState.total === 0 ? "disabled" : ""}>Clear all</button>
       </div>
       ${errHtml}`,
   });
 }
 
 function buildLedgerTableCard(maxPage) {
+  const simple = isSimpleMode();
   const canWrite = isPlannerRole();
   const rows = historyState.records
     .map((r) => {
-      const demandEval = classifyDemand(Number(r.predicted_kwh), 0.65, 0.85);
       const actualCell =
         historyState.editingId === r.id
           ? `<div style="display:flex;gap:4px;justify-content:flex-end;align-items:center;">
-               <input id="edit-actual-input" type="number" step="0.001" min="0" class="input-control tabular-nums" style="width:92px;padding:5px 8px;" value="${r.actual_kwh ?? ""}" />
+               <input id="edit-actual-input" type="number" step="0.001" min="0" class="input-control tabular-nums" style="width:92px;padding:5px 8px;" value="${r.actual_kwh ?? ""}" aria-label="Recorded actual kilowatt-hours" />
                <button type="button" class="btn btn-primary btn-sm" data-save-actual="${r.id}" data-write-action>Save</button>
                <button type="button" class="btn btn-secondary btn-sm" data-cancel-actual>Cancel</button>
              </div>`
           : r.actual_kwh !== null
           ? `<span class="tabular-nums">${Number(r.actual_kwh).toFixed(4)}</span> <button type="button" class="btn btn-secondary btn-sm" data-edit-actual="${r.id}" data-write-action ${!canWrite ? "disabled" : ""}>Edit</button>`
-          : `<button type="button" class="btn btn-tint btn-sm" data-edit-actual="${r.id}" data-write-action ${!canWrite ? "disabled" : ""}>Record actual</button>`;
+          : `<button type="button" class="btn btn-tint btn-sm" data-edit-actual="${r.id}" data-write-action ${!canWrite ? "disabled" : ""}>${simple ? "Add actual" : "Record actual"}</button>`;
 
       const windowLabel = r.is_peak_period
-        ? `<span class="badge badge-neutral">17:00-19:00</span>`
+        ? `<span class="badge badge-neutral">${simple ? "5–7 pm peak" : "17:00-19:00"}</span>`
         : `<span class="text-muted">Off-peak</span>`;
 
       return `
@@ -231,56 +325,58 @@ function buildLedgerTableCard(maxPage) {
           <td class="mono-ts">${escapeHtml(formatAuditTimestamp(r.created_at))}</td>
           <td>${renderSourceOrMac(r.source, r.input_features)}</td>
           <td class="tabular-nums">${String(r.input_features.hour).padStart(2, "0")}:00</td>
-          <td>${escapeHtml(r.input_features.acorn_group)} / ${escapeHtml(r.input_features.price_band)}</td>
+          <td>${formatSegmentRateLabel(r.input_features.acorn_group, r.input_features.price_band)}</td>
           <td class="num tabular-nums"><strong>${Number(r.predicted_kwh).toFixed(4)}</strong></td>
           <td class="num">${actualCell}</td>
           <td class="num tabular-nums">${r.absolute_error !== null ? Number(r.absolute_error).toFixed(4) : "—"}</td>
-          <td>${createStatusBadge(demandEval.status)}</td>
+          <td>${renderDemandBadgeForMode(r.predicted_kwh)}</td>
           <td>${windowLabel}</td>
-          <td><button type="button" class="btn btn-danger btn-sm" data-delete-pred="${r.id}" data-write-action ${!canWrite ? "disabled" : ""}>Delete</button></td>
+          <td><button type="button" class="btn btn-danger btn-sm" data-delete-pred="${r.id}" data-delete-id="${r.id}" data-write-action ${!canWrite ? "disabled" : ""}>Delete</button></td>
         </tr>`;
     })
     .join("");
 
-  const emptyMessage =
-    historyState.search.trim() || historyState.peakOnly
-      ? "No saved forecasts match your current search or UK peak filter."
-      : "No saved forecasts in the audit log yet. Run and save a forecast to begin tracking accuracy.";
+  const hasFilters = Boolean(historyState.search.trim() || historyState.peakOnly);
+  const emptyMessage = hasFilters
+    ? "No saved forecasts match your current search or evening peak filter."
+    : "No saved forecasts yet. Run a forecast and save it to track how close it was to real meter readings.";
 
   const emptyRow = `
     <tr>
       <td colspan="11" style="padding:12px 0;border:0;">
         ${createEmptyStateHtml({
-          title: "No prediction records found",
+          title: simple ? "No saved forecasts yet" : "No prediction records found",
           message: emptyMessage,
-          actionHtml:
-            historyState.search.trim() || historyState.peakOnly
-              ? `<button type="button" id="hist-reset-filters-btn" class="btn btn-secondary btn-sm">Clear filters</button>`
-              : `<a href="forecast.html" class="btn btn-primary btn-sm">Run day-ahead forecast</a>`,
+          actionHtml: hasFilters
+            ? `<button type="button" id="hist-reset-filters-btn" class="btn btn-secondary btn-sm">Clear filters</button>`
+            : `<a href="forecast.html" class="btn btn-primary btn-sm">Run a forecast</a>`,
         })}
       </td>
     </tr>`;
 
   return createCardHtml({
-    title: `Prediction audit log (${historyState.total.toLocaleString()})`,
-    subtitle: `Demand thresholds: &lt;0.65 kWh Good, 0.65-0.85 kWh Watch, &ge;0.85 kWh Poor · ${createGlossaryTip("calibration", "Hourly bias calibration")}`,
+    title: `${simple ? "Saved forecasts" : "Prediction audit log"} (${historyState.total.toLocaleString()})`,
+    subtitle: simple
+      ? "Each row is one saved hour forecast. Deleting a row asks for confirmation first."
+      : `Demand thresholds: &lt;0.65 kWh Good, 0.65-0.85 kWh Watch, &ge;0.85 kWh Poor · ${createGlossaryTip("calibration", "Hourly bias calibration")}`,
     icon: "chart",
     bodyHtml: `
       <div class="table-wrap">
         <table class="data-table">
+          <caption>${simple ? "Saved hour-by-hour electricity forecasts and recorded meter readings" : "Saved day-ahead prediction audit records"}</caption>
           <thead>
             <tr>
-              <th>ID</th>
-              <th>Timestamp</th>
-              <th>Source</th>
-              <th>Hour</th>
-              <th>Segment / Band</th>
-              <th class="num">Predicted (kWh)</th>
-              <th class="num">Actual (kWh)</th>
-              <th class="num">Abs error</th>
-              <th>Demand status</th>
-              <th>Window</th>
-              <th>Action</th>
+              <th scope="col">ID</th>
+              <th scope="col">${simple ? "Saved at" : "Timestamp"}</th>
+              <th scope="col">Source</th>
+              <th scope="col">Hour</th>
+              <th scope="col">${simple ? "Household type / Rate" : "Segment / Band"}</th>
+              <th scope="col" class="num">${simple ? "Expected use (kWh)" : "Predicted (kWh)"}</th>
+              <th scope="col" class="num">${simple ? "Recorded use (kWh)" : "Actual (kWh)"}</th>
+              <th scope="col" class="num">${simple ? "Difference" : "Abs error"}</th>
+              <th scope="col">${simple ? "How busy" : "Demand status"}</th>
+              <th scope="col">${simple ? "Time" : "Window"}</th>
+              <th scope="col">Action</th>
             </tr>
           </thead>
           <tbody id="hist-tbody">${rows || emptyRow}</tbody>
@@ -297,15 +393,15 @@ function buildLedgerTableCard(maxPage) {
 }
 
 function buildScenarioAuditCard(scenMaxPage) {
+  const simple = isSimpleMode();
   const canWrite = isPlannerRole();
   const rows = historyState.scenarioRecords
     .map((run) => {
-      const demandEval = classifyDemand(Number(run.scenario_prediction), 0.65, 0.85);
       const deltaPct = Number(run.percentage_difference || 0);
       const deltaText = `${deltaPct >= 0 ? "+" : ""}${deltaPct.toFixed(1)}%`;
       const methodLabel = run.is_festival_adjustment
-        ? `<span class="badge badge-neutral">Manual adjustment</span>`
-        : `<span class="badge badge-forecast">ML counterfactual</span>`;
+        ? `<span class="badge badge-neutral">${simple ? "Rule of thumb (manual)" : "Manual adjustment"}</span>`
+        : `<span class="badge badge-forecast">${simple ? "Computer model" : "ML counterfactual"}</span>`;
 
       return `
         <tr>
@@ -317,7 +413,7 @@ function buildScenarioAuditCard(scenMaxPage) {
           <td class="num tabular-nums">${Number(run.baseline_prediction).toFixed(3)}</td>
           <td class="num tabular-nums"><strong>${Number(run.scenario_prediction).toFixed(3)}</strong></td>
           <td class="num tabular-nums">${deltaText}</td>
-          <td>${createStatusBadge(demandEval.status)}</td>
+          <td>${renderDemandBadgeForMode(run.scenario_prediction)}</td>
           <td><button type="button" class="btn btn-danger btn-sm" data-delete-scen="${run.id}" data-write-action ${!canWrite ? "disabled" : ""}>Delete</button></td>
         </tr>`;
     })
@@ -327,11 +423,11 @@ function buildScenarioAuditCard(scenMaxPage) {
     <tr>
       <td colspan="10" style="padding:12px 0;border:0;">
         ${createEmptyStateHtml({
-          title: "No scenario runs logged",
+          title: simple ? "No saved what-if plans yet" : "No scenario runs logged",
           message: historyState.scenarioError
             ? historyState.scenarioError
-            : "Run and save a scenario in the What-If Simulator to log counterfactual comparisons here.",
-          actionHtml: `<a href="simulator.html" class="btn btn-secondary btn-sm">Open scenario simulator</a>`,
+            : "Test a weather or power limit change in What If? and save it to compare later.",
+          actionHtml: `<a href="simulator.html" class="btn btn-secondary btn-sm">Try a what-if</a>`,
         })}
       </td>
     </tr>`;
@@ -341,25 +437,28 @@ function buildScenarioAuditCard(scenMaxPage) {
     : "";
 
   return createCardHtml({
-    title: `Scenario audit log (${historyState.scenarioTotal.toLocaleString()})`,
-    subtitle: "Saved weather, ToU tariff, festival, and portfolio capacity counterfactual simulations",
+    title: `${simple ? "Saved what-if plans" : "Scenario audit log"} (${historyState.scenarioTotal.toLocaleString()})`,
+    subtitle: simple
+      ? "Weather, rate, and special event tests saved from What If?"
+      : "Saved weather, ToU tariff, festival, and portfolio capacity counterfactual simulations",
     icon: "sliders",
     bodyHtml: `
       ${errBanner}
       <div class="table-wrap">
         <table class="data-table">
+          <caption>${simple ? "Saved what-if plans and their change from normal electricity use" : "Saved scenario counterfactual audit log"}</caption>
           <thead>
             <tr>
-              <th>ID</th>
-              <th>Timestamp</th>
-              <th>Scenario name</th>
-              <th>Category</th>
-              <th>Basis</th>
-              <th class="num">Baseline (kWh)</th>
-              <th class="num">Scenario (kWh)</th>
-              <th class="num">Delta</th>
-              <th>Demand status</th>
-              <th>Action</th>
+              <th scope="col">ID</th>
+              <th scope="col">${simple ? "Saved at" : "Timestamp"}</th>
+              <th scope="col">${simple ? "Plan name" : "Scenario name"}</th>
+              <th scope="col">Category</th>
+              <th scope="col">${simple ? "Method" : "Basis"}</th>
+              <th scope="col" class="num">${simple ? "Normal use (kWh)" : "Baseline (kWh)"}</th>
+              <th scope="col" class="num">${simple ? "What-if use (kWh)" : "Scenario (kWh)"}</th>
+              <th scope="col" class="num">${simple ? "Change" : "Delta"}</th>
+              <th scope="col">${simple ? "How busy" : "Demand status"}</th>
+              <th scope="col">Action</th>
             </tr>
           </thead>
           <tbody id="scen-audit-tbody">${rows || emptyRow}</tbody>
@@ -431,30 +530,32 @@ function bindHistoryEvents() {
     });
   }
 
+  const tableToggleBtn = document.getElementById("history-chart-table-toggle");
+  if (tableToggleBtn) {
+    tableToggleBtn.addEventListener("click", () => {
+      historyState.showAsTable = !historyState.showAsTable;
+      renderHistoryPage();
+    });
+  }
+
   const clearBtn = document.getElementById("hist-clear-btn");
   if (clearBtn) {
-    clearBtn.addEventListener("click", () => {
-      historyState.confirmClear = true;
-      renderHistoryPage();
-    });
-  }
-  const cancelClear = document.getElementById("hist-cancel-clear-btn");
-  if (cancelClear) {
-    cancelClear.addEventListener("click", () => {
-      historyState.confirmClear = false;
-      renderHistoryPage();
-    });
-  }
-  const confirmClear = document.getElementById("hist-confirm-clear-btn");
-  if (confirmClear) {
-    confirmClear.addEventListener("click", async () => {
+    clearBtn.addEventListener("click", async () => {
+      if (!isPlannerRole()) return;
+      const confirmed = await confirmPlainAction({
+        title: "Clear all saved forecasts?",
+        message: `Permanently delete all ${historyState.total.toLocaleString()} saved forecasts from the database? This cannot be undone.`,
+        confirmLabel: "Yes, delete",
+        destructive: true,
+      });
+      if (!confirmed) return;
       try {
         await clearPredictionHistory();
-        historyState.confirmClear = false;
         historyState.page = 0;
         await loadHistoryPage();
+        showActionConfirmation({ message: "All saved forecasts were deleted." });
       } catch (err) {
-        historyState.errorMsg = extractApiError(err);
+        historyState.errorMsg = formatFriendlyError(extractApiError(err));
         renderHistoryPage();
       }
     });
@@ -486,11 +587,19 @@ function bindHistoryEvents() {
       const delBtn = e.target.closest("button[data-delete-scen]");
       if (!delBtn || !isPlannerRole()) return;
       const id = Number(delBtn.getAttribute("data-delete-scen"));
+      const confirmed = await confirmPlainAction({
+        title: "Delete saved plan?",
+        message: `Remove saved what-if plan #${id} from the log? This cannot be undone.`,
+        confirmLabel: "Yes, delete",
+        destructive: true,
+      });
+      if (!confirmed) return;
       try {
         await deleteScenarioRun(id);
         await loadHistoryPage();
+        showActionConfirmation({ message: `Saved plan #${id} was deleted.` });
       } catch (err) {
-        historyState.scenarioError = extractApiError(err);
+        historyState.scenarioError = formatFriendlyError(extractApiError(err));
         renderHistoryPage();
       }
     });
@@ -534,27 +643,42 @@ async function handleTableAction(e) {
     const id = Number(saveBtn.getAttribute("data-save-actual"));
     const input = document.getElementById("edit-actual-input");
     const val = input ? parseFloat(input.value) : NaN;
-    if (Number.isNaN(val) || val < 0) return;
+    if (Number.isNaN(val) || val < 0) {
+      historyState.errorMsg = "Please enter a meter reading of 0 kWh or higher.";
+      renderHistoryPage();
+      return;
+    }
     try {
       await updatePredictionActual(id, val);
       historyState.editingId = null;
       await loadHistoryPage();
+      showActionConfirmation({
+        message: `Recorded actual use (${val.toFixed(3)} kWh) for forecast #${id}.`,
+      });
     } catch (err) {
-      historyState.errorMsg = extractApiError(err);
+      historyState.errorMsg = formatFriendlyError(extractApiError(err));
       renderHistoryPage();
     }
     return;
   }
 
-  const delBtn = e.target.closest("button[data-delete-pred]");
+  const delBtn = e.target.closest("button[data-delete-pred], button[data-delete-id]");
   if (delBtn) {
     if (!isPlannerRole()) return;
-    const id = Number(delBtn.getAttribute("data-delete-pred"));
+    const id = Number(delBtn.getAttribute("data-delete-pred") || delBtn.getAttribute("data-delete-id"));
+    const confirmed = await confirmPlainAction({
+      title: "Delete saved forecast?",
+      message: `Remove forecast #${id} from the saved log? This cannot be undone.`,
+      confirmLabel: "Yes, delete",
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       await deletePredictionRecord(id);
       await loadHistoryPage();
+      showActionConfirmation({ message: `Forecast #${id} was deleted.` });
     } catch (err) {
-      historyState.errorMsg = extractApiError(err);
+      historyState.errorMsg = formatFriendlyError(extractApiError(err));
       renderHistoryPage();
     }
   }
@@ -564,6 +688,7 @@ function renderHistoryChart() {
   const canvas = document.getElementById("history-accuracy-chart");
   if (!canvas) return;
   if (historyState.chart) historyState.chart.destroy();
+  const simple = isSimpleMode();
   const ordered = [...historyState.records].reverse();
 
   historyState.chart = new Chart(canvas.getContext("2d"), {
@@ -572,24 +697,24 @@ function renderHistoryChart() {
       labels: ordered.map((r) => `#${r.id}`),
       datasets: [
         {
-          label: "Observed actual (kWh)",
-          shortLabel: "Actual",
+          label: simple ? "Recorded use (kWh)" : "Observed actual (kWh)",
+          shortLabel: simple ? "Recorded" : "Actual",
           data: ordered.map((r) => r.actual_kwh),
           ...getDatasetStyle("actual", { spanGaps: true, pointRadius: 3 }),
         },
         {
-          label: "Predicted (kWh)",
-          shortLabel: "Forecast",
+          label: simple ? "Expected use (kWh)" : "Predicted (kWh)",
+          shortLabel: simple ? "Expected" : "Forecast",
           data: ordered.map((r) => r.predicted_kwh),
           ...getDatasetStyle("forecast", { pointRadius: 3 }),
         },
       ],
     },
     options: getBaseChartOptions({
-      yTitle: "Demand (kWh)",
+      yTitle: "Electricity use (kWh)",
       xMaxTicks: 10,
       showLegend: false,
-      rightPad: 68,
+      rightPad: 76,
       directLabels: { enabled: true, lineLabels: true },
     }),
   });
