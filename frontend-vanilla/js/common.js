@@ -925,7 +925,7 @@ function renderTourBannerIfNeeded(forceStep = null) {
       <div class="tour-banner">
         <div>
           <strong style="font-size:16px;color:var(--text);">New here? Take a quick 5-step guide tour</strong>
-          <p class="text-muted" style="font-size:15px;margin-top:2px;">Learn where to check your 50 kW limit, view top homes, test weather what-ifs, and print reports.</p>
+          <p class="text-muted" style="font-size:15px;margin-top:2px;">Learn where to check your 50 kilowatt (kW) limit, view top homes, test weather what-ifs, and print reports.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" id="tour-skip-btn" class="btn btn-secondary btn-sm">Skip</button>

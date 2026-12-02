@@ -1,9 +1,10 @@
 /**
- * PeakSignal Overview Page (Phase 2 Clarity Pilot)
+ * PeakSignal Home / Overview Page (Addendum v3 — Manager & Detailed Dual View)
  * Module: js/overview.js
  *
  * Zero hardcoded hex literals; all colors read dynamically via getClarityTokens().
- * Every annotation, top-3 miss, delta, and caption is computed from loaded data.
+ * Every verdict, status badge, 24h strip quartile band, top-3 miss, delta, and
+ * caption is computed from loaded API data only.
  */
 
 const initialHorizon = Number(new URLSearchParams(window.location.search).get("horizon"));
@@ -12,13 +13,14 @@ const overviewState = {
   portfolio: null,
   capacity: null,
   horizonHours: [24, 48, 72].includes(initialHorizon) ? initialHorizon : 72,
+  showAsTable: false,
   heroChart: null,
   hourlyChart: null,
 };
 
 async function loadOverviewPage() {
   const root = document.getElementById("page-root");
-  showLoading(root, "Loading historical telemetry & day-ahead test-window predictions...");
+  showLoading(root, "Checking your 60 homes and building the forecast...");
   try {
     const [ovRes, portRes, capRes] = await Promise.allSettled([
       getOverviewAnalytics(),
@@ -30,8 +32,9 @@ async function loadOverviewPage() {
     overviewState.portfolio = portRes.status === "fulfilled" ? portRes.value : null;
     overviewState.capacity = capRes.status === "fulfilled" ? capRes.value : null;
     renderOverviewPage();
+    renderTourBannerIfNeeded();
   } catch (err) {
-    showError(root, extractApiError(err), loadOverviewPage);
+    showError(root, err, loadOverviewPage);
   }
 }
 
@@ -39,7 +42,7 @@ async function loadOverviewPage() {
  * Compute top-N forecast misses in the visible window spaced >= minGapHrs apart.
  */
 function computeTopMisses(slice, count = 3, minGapHrs = 2) {
-  const ranked = slice
+  const ranked = (slice || [])
     .map((r, index) => {
       const diff = Number(r.actual_kwh) - Number(r.predicted_kwh);
       return {
@@ -64,12 +67,20 @@ function computeTopMisses(slice, count = 3, minGapHrs = 2) {
   return picked;
 }
 
-/**
- * Compute dynamic plain-English finding for the visible Actual vs Forecast slice.
- */
 function buildHeroCaption(slice, misses) {
-  if (!slice || !slice.length) return "No test-window observations available.";
+  if (!slice || !slice.length) return "No test readings found for this window.";
   const peakPts = slice.filter((r) => r.is_peak || (r.hour >= 17 && r.hour <= 19));
+  if (isSimpleMode()) {
+    const firstDate = slice[0].timestamp ? slice[0].timestamp.slice(0, 10) : "2013-12-29";
+    const lastDate = slice[slice.length - 1].timestamp ? slice[slice.length - 1].timestamp.slice(0, 10) : "2013-12-31";
+    const maxActual = slice.reduce((b, r) => (Number(r.actual_kwh) > Number(b.actual_kwh) ? r : b), slice[0]);
+    if (!misses.length) {
+      return `The orange dashed forecast follows real use from ${firstDate} to ${lastDate}.`;
+    }
+    const top = misses[0];
+    return `Highest real use was ${Number(maxActual.actual_kwh).toFixed(1)} kWh on ${maxActual.label}. Biggest forecast gap was ${top.absErr.toFixed(1)} kWh on ${top.label}.`;
+  }
+
   let peakBiasText = "Forecast tracks overall load closely";
   if (peakPts.length) {
     const meanSigned = peakPts.reduce((s, r) => s + (r.predicted_kwh - r.actual_kwh), 0) / peakPts.length;
@@ -87,156 +98,283 @@ function buildHeroCaption(slice, misses) {
   return `${peakBiasText}; largest miss on ${top.label} (${dir} by ${top.absErr.toFixed(2)} kWh).`;
 }
 
-/**
- * Compute "(value now - value 24h earlier) / value 24h earlier" dynamically.
- */
 function computeSameHourYesterdayDelta(data) {
   const kpis = data?.kpis;
   const series = data?.actual_vs_predicted || [];
   if (!kpis || !series.length || !kpis.next_hour_timestamp) return null;
 
   const targetMs = new Date(String(kpis.next_hour_timestamp).replace(" ", "T") + ":00Z").getTime() - 24 * 3600 * 1000;
-  let match = series.find((pt) => {
-    const ms = new Date(String(pt.timestamp).replace(" ", "T") + ":00Z").getTime();
-    return ms === targetMs;
-  });
-  if (!match && series.length >= 25) {
-    match = series[series.length - 25];
-  }
+  let match = series.find((pt) => new Date(String(pt.timestamp).replace(" ", "T") + ":00Z").getTime() === targetMs);
+  if (!match && series.length >= 25) match = series[series.length - 25];
   if (!match || !match.actual_kwh || match.actual_kwh <= 0) return null;
   const pct = ((Number(kpis.next_hour_forecast_kwh) - Number(match.actual_kwh)) / Number(match.actual_kwh)) * 100;
-  return {
-    pct,
-    yesterdayKwh: Number(match.actual_kwh),
-    yesterdayLabel: match.label,
-  };
+  return { pct, yesterdayKwh: Number(match.actual_kwh), yesterdayLabel: match.label };
 }
 
-function getUtilizationStatus(pct) {
-  if (pct > 85) return { status: "Poor", barVar: "var(--poor)" };
-  if (pct >= 70) return { status: "Watch", barVar: "var(--watch)" };
-  return { status: "Good", barVar: "var(--good)" };
+function buildVerdictCardHtml(portfolio, capacity, dist) {
+  const homes = Number((capacity && capacity.monitored_households) || (portfolio && portfolio.monitored_households) || 60);
+  const peakKw = Number((capacity && capacity.coincident_peak_kw) || (portfolio && portfolio.est_aggregate_peak_kwh) || 0);
+  const limitKw = Number((capacity && capacity.allocated_capacity_kw) || 50);
+  const statusInfo = evaluateCapacityStatus(peakKw, limitKw);
+  const badgeText = isSimpleMode() ? statusInfo.simpleBadge : statusInfo.detailedBadge;
+
+  const peakHourPt = (dist || []).reduce((best, cur) => (Number(cur.mean_kwh) > Number(best?.mean_kwh ?? -1) ? cur : best), null);
+  const busiestHourWord = peakHourPt ? formatHourShortAmPm(peakHourPt.hour) : "7 pm";
+  const spareAbs = Math.abs(statusInfo.spare).toFixed(1);
+  const sparePhrase =
+    statusInfo.spare >= 0
+      ? `You have about ${spareAbs} kilowatts (kW) to spare.`
+      : `You are about ${spareAbs} kilowatts (kW) over your limit.`;
+
+  return `
+    <section class="verdict-card print-card" aria-label="Limit safety check">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;">
+        <div style="flex:1;min-width:260px;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px;">
+            ${createStatusBadge(statusInfo.status, badgeText)}
+            <span class="text-muted tabular-nums" style="font-size:15px;font-weight:600;">${statusInfo.pct.toFixed(0)}% of limit used (${escapeHtml(statusInfo.ruleText)})</span>
+          </div>
+          <p class="verdict-sentence">
+            Your ${homes} homes may use up to <span class="tabular-nums">${peakKw.toFixed(1)}</span> kilowatts (kW) at the busiest hour (${escapeHtml(busiestHourWord)}).
+            Your limit is <span class="tabular-nums">${limitKw.toFixed(0)}</span> kilowatts (kW). ${escapeHtml(sparePhrase)}
+          </p>
+        </div>
+        <a href="portfolio.html" class="btn btn-secondary">Open My Homes</a>
+      </div>
+    </section>`;
+}
+
+function build24HourStripHtml(series) {
+  const slice24 = (series || []).slice(-24);
+  if (!slice24.length) return "";
+  const forecastDate = slice24[0].timestamp ? slice24[0].timestamp.slice(0, 10) : "2013-12-31";
+  const predVals = slice24.map((pt) => Number(pt.predicted_kwh));
+  const cutoffs = computeHourlyQuartileCutoffs(predVals);
+
+  const ranked = [...slice24].sort((a, b) => Number(b.predicted_kwh) - Number(a.predicted_kwh));
+  const topThreeNames = ranked.slice(0, 3).map((pt) => formatHourShortAmPm(pt.hour));
+
+  const cellsHtml = slice24
+    .map((pt) => {
+      const val = Number(pt.predicted_kwh);
+      const info = classifyHourlyBand(val, cutoffs);
+      const inPeak = Boolean(pt.is_peak || (pt.hour >= 17 && pt.hour <= 19));
+      const hourWord = formatHourShortAmPm(pt.hour);
+      const dotColor =
+        info.band === "Very busy"
+          ? "var(--poor)"
+          : info.band === "Busy"
+          ? "var(--watch)"
+          : info.band === "Normal"
+          ? "var(--actual)"
+          : "var(--good)";
+      return `
+        <div class="hour-cell ${inPeak ? "is-peak-window" : ""}" style="background:${info.style.bg};color:${info.style.text};">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+            <span style="font-size:14px;font-weight:600;">${escapeHtml(hourWord)}</span>
+            ${inPeak ? `<span style="font-size:13px;font-weight:700;">Peak</span>` : ""}
+          </div>
+          <span style="font-size:14px;font-weight:700;">${escapeHtml(info.band)}</span>
+          <span class="tabular-nums" style="font-size:13px;opacity:0.95;">${val.toFixed(2)} kWh</span>
+        </div>`;
+    })
+    .join("");
+
+  const quartileRuleNote = !isSimpleMode()
+    ? `<p class="text-muted" style="font-size:14px;margin-top:8px;">Band cutoffs from ${escapeHtml(forecastDate)} quartiles: Quiet &lt; ${cutoffs.q1.toFixed(2)} kWh, Normal ${cutoffs.q1.toFixed(2)}–${cutoffs.q2.toFixed(2)} kWh, Busy ${cutoffs.q2.toFixed(2)}–${cutoffs.q3.toFixed(2)} kWh, Very busy &ge; ${cutoffs.q3.toFixed(2)} kWh (sample meter).</p>`
+    : "";
+
+  return `
+    <section class="card print-card" aria-label="24-hour electricity outlook strip">
+      <div class="card-header" style="margin-bottom:10px;">
+        <div>
+          <h2 class="card-title">Next 24 hours at a glance</h2>
+          <p class="card-subtitle" style="font-size:15px;">Showing the forecast in kilowatt-hours (kWh) for <span class="mono-ts" style="font-weight:600;">${escapeHtml(forecastDate)}</span> (sample meter). Busiest hours for this meter: <strong>${escapeHtml(topThreeNames.join(", "))}</strong>.</p>
+        </div>
+        <div class="legend-item" style="font-size:14px;color:var(--text-2);">
+          <span class="swatch-box" style="background:var(--load-offpeak);"></span><span>Quiet</span>
+          <span class="swatch-box" style="background:var(--load-low);"></span><span>Normal</span>
+          <span class="swatch-box" style="background:var(--load-high);"></span><span>Busy</span>
+          <span class="swatch-box" style="background:var(--load-peak);"></span><span>Very busy</span>
+        </div>
+      </div>
+      <div class="hour-strip" role="region" aria-label="24-hour forecast strip for ${escapeHtml(forecastDate)}">${cellsHtml}</div>
+      ${quartileRuleNote}
+    </section>`;
+}
+
+function buildTaskTilesHtml() {
+  const tiles = [
+    {
+      title: "Check the forecast day's demand",
+      desc: "Run a quick 3-step check for one home and weather condition.",
+      href: "forecast.html",
+      cta: "Open Predict Demand ->",
+    },
+    {
+      title: "Try a what-if",
+      desc: "See what changes in a heatwave, cold spell, or rainy evening.",
+      href: "simulator.html",
+      cta: "Open What If? ->",
+    },
+    {
+      title: "See which homes use most",
+      desc: "Spot top electricity users and adjust your group of homes.",
+      href: "portfolio.html#contributors",
+      cta: "Open My Homes ->",
+    },
+  ];
+  return `
+    <nav class="task-grid no-print" aria-label="Quick tasks">
+      ${tiles
+        .map(
+          (t) => `
+          <a href="${t.href}" class="task-tile">
+            <div>
+              <h2 style="font-size:18px;font-weight:800;color:var(--text);">${escapeHtml(t.title)}</h2>
+              <p style="font-size:15px;color:var(--text-2);margin-top:6px;line-height:1.45;">${escapeHtml(t.desc)}</p>
+            </div>
+            <span style="font-size:15px;font-weight:700;color:var(--actual);margin-top:4px;">${escapeHtml(t.cta)}</span>
+          </a>`
+        )
+        .join("")}
+    </nav>`;
 }
 
 function renderOverviewPage() {
   const root = document.getElementById("page-root");
   const { data, portfolio, capacity } = overviewState;
   const kpis = data.kpis;
-  const slice = data.actual_vs_predicted.slice(-overviewState.horizonHours);
+  const simple = isSimpleMode();
+  const slice = (data.actual_vs_predicted || []).slice(-overviewState.horizonHours);
   const misses = computeTopMisses(slice, 3, 2);
   const heroCaption = buildHeroCaption(slice, misses);
 
-  const horizonControl = createSegmentedControlHtml({
-    id: "horizon-controls",
-    label: "Test window horizon",
-    activeValue: String(overviewState.horizonHours),
-    items: [
-      { value: "24", label: "24 Hours" },
-      { value: "48", label: "48 Hours" },
-      { value: "72", label: "72 Hours" },
-      { href: "explorer.html", label: "Custom" },
-    ],
-  });
+  const horizonControl = `
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+      ${createSegmentedControlHtml({
+        id: "horizon-controls",
+        label: "Time window",
+        activeValue: String(overviewState.horizonHours),
+        items: [
+          { value: "24", label: "24 Hours" },
+          { value: "48", label: "48 Hours" },
+          { value: "72", label: "72 Hours" },
+          { href: "explorer.html", label: simple ? "More dates" : "Custom" },
+        ],
+      })}
+      <button type="button" id="overview-table-toggle" class="btn btn-secondary btn-sm">${overviewState.showAsTable ? "Show as chart" : "Show as table"}</button>
+    </div>`;
 
   const heroLegend = createChartLegendHtml([
-    { kind: "actual", label: "Actual load (kWh)" },
-    { kind: "forecast", label: "Day-ahead forecast (LightGBM)" },
-    { kind: "box", label: "UK peak (17:00-19:00)", tokenVar: "var(--peak-band)" },
-    { kind: "box", label: "Top-3 forecast misses", tokenVar: "var(--miss-band)" },
+    { kind: "actual", label: simple ? "Real electricity used (kWh)" : "Actual load (kWh)" },
+    { kind: "forecast", label: simple ? "Computer forecast (kWh)" : "Day-ahead forecast (LightGBM)" },
+    { kind: "box", label: simple ? "Busy evening hours (5–7 pm)" : "UK peak (17:00-19:00)", tokenVar: "var(--peak-band)" },
+    ...(simple ? [] : [{ kind: "box", label: "Top-3 forecast misses", tokenVar: "var(--miss-band)" }]),
   ]);
+
+  const tableRowsHtml = slice
+    .map(
+      (r) => `
+      <tr>
+        <td class="mono-ts">${escapeHtml(r.label)}</td>
+        <td class="num tabular-nums">${Number(r.actual_kwh).toFixed(2)} kWh</td>
+        <td class="num tabular-nums">${Number(r.predicted_kwh).toFixed(2)} kWh</td>
+        <td class="num tabular-nums">${(Number(r.predicted_kwh) - Number(r.actual_kwh)).toFixed(2)} kWh</td>
+      </tr>`
+    )
+    .join("");
+
+  const heroBody = overviewState.showAsTable
+    ? `<div class="table-wrap" style="max-height:300px;overflow-y:auto;"><table class="data-table"><caption>Hourly actual and forecast use for ${escapeHtml(kpis.sample_household || "MAC000010")}</caption><thead><tr><th scope="col">Time</th><th scope="col" class="num">Real use</th><th scope="col" class="num">Forecast</th><th scope="col" class="num">Difference</th></tr></thead><tbody>${tableRowsHtml}</tbody></table></div><p class="chart-caption">${escapeHtml(heroCaption)}</p>`
+    : `<div class="chart-box"><canvas id="overview-hero-chart" role="img" aria-label="Actual versus forecast electricity demand" aria-describedby="overview-hero-caption"></canvas></div>${heroLegend}<p id="overview-hero-caption" class="chart-caption">${escapeHtml(heroCaption)}</p>`;
+
+  const moreDetailsContent = `
+    <div class="grid-12" style="margin-top:12px;">
+      ${buildDayAheadCardHtml(data)}
+      ${buildWapeCardHtml(kpis)}
+      ${buildHourlyCardHtml(data.hourly_distribution || [])}
+    </div>
+    ${portfolio ? buildPortfolioStripHtml(portfolio, capacity) : ""}`;
 
   root.innerHTML = `
     <div class="page-stack">
-      ${buildHeroBannerHtml()}
-      ${createChartCardHtml({
-        title: `Actual vs. calibrated LightGBM day-ahead forecast (${escapeHtml(kpis.sample_household || "MAC000010")})`,
-        subtitle: `Held-out December 2013 test window (${overviewState.horizonHours}-hour slice; shaded UK peak and top-3 forecast misses)`,
+      ${buildPageHeaderHtml({ pageFile: "index.html" })}
+      ${buildVerdictCardHtml(portfolio, capacity, data.hourly_distribution || [])}
+      ${build24HourStripHtml(data.actual_vs_predicted || [])}
+      ${buildTaskTilesHtml()}
+      ${createCardHtml({
+        title: simple
+          ? `Real electricity use vs. computer forecast (Meter ${escapeHtml(kpis.sample_household || "MAC000010")})`
+          : `Actual vs. calibrated LightGBM day-ahead forecast (${escapeHtml(kpis.sample_household || "MAC000010")})`,
+        subtitle: simple
+          ? `${overviewState.horizonHours}-hour sample window in December 2013`
+          : `Held-out December 2013 test window (${overviewState.horizonHours}-hour slice; shaded UK peak and top-3 forecast misses)`,
         actionHtml: horizonControl,
-        canvasId: "overview-hero-chart",
-        legendHtml: heroLegend,
-        caption: heroCaption,
+        bodyHtml: heroBody,
         primary: true,
       })}
-      <div class="grid-12">
-        ${buildDayAheadCardHtml(data)}
-        ${buildWapeCardHtml(kpis)}
-        ${buildHourlyCardHtml(data.hourly_distribution || [])}
-      </div>
-      ${portfolio ? buildPortfolioStripHtml(portfolio, capacity) : ""}
-      ${createProvenanceFooterHtml({
-        dataset: `UKPN / UCI London Smart Meter Trial (${kpis.dataset_households} households, ${Number(kpis.dataset_rows).toLocaleString()} hourly readings)`,
-        windowText: "Train Jan-Oct 2013; held-out test Nov-Dec 2013",
-        modelText: "Calibrated LightGBM (lags >= 24h)",
-        calibrationText: "October hourly residual bias adjustment",
-      })}
-    </div>
-  `;
+      ${
+        simple
+          ? `<details class="help-card" id="overview-more-details"><summary><span>More details: Extra numbers &amp; daily chart</span><span style="font-size:14px;font-weight:600;">Open / Close</span></summary>${moreDetailsContent}</details>`
+          : moreDetailsContent
+      }
+      ${buildPageHelpDetailsHtml("index.html")}
+      ${createProvenanceFooterHtml()}
+    </div>`;
 
-  bindHorizonButtons();
-  renderHeroChart(slice, misses);
+  bindOverviewEvents();
+  if (!overviewState.showAsTable) {
+    renderHeroChart(slice, misses);
+  }
   renderHourlyBarChart(data.hourly_distribution || []);
   applyRolePermissions();
-}
-
-function buildHeroBannerHtml() {
-  return `
-    <div class="hero-row">
-      <div>
-        <h1 class="hero-title">Household demand &amp; day-ahead telemetry</h1>
-        <p class="hero-sub">Out-of-sample household load monitoring and day-ahead LightGBM forecast accuracy.</p>
-      </div>
-      <div style="display:flex;flex-wrap:wrap;gap:10px;">
-        <a href="simulator.html" class="btn btn-secondary" title="Compare weather, tariff, and capacity planning scenarios">Scenario Simulator</a>
-        <a href="forecast.html" class="btn btn-primary" title="Predict next-hour demand for a single household from 14 inputs">Predict Household Hour</a>
-      </div>
-    </div>`;
 }
 
 function buildDayAheadCardHtml(data) {
   const kpis = data.kpis;
   const delta = computeSameHourYesterdayDelta(data);
   const deltaHtml = delta
-    ? `<div class="tabular-nums" style="color:var(--baseline-text);font-weight:600;font-size:13px;">${delta.pct >= 0 ? "&#9650; +" : "&#9660; "}${delta.pct.toFixed(1)}% vs same hour yesterday</div>`
+    ? `<div class="tabular-nums" style="color:var(--baseline-text);font-weight:600;font-size:14px;">${delta.pct >= 0 ? "&#9650; +" : "&#9660; "}${delta.pct.toFixed(1)}% vs same hour yesterday</div>`
     : "";
 
   return `
     <div class="col-span-3">
       ${createCardHtml({
-        title: "Day-ahead forecast",
-        subtitle: `Next hour for ${escapeHtml(kpis.sample_household || "MAC000010")}`,
+        title: isSimpleMode() ? "Next-day forecast (1 meter)" : "Day-ahead forecast",
+        subtitle: `Sample home ${escapeHtml(kpis.sample_household || "MAC000010")}`,
         bodyHtml: `
           <div class="kpi-value-row" style="margin-top:0;">
-            <span class="kpi-value tabular-nums" style="font-size:34px;">${Number(kpis.next_hour_forecast_kwh).toFixed(3)}</span>
+            <span class="kpi-value tabular-nums">${Number(kpis.next_hour_forecast_kwh).toFixed(3)}</span>
             <span class="kpi-unit">kWh</span>
           </div>
-          ${deltaHtml ? `<div style="margin-top:8px;">${deltaHtml}</div>` : ""}
-          <div class="divider-list" style="margin-top:14px;font-size:13px;">
-            <div style="display:flex;justify-content:space-between;padding:7px 0;"><span class="text-muted">Target hour</span><strong class="mono-ts">${escapeHtml(kpis.next_hour_timestamp || "")}</strong></div>
-            <div style="display:flex;justify-content:space-between;padding:7px 0;"><span class="text-muted">Latest actual</span><strong class="tabular-nums">${Number(kpis.latest_actual_kwh).toFixed(3)} kWh</strong></div>
-            ${delta ? `<div style="display:flex;justify-content:space-between;padding:7px 0;"><span class="text-muted">Same hour yesterday</span><strong class="tabular-nums" style="color:var(--baseline-text);">${delta.yesterdayKwh.toFixed(3)} kWh</strong></div>` : ""}
+          ${deltaHtml}
+          <div class="divider-list" style="margin-top:12px;font-size:14px;">
+            <div style="display:flex;justify-content:space-between;padding:7px 0;"><span class="text-muted">Target time</span><strong class="mono-ts">${escapeHtml(kpis.next_hour_timestamp)}</strong></div>
+            <div style="display:flex;justify-content:space-between;padding:7px 0;"><span class="text-muted">Latest reading</span><strong class="tabular-nums">${Number(kpis.latest_actual_kwh).toFixed(3)} kWh</strong></div>
+            <div style="display:flex;justify-content:space-between;padding:7px 0;"><span class="text-muted">Same hour yesterday</span><strong class="tabular-nums">${delta ? delta.yesterdayKwh.toFixed(3) + " kWh" : "N/A"}</strong></div>
           </div>`,
       })}
     </div>`;
 }
 
 function buildWapeCardHtml(kpis) {
+  const simple = isSimpleMode();
   return `
     <div class="col-span-5">
       ${createCardHtml({
-        title: `Peak-period WAPE ${createGlossaryTip("WAPE")}`,
-        subtitle: "Average forecast error during 17:00-19:00 (held-out Nov-Dec test)",
+        title: simple ? `Average forecast error ${createGlossaryTip("WAPE")}` : `Peak-period WAPE ${createGlossaryTip("WAPE")}`,
+        subtitle: simple ? "180-home evening test average (Nov–Dec 2013)" : "Aggregate portfolio error during 17:00-19:00 across 180 homes (Nov-Dec test)",
         bodyHtml: `
-          <div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px;">
-            <div>
-              <span class="kpi-value tabular-nums" style="font-size:34px;">5.74%</span>
-              <p style="font-size:13px;color:var(--text-2);margin-top:4px;">average forecast error during 17:00-19:00</p>
-            </div>
+          <div style="margin-bottom:10px;">
+            <span class="kpi-value tabular-nums" style="font-size:32px;">5.74%</span>
+            <p style="font-size:14px;color:var(--text-2);margin-top:4px;">Lower error means closer evening group forecasts.</p>
           </div>
-          <div class="divider-list" style="font-size:13px;">
-            <div style="display:flex;justify-content:space-between;padding:7px 0;"><span class="text-muted">Trial mean baseline</span><strong class="tabular-nums" style="color:var(--baseline-text);">${Number(kpis.dataset_mean_kwh).toFixed(4)} kWh</strong></div>
-            <div style="display:flex;justify-content:space-between;padding:7px 0;"><span class="text-muted">Households</span><strong class="tabular-nums">${Number(kpis.dataset_households).toLocaleString()}</strong></div>
-            <div style="display:flex;justify-content:space-between;padding:7px 0;"><span class="text-muted">Observations</span><strong class="tabular-nums">${Number(kpis.dataset_rows).toLocaleString()}</strong></div>
-            <div style="display:flex;justify-content:space-between;padding:7px 0;"><span class="text-muted">Model</span><strong>Calibrated LightGBM</strong></div>
+          <div class="divider-list" style="font-size:14px;">
+            <div style="display:flex;justify-content:space-between;padding:7px 0;"><span class="text-muted">Normal hourly average</span><strong class="tabular-nums" style="color:var(--baseline-text);">${Number(kpis.dataset_mean_kwh).toFixed(4)} kWh</strong></div>
+            <div style="display:flex;justify-content:space-between;padding:7px 0;"><span class="text-muted">Homes in 2013 study</span><strong class="tabular-nums">${Number(kpis.dataset_households).toLocaleString()}</strong></div>
+            <div style="display:flex;justify-content:space-between;padding:7px 0;"><span class="text-muted">Hourly meter readings</span><strong class="tabular-nums">${Number(kpis.dataset_rows).toLocaleString()}</strong></div>
+            <div style="display:flex;justify-content:space-between;padding:7px 0;"><span class="text-muted">Method</span><strong>${simple ? "Computer forecast" : "Calibrated LightGBM"}</strong></div>
           </div>`,
       })}
     </div>`;
@@ -255,8 +393,8 @@ function buildHourlyCardHtml(dist) {
   const peakPt = dist.reduce((best, cur) => (cur.mean_kwh > (best?.mean_kwh ?? -1) ? cur : best), null);
   const lowPt = dist.reduce((best, cur) => (cur.mean_kwh < (best?.mean_kwh ?? Infinity) ? cur : best), null);
   const caption = peakPt && lowPt
-    ? `Daily average peaks at ${peakPt.label} (${Number(peakPt.mean_kwh).toFixed(3)} kWh), ${(Number(peakPt.mean_kwh) / Math.max(0.001, Number(lowPt.mean_kwh))).toFixed(1)}x the overnight low at ${lowPt.label} (${Number(lowPt.mean_kwh).toFixed(3)} kWh).`
-    : "Hourly demand distribution across 2013.";
+    ? `Homes use the most electricity around ${formatHourShortAmPm(peakPt.hour)} (${Number(peakPt.mean_kwh).toFixed(2)} kWh), vs lowest overnight use at ${formatHourShortAmPm(lowPt.hour)} (${Number(lowPt.mean_kwh).toFixed(2)} kWh).`
+    : "Hourly demand across 2013.";
 
   const legendHtml = `
     <div class="load-legend">
@@ -270,8 +408,8 @@ function buildHourlyCardHtml(dist) {
   return `
     <div class="col-span-4">
       ${createChartCardHtml({
-        title: "Demand by hour (daily avg)",
-        subtitle: "24-hour mean across 180 households",
+        title: "Average daily use by hour",
+        subtitle: "24-hour average across all 180 homes",
         canvasId: "overview-hourly-chart",
         chartBoxClass: "chart-box-sm",
         legendHtml,
@@ -281,64 +419,46 @@ function buildHourlyCardHtml(dist) {
 }
 
 function buildPortfolioStripHtml(portfolio, capacity) {
-  const capHtml = capacity ? buildCapacityAdequacyHtml(capacity) : "";
+  const cap = capacity || {};
+  const peakKw = Number(cap.coincident_peak_kw || portfolio.est_aggregate_peak_kwh || 0);
+  const limitKw = Number(cap.allocated_capacity_kw || 50);
+  const st = evaluateCapacityStatus(peakKw, limitKw);
+  const fillPct = Math.min(st.pct, 100);
+  const badgeTxt = isSimpleMode() ? st.simpleBadge : st.detailedBadge;
+
   return `
     <section class="page-stack" style="padding-top:12px;border-top:1px solid var(--border);">
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
-        <div>
-          <h2 style="font-size:18px;font-weight:800;">Monitored portfolio capacity</h2>
-          <p class="text-muted" style="font-size:13px;">Active portfolio: ${escapeHtml(portfolio.portfolio_name)}</p>
-        </div>
-        <a href="portfolio.html" class="btn btn-tint btn-sm">Manage household portfolio (${portfolio.monitored_households} / ${portfolio.total_available}) &rarr;</a>
-      </div>
-      <div class="grid-4">
-        ${createKpiCardHtml({ title: "Monitored households", value: String(portfolio.monitored_households), unit: `/ ${portfolio.total_available}`, subtitle: `${portfolio.coverage_pct}% of trial dataset` })}
-        ${createKpiCardHtml({ title: "Est. aggregate peak (kWh in hour)", value: Number(portfolio.est_aggregate_peak_kwh).toFixed(1), unit: "kWh", subtitle: "Expected 17:00-19:00 draw" })}
-        ${createKpiCardHtml({ title: "Portfolio coverage", value: String(portfolio.coverage_pct), unit: "%", subtitle: portfolio.portfolio_name })}
-        ${createKpiCardHtml({ title: "Per-household peak avg", value: Number(portfolio.per_hh_peak_avg_kwh).toFixed(3), unit: "kWh", subtitle: "Mean 17:00-19:00 meter load" })}
-      </div>
-      ${capHtml}
+      ${createCardHtml({
+        title: isSimpleMode() ? "Group capacity check" : `Capacity adequacy ${createGlossaryTip("headroom")}`,
+        subtitle: `${escapeHtml(cap.portfolio_name || portfolio.portfolio_name)} (${portfolio.monitored_households} of ${portfolio.total_available} homes)`,
+        actionHtml: createStatusBadge(st.status, badgeTxt),
+        bodyHtml: `
+          <div style="display:flex;justify-content:space-between;font-size:15px;color:var(--text-2);margin-bottom:8px;">
+            <span>How full your ${limitKw.toFixed(0)} kW limit is (OK under 80%, Getting close 80–100%, Over limit over 100%)</span>
+            <strong class="tabular-nums">${st.pct.toFixed(1)}%</strong>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:${fillPct}%;background:${st.barVar};"></div></div>`,
+      })}
     </section>`;
 }
 
-function buildCapacityAdequacyHtml(cap) {
-  const utilPct = Number(cap.utilization_pct);
-  const utilEval = getUtilizationStatus(utilPct);
-  const fillPct = Math.min(utilPct, 100);
-  const alertsHtml = (cap.alerts || [])
-    .map((a) => `<div class="alert-banner alert-warn" style="margin-top:10px;">${getIconSvg("alert")}<span>${escapeHtml(typeof a === "string" ? a : a.message)}</span></div>`)
-    .join("");
-
-  return createCardHtml({
-    title: `Capacity adequacy ${createGlossaryTip("headroom")}`,
-    subtitle: `${escapeHtml(cap.portfolio_name)} · Coincident peak ${createGlossaryTip("coincident peak")}`,
-    actionHtml: createStatusBadge(utilEval.status, `${utilEval.status} (${utilPct.toFixed(1)}% used)`),
-    bodyHtml: `
-      <div class="grid-4" style="gap:12px;margin-bottom:14px;">
-        <div class="soft-tile"><span class="text-muted" style="font-size:13px;">Allocated capacity</span><p class="kpi-value tabular-nums" style="font-size:20px;margin-top:4px;">${Number(cap.allocated_capacity_kw).toFixed(1)} kW</p></div>
-        <div class="soft-tile"><span class="text-muted" style="font-size:13px;">Coincident peak</span><p class="kpi-value tabular-nums" style="font-size:20px;margin-top:4px;">${Number(cap.coincident_peak_kw).toFixed(2)} kW</p></div>
-        <div class="soft-tile"><span class="text-muted" style="font-size:13px;">Remaining headroom</span><p class="kpi-value tabular-nums" style="font-size:20px;margin-top:4px;">${Number(cap.headroom_kw).toFixed(2)} kW</p></div>
-        <div class="soft-tile"><span class="text-muted" style="font-size:13px;">Capacity utilisation</span><p class="kpi-value tabular-nums" style="font-size:20px;margin-top:4px;">${utilPct.toFixed(1)}%</p></div>
-      </div>
-      <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--text-2);margin-bottom:6px;">
-        <span>Utilisation vs allocated limit (thresholds: &lt;70% good, 70-85% watch, &gt;85% poor)</span>
-        <strong class="tabular-nums">${utilPct.toFixed(1)}% of ${Number(cap.allocated_capacity_kw).toFixed(0)} kW</strong>
-      </div>
-      <div class="progress-track"><div class="progress-fill" style="width:${fillPct}%;background:${utilEval.barVar};"></div></div>
-      ${alertsHtml}
-    `,
-  });
-}
-
-function bindHorizonButtons() {
+function bindOverviewEvents() {
   const wrap = document.getElementById("horizon-controls");
-  if (!wrap) return;
-  wrap.addEventListener("click", (e) => {
-    const btn = e.target.closest("button[data-seg-val]");
-    if (!btn) return;
-    overviewState.horizonHours = Number(btn.getAttribute("data-seg-val"));
-    renderOverviewPage();
-  });
+  if (wrap) {
+    wrap.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-seg-val]");
+      if (!btn) return;
+      overviewState.horizonHours = Number(btn.getAttribute("data-seg-val"));
+      renderOverviewPage();
+    });
+  }
+  const tblBtn = document.getElementById("overview-table-toggle");
+  if (tblBtn) {
+    tblBtn.addEventListener("click", () => {
+      overviewState.showAsTable = !overviewState.showAsTable;
+      renderOverviewPage();
+    });
+  }
 }
 
 function renderHeroChart(slice, misses) {
@@ -346,7 +466,6 @@ function renderHeroChart(slice, misses) {
   if (!canvas || !slice || !slice.length) return;
   if (overviewState.heroChart) overviewState.heroChart.destroy();
 
-  // Compute continuous 17:00-19:00 spans for UK peak shading
   const peakSpans = [];
   let spanStart = null;
   slice.forEach((pt, idx) => {
@@ -359,27 +478,28 @@ function renderHeroChart(slice, misses) {
   });
   if (spanStart !== null) peakSpans.push([spanStart, slice.length - 1]);
 
-  const missItems = misses.map((m, idx) => ({
-    index: m.index,
-    valueY: m.actual,
-    label: `#${idx + 1} (${m.diff >= 0 ? "+" : ""}${m.diff.toFixed(2)})`,
-  }));
+  const missItems = isSimpleMode()
+    ? []
+    : misses.map((m, idx) => ({
+        index: m.index,
+        valueY: m.actual,
+        label: `#${idx + 1} (${m.diff >= 0 ? "+" : ""}${m.diff.toFixed(2)})`,
+      }));
 
-  const ctx = canvas.getContext("2d");
   const maxTicks = overviewState.horizonHours === 24 ? 8 : 6;
-  overviewState.heroChart = new Chart(ctx, {
+  overviewState.heroChart = new Chart(canvas.getContext("2d"), {
     type: "line",
     data: {
       labels: slice.map((r) => r.label),
       datasets: [
         {
-          label: "Actual load (kWh)",
+          label: isSimpleMode() ? "Real use (kWh)" : "Actual load (kWh)",
           shortLabel: "Actual",
           data: slice.map((r) => r.actual_kwh),
           ...getDatasetStyle("actual", { fill: true }),
         },
         {
-          label: "Day-ahead forecast (LightGBM)",
+          label: isSimpleMode() ? "Forecast (kWh)" : "Day-ahead forecast (LightGBM)",
           shortLabel: "Forecast",
           data: slice.map((r) => r.predicted_kwh),
           ...getDatasetStyle("forecast"),
@@ -387,13 +507,13 @@ function renderHeroChart(slice, misses) {
       ],
     },
     options: getBaseChartOptions({
-      yTitle: "Load (kWh)",
+      yTitle: "Electricity use (kWh)",
       xMaxTicks: maxTicks,
       showLegend: false,
-      topPad: 26,
-      rightPad: 68,
-      ukPeakBand: { enabled: true, indices: peakSpans, label: "UK peak" },
-      missAnnotations: { enabled: true, items: missItems },
+      topPad: 28,
+      rightPad: 74,
+      ukPeakBand: { enabled: true, indices: peakSpans, label: isSimpleMode() ? "Busy 5–7 pm" : "UK peak" },
+      missAnnotations: { enabled: !isSimpleMode(), items: missItems },
       directLabels: { enabled: true, lineLabels: true },
     }),
   });
@@ -418,34 +538,26 @@ function renderHourlyBarChart(dist) {
     if (v > vals[peakIdx]) peakIdx = i;
     if (v < vals[lowIdx]) lowIdx = i;
   });
-  const barIndices = lowIdx === peakIdx ? [peakIdx] : [lowIdx, peakIdx];
 
   overviewState.hourlyChart = new Chart(canvas.getContext("2d"), {
     type: "bar",
     data: {
       labels: dist.map((d) => d.label),
-      datasets: [{
-        label: "Daily avg demand (kWh)",
-        data: vals,
-        backgroundColor: bgColors,
-        borderRadius: 4,
-      }],
+      datasets: [{ label: "Daily avg demand (kWh)", data: vals, backgroundColor: bgColors, borderRadius: 4 }],
     },
     options: getBaseChartOptions({
-      yTitle: "Avg load (kWh)",
+      yTitle: "Avg use (kWh)",
       xMaxTicks: 6,
       showLegend: false,
       topPad: 30,
-      ukPeakBand: { enabled: true, label: "UK peak" },
+      ukPeakBand: { enabled: true, label: isSimpleMode() ? "Busy 5–7 pm" : "UK peak" },
       directLabels: {
         enabled: true,
         lineLabels: false,
-        barValueIndices: barIndices,
+        barValueIndices: lowIdx === peakIdx ? [peakIdx] : [lowIdx, peakIdx],
         formatBarVal: (v) => Number(v).toFixed(2),
       },
-      extraScales: {
-        y: { suggestedMax: Math.ceil((maxVal + 0.32) * 10) / 10 },
-      },
+      extraScales: { y: { suggestedMax: Math.ceil((maxVal + 0.32) * 10) / 10 } },
     }),
   });
 }

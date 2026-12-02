@@ -128,12 +128,13 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.1); }
   z-index: 30;
   margin: 0 auto;
   display: flex;
+  flex-wrap: wrap;
   min-height: 60px;
   max-width: 1320px;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 8px 20px;
+  gap: 8px 14px;
+  padding: 10px 20px;
 }
 
 .brand-link {
@@ -163,9 +164,9 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.1); }
 
 .topnav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
-  overflow-x: auto;
   padding: 2px 0;
 }
 .nav-link {
@@ -791,20 +792,15 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.1); }
 }
 .hour-strip {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(108px, 1fr);
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 6px;
-  scroll-snap-type: x proximity;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
 }
 .hour-cell {
-  scroll-snap-align: start;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 6px;
-  padding: 10px 10px;
+  gap: 4px;
+  padding: 8px 8px;
   border-radius: var(--radius-control);
   border: 1px solid var(--border);
   background: var(--card);
@@ -973,6 +969,7 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.1); }
   .grid-4 { grid-template-columns: repeat(2, 1fr); }
   .grid-6 { grid-template-columns: repeat(3, 1fr); }
   .preset-grid { grid-template-columns: repeat(2, 1fr); }
+  .hour-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
 @media (min-width: 1024px) {
@@ -986,16 +983,18 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.1); }
   .col-span-7 { grid-column: span 7; }
   .preset-grid { grid-template-columns: repeat(4, 1fr); }
   .hero-row { flex-direction: row; align-items: flex-end; justify-content: space-between; }
+  .hour-strip { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }
 
-@media (max-width: 1240px) {
-  .topbar { flex-wrap: wrap; row-gap: 8px; padding: 8px 20px; }
-  .topnav { order: 3; flex-basis: 100%; justify-content: flex-start; overflow-x: auto; }
+@media (max-width: 1520px) {
+  .topbar { padding: 8px 20px; row-gap: 6px; }
+  .topnav { order: 3; flex-basis: 100%; justify-content: flex-start; }
   .nav-link { padding: 8px 10px; }
 }
 
 @media (min-width: 1280px) {
   .grid-4 { grid-template-columns: repeat(4, 1fr); }
+  .hour-strip { grid-template-columns: repeat(12, minmax(0, 1fr)); }
 }
 
 /* 8. Print */
