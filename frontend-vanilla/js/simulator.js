@@ -587,7 +587,7 @@ function buildScenarioResultHtml(r) {
             <span class="text-muted" style="font-size:13px;">${simple ? "Limit check" : "Capacity status"}</span>
             ${capBadge}
           </div>
-          <p class="tabular-nums" style="font-size:15px;font-weight:700;margin-top:6px;color:var(--text);">${limitKw.toFixed(0)} kW limit &middot; ${capEval.spare >= 0 ? "+" : ""}${capEval.spare.toFixed(1)} kW ${simple ? "spare" : "headroom"}</p>
+          <div class="tabular-nums" style="font-size:15px;font-weight:700;margin-top:6px;color:var(--text);">${limitKw.toFixed(0)} kW limit &middot; ${capEval.spare >= 0 ? "+" : ""}${capEval.spare.toFixed(1)} kW ${simple ? "spare" : "headroom"}</div>
         </div>
       </div>
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
@@ -673,7 +673,7 @@ function buildSlidersCard() {
           title: "Tariff & price band",
           bodyHtml: `<div class="grid-2" style="gap:12px;">${touSelect}${bandSelect}</div>`,
         })}
-        <button type="button" id="run-slider-sim-btn" class="btn btn-primary" style="width:100%;">${simple ? "Update custom 24-hour test" : "Run ML counterfactual comparison"}</button>
+        <button type="button" id="run-slider-sim-btn" class="btn btn-tint" style="width:100%;">${simple ? "Update custom 24-hour test" : "Run ML counterfactual comparison"}</button>
       </div>`,
   });
 }

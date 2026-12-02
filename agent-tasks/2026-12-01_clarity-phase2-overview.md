@@ -1,0 +1,17 @@
+# Task: PeakSignal Clarity UI Restyling — Phase 2 Pilot (Overview)
+- **Date:** 2026-12-02 00:12 IST
+- **Request:** Complete Phase 2 Pilot (`index.html` / `js/overview.js`) on branch `clarity-ui-restyling`, run full Section G audit (Visual QA, contrast/font checks, CVD/grayscale, data integrity, interactive controls, Lecturer Test), write `audit/overview.md`, commit Phase 2, and pause at Gate 2 for user review before Phase 3.
+- **Status:** Completed
+- **Files Changed:**
+  - `frontend-vanilla/js/overview.js` — rewritten to Clarity Palette rules with 0 raw hexes, computed top-3 forecast misses (`>=2h` spacing), live horizon switching (`24/48/72h`), dynamic captions, same-hour-yesterday delta, neutral `5.74%` WAPE card, load-intensity hourly distribution (`0.24` / `0.77` extreme labels), `<70 / 70-85 / >85%` capacity status, and provenance footer.
+  - `frontend-vanilla/js/charts.js` — fixed Chart.js plugin option keys (`clarityPeakBand`, `clarityMissAnnotation`), added upper-region flip + overlap avoidance on miss callout boxes, and staggered bar labels.
+  - `frontend-vanilla/css/style.css` — tightened `.kpi-card` vertical flow, added `<=1180px` topbar responsiveness so all 6 nav links fit cleanly at `1024px` without `.topnav` horizontal scrollbar, and set `.bell-count` / `.glossary-btn` font sizes to `13px`.
+  - `audit/overview.md` — full 7-point Section G audit report (0 Blockers, 0 Majors).
+  - `audit/screenshots/phase2/overview_*.png` — captured `1440x900`, `1280x720`, `1024x720`, `1440x1500`, `24h`, `48h`, `grayscale`, `deuteranopia`, and `protanopia` PNGs.
+- **Verification:**
+  - `node --check` passed on `charts.js`, `overview.js`, `common.js`.
+  - Raw hex check returned `[]` across `style.css`, `charts.js`, `common.js`, `overview.js`, `index.html`.
+  - `audit_phase2.py` passed (`CAPTION RECOMPUTATION CHECK: PASS`, all 6 viewport/horizon shots + 3 CVD/grayscale shots generated and inspected).
+  - `verify_dom_metrics.mjs` passed via live headless Chrome CDP across `1440x900`, `1280x720`, `1024x720`: `noHorizOverflow: true`, `navFits: true`, `reportsVisible: true`, `smallFontCount: 0`, `lowContrastCount: 0`, `cap48Changed: true`, `cap24Changed: true`, `keyOpen: true`, `alertsOpen: true`, `analystBannerVisible: true`.
+  - Live GET diff vs `audit/before-api-snapshot.json` returned exact match (`True`) for all Overview endpoints (`/analytics/overview`, `/api/portfolio/insights`, `/api/portfolio/capacity`); `git diff --name-only main` excluding `frontend-vanilla/*` and `audit/*` is empty.
+- **Notes / Follow-ups:** Stopped at Gate 2 for user review before dispatching Phase 3 parallel subagents (`Forecast`, `Simulator`, `Portfolio`, `Analysis`, `Reports`).

@@ -306,7 +306,7 @@ function buildExplorerChartCard({
     actionHtml: toggleBtn,
     primary,
     bodyHtml: `
-      <p class="chart-finding" style="font-size:15px;font-weight:600;color:var(--text);margin-bottom:10px;">${escapeHtml(finding)}</p>
+      <p class="chart-finding" style="font-size:16px;font-weight:600;color:var(--text);margin-bottom:10px;">${escapeHtml(finding)}</p>
       ${bodyContent}
       <p id="${escapeHtml(canvasId)}-caption" class="chart-caption">${escapeHtml(caption)}</p>
     `,
@@ -365,14 +365,14 @@ function renderExplorerPage() {
     .join("");
 
   const insightsListHtml = (d.insights || [])
-    .map((i) => `<li style="padding:5px 0;font-size:14px;color:var(--text);">&bull; ${escapeHtml(i)}</li>`)
+    .map((i) => `<li style="padding:5px 0;font-size:16px;color:var(--text);">&bull; ${escapeHtml(i)}</li>`)
     .join("");
 
   const insightsCard = createCardHtml({
     title: tView("Key facts from these dates", "Slice insights"),
     subtitle: `Computed from ${Number(d.rows_matched || 0).toLocaleString()} filtered hourly meter observations`,
     icon: "sliders",
-    bodyHtml: `<ul>${insightsListHtml || '<li class="text-muted" style="font-size:14px;">No slice insights available.</li>'}</ul>`,
+    bodyHtml: `<ul>${insightsListHtml || '<li class="text-muted" style="font-size:16px;">No slice insights available.</li>'}</ul>`,
   });
 
   const insightsBlock = simple
@@ -571,7 +571,7 @@ function buildHeatmapCardHtml(cells) {
     ]);
 
     contentHtml = `
-      <p style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:8px;">
+      <p style="font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px;">
         Darker = busier · ${simple ? "Outlined columns (17–19) are peak evening hours (5–7 pm)." : "Bordered columns mark UK peak (17:00–19:00)."}
       </p>
       ${gridHtml}
@@ -584,7 +584,7 @@ function buildHeatmapCardHtml(cells) {
     icon: "chart",
     actionHtml: toggleBtn,
     bodyHtml: `
-      <p class="chart-finding" style="font-size:15px;font-weight:600;color:var(--text);margin-bottom:10px;">${escapeHtml(summary.finding)}</p>
+      <p class="chart-finding" style="font-size:16px;font-weight:600;color:var(--text);margin-bottom:10px;">${escapeHtml(summary.finding)}</p>
       ${contentHtml}
       <p class="chart-caption">${escapeHtml(summary.caption)}</p>
     `,
@@ -616,7 +616,7 @@ function buildHouseholdSectionHtml() {
     { kind: "box", label: simple ? "Busy evening hours (5–7 pm)" : "UK peak (17:00-19:00)", tokenVar: "var(--peak-band)" },
   ]);
 
-  let profHtml = `<p class="text-muted" style="margin-top:12px;font-size:14px;">Select a home to inspect its 24-hour pattern.</p>`;
+  let profHtml = `<p class="text-muted" style="margin-top:12px;font-size:16px;">Select a home to inspect its 24-hour pattern.</p>`;
   if (p && p.found) {
     const hhSum = buildHouseholdSummary(explorerState.selectedHousehold, p);
     const hhRowsHtml = (p.hourly_profile || [])
@@ -641,9 +641,9 @@ function buildHouseholdSectionHtml() {
         <div class="soft-tile"><span class="text-muted" style="font-size:14px;">Daily average</span><p class="tabular-nums" style="font-weight:800;font-size:18px;margin-top:4px;">${Number(p.stats.daily_mean_kwh).toFixed(3)} kWh</p></div>
         <div class="soft-tile"><span class="text-muted" style="font-size:14px;">Busiest hour avg</span><p class="tabular-nums text-actual" style="font-weight:800;font-size:18px;margin-top:4px;">${Number(p.stats.peak_kwh).toFixed(3)} kWh</p></div>
         <div class="soft-tile"><span class="text-muted" style="font-size:14px;">Peak vs average</span><p class="tabular-nums" style="font-weight:800;font-size:18px;margin-top:4px;">${p.stats.peak_to_mean_ratio}x</p></div>
-        <div class="soft-tile"><span class="text-muted" style="font-size:14px;">${simple ? "Type & price plan" : "Segment / tariff"}</span><p style="font-weight:700;font-size:14px;margin-top:4px;">${escapeHtml(p.acorn_group)} &middot; ${escapeHtml(p.tariff)}</p></div>
+        <div class="soft-tile"><span class="text-muted" style="font-size:14px;">${simple ? "Type & price plan" : "Segment / tariff"}</span><div style="font-weight:700;font-size:16px;margin-top:4px;">${escapeHtml(p.acorn_group)} &middot; ${escapeHtml(p.tariff)}</div></div>
       </div>
-      <p class="chart-finding" style="font-size:15px;font-weight:600;color:var(--text);margin-bottom:10px;">${escapeHtml(hhSum.finding)}</p>
+      <p class="chart-finding" style="font-size:16px;font-weight:600;color:var(--text);margin-bottom:10px;">${escapeHtml(hhSum.finding)}</p>
       ${visualBlock}
       <p id="exp-hh-caption" class="chart-caption">${escapeHtml(hhSum.caption)}</p>`;
   }
@@ -657,7 +657,7 @@ function buildHouseholdSectionHtml() {
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:end;">
         <div style="width:190px;"><label class="field-label" for="exp-hh-search">${simple ? "Find meter ID" : `Search MAC ID ${createGlossaryTip("MAC")}`}</label><input id="exp-hh-search" class="input-control" placeholder="Search MAC..." value="${escapeHtml(explorerState.hhSearch)}" /></div>
         <div style="flex:1;min-width:200px;"><label class="field-label" for="exp-hh-select">${tView("Home", "Household")} (${explorerState.portfolioHouseholds.length} ${tView("in group", "in portfolio")})</label><select id="exp-hh-select" class="select-control mono-id">${opts}</select></div>
-        <button type="button" id="exp-hh-load-btn" class="btn btn-primary btn-sm">${tView("Show home", "Load profile")}</button>
+        <button type="button" id="exp-hh-load-btn" class="btn btn-secondary btn-sm">${tView("Show home", "Load profile")}</button>
       </div>
       ${profHtml}`,
   });

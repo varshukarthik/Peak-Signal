@@ -281,8 +281,8 @@ function buildToolbarCardHtml() {
   return createCardHtml({
     title: simple ? "Filter & download saved log" : "Audit log filters & export",
     subtitle: simple
-      ? "Search by household type, electricity rate, or meter, and record real meter readings later"
-      : `Search saved forecasts by ${createGlossaryTip("ACORN", "ACORN segment")}, ${createGlossaryTip("ToU", "tariff band")}, or source, and record observed actuals`,
+      ? "Search by household type, electricity rate, or meter. Record real meter readings later."
+      : `Search saved forecasts by ${createGlossaryTip("ACORN", "ACORN segment")}, ${createGlossaryTip("ToU", "tariff band")}, or source, and record observed actuals.`,
     icon: "history",
     primary: true,
     bodyHtml: `

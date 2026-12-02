@@ -1,0 +1,25 @@
+# Task: Clarity UI Restyling — Phase 0 (Inventory) & Phase 1 (Tokens, Shared Helpers, Styleguide)
+
+- **Date:** 2026-12-01 23:47 +05:30
+- **Request:** Execute Phase 0 (read-only inventory, BEFORE screenshots, live value snapshot) and Phase 1 (Clarity design tokens, refactored CSS, shared Chart.js theme & helpers, `styleguide.html`, contrast verification) on a new branch without modifying backend/data/model files.
+- **Status:** Completed (Gates 0 and 1 passed; ready for Phase 2 Overview pilot)
+- **Files Changed:**
+  - `audit/inventory.md` — **created**: mapped all 10 HTML pages, JS selectors/IDs, API calls, and live baseline values.
+  - `audit/needs-decision.md` — **created**: documented unresolved `[FILL IN]` WAPE badge thresholds, `classifyDemand` reuse, `kW` vs `kWh` label question, and 88% vs `Limited Headroom` comparison.
+  - `audit/before-api-snapshot.json` — **created**: captured all `15 / 15` GET endpoints from `127.0.0.1:8000`.
+  - `audit/screenshots/before/*.png` — **created**: `20` BEFORE screenshots (`1440x900` and `1280x720` across all 10 pages).
+  - `audit/contrast-report.md` — **created**: verified `22 / 22` token contrast pairs (`>= 7:1` body, `>= 4.5:1` secondary/text/status/load-cells, `>= 3:1` chart lines/bars) and `0` raw hexes outside `tokens.css`.
+  - `frontend-vanilla/css/tokens.css` — **created**: single source of truth for Clarity Palette (`#F3F6F9`, `#FFFFFF`, `#C9D3DC`, `#0B1722`, `#3F5262`, `#E1ECF4`, `#0B3A5C`, `#D9480F`, `#B23A0B`, `#0F766E`, `#6B7C8A`, `#4A5A68`, status & load-intensity scales).
+  - `frontend-vanilla/css/style.css` — **modified**: stripped dark mode, purple/indigo hexes, wave blobs, decorative shadows, and heavy rounded icon boxes; enforced `>=13px` UI / `>=12px` chart typography, `tabular-nums`, monospace only for IDs/timestamps, and Clarity shared component styles.
+  - `frontend-vanilla/js/charts.js` — **created**: runtime CSS token reader (`getClarityTokens`), UK peak (`17:00-19:00`) band plugin, top-N miss annotation plugin, direct line labels, bar value labels, zero-line error-direction plugin, and standard axis/legend defaults.
+  - `frontend-vanilla/js/common.js` — **modified**: preserved all existing IDs/functions while adding `"Colour key"` popover, `"Planner · can edit"` label, functional alert count badge, 9 glossary `"?"` tooltips, status badges (icon + word), chart card + caption + provenance footer builders, segmented control, scenario card, and `\uFEFF` CSV export BOM.
+  - `frontend-vanilla/styleguide.html` & `frontend-vanilla/js/styleguide.js` — **created**: standalone Phase 1 verification page rendering all variants.
+  - `frontend-vanilla/*.html` (`10` pages) — **modified**: linked `css/tokens.css` and `js/charts.js` without changing page DOM IDs or content.
+- **Verification:**
+  - `python phase1_setup.py`: `22 / 22` WCAG contrast pairs PASS; `0` raw hex colors in `style.css`, `charts.js`, `common.js`.
+  - `node --check`: `charts.js`, `common.js`, `styleguide.js` syntax OK.
+  - Headless Chrome screenshots at `1440x900` (`156 KB`) and `1280x720` (`125 KB`) visually inspected on `styleguide.html`.
+  - Git commits on `clarity-ui-restyling`: `be8bdee` (Phase 0), `201756d` (Phase 1).
+- **Notes / Follow-ups:**
+  - `playwright` and `axe-core` npm/python packages are not installed locally; closest automated checks use headless Chrome + computed-style/contrast verification + Python `PIL` colorblindness filters.
+  - Ready for Phase 2 (`Overview` pilot page) and Phase 3 parallel subagents once confirmed.

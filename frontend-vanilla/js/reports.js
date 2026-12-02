@@ -234,7 +234,7 @@ function buildCapacityBriefHtml(cap) {
   const scenariosHtml = recentScenarios.length
     ? `
       <div style="margin-top:16px;">
-        <p style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:8px;">${simple ? `Recent saved what-if plans (${recentScenarios.length})` : `Recent logged scenario runs (${recentScenarios.length})`}</p>
+        <h3 style="font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px;">${simple ? `Recent saved what-if plans (${recentScenarios.length})` : `Recent logged scenario runs (${recentScenarios.length})`}</h3>
         <div class="table-wrap">
           <table class="data-table">
             <caption>${simple ? "Recent saved what-if plans included in this meeting report" : "Recent logged counterfactual and manual scenario runs"}</caption>
@@ -283,7 +283,7 @@ function buildCapacityBriefHtml(cap) {
       : `Decision-support brief for "${escapeHtml(p.portfolio_name)}" &middot; Generated <span class="mono-ts">${escapeHtml(cap.generated_at)}</span>`,
     icon: "gauge",
     primary: true,
-    actionHtml: createStatusBadge(utilEval.status, badgeText),
+    actionHtml: "",
     bodyHtml: `
       ${verdictHtml}
       ${headlineTilesHtml}
@@ -389,7 +389,7 @@ function renderReportsPage() {
             <strong style="font-size:14px;color:var(--text);">${escapeHtml(r.title)}</strong>
             <span class="tabular-nums text-muted" style="font-size:13px;">(${escapeHtml(r.count)})</span>
           </div>
-          <p class="text-muted" style="font-size:13px;margin-top:4px;">${r.descHtml}</p>
+          <div class="text-muted" style="font-size:14px;margin-top:4px;">${r.descHtml}</div>
         </div>
         <button type="button" class="btn btn-secondary btn-sm no-print" data-export-key="${r.key}" ${r.disabled ? "disabled" : ""}>Download CSV</button>
       </div>`

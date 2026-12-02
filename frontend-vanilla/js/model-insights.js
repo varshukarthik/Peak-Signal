@@ -234,7 +234,7 @@ function buildMiChartCard({
     actionHtml: toggleBtn,
     primary,
     bodyHtml: `
-      <p class="chart-finding" style="font-size:15px;font-weight:600;color:var(--text);margin-bottom:10px;">${escapeHtml(summary.finding)}</p>
+      <p class="chart-finding" style="font-size:16px;font-weight:600;color:var(--text);margin-bottom:10px;">${escapeHtml(summary.finding)}</p>
       ${visual}
       <p id="${escapeHtml(canvasId)}-caption" class="chart-caption">${escapeHtml(summary.caption)}</p>
     `,
@@ -258,27 +258,27 @@ function buildSimpleVerdictCardHtml(d) {
         <span class="text-muted" style="font-size:15px;font-weight:600;">November–December 2013 unseen test period</span>
       </div>
       <p class="verdict-sentence">
-        How accurate was the computer forecast? Average evening error was <span class="tabular-nums">${escapeHtml(calPeakWapeSimple)}%</span> on unseen November–December 2013 homes — beating the simple last-week guess.
+        Our forecast error was <span class="tabular-nums">${escapeHtml(calPeakWapeSimple)}%</span> in the evening peak on unseen homes. That beat the simple last-week guess (<span class="tabular-nums">${escapeHtml(naivePeakWapeSimple)}%</span>).
       </p>
       <p style="font-size:16px;color:var(--text-2);margin-top:10px;line-height:1.5;">
-        Unseen test period: The computer learned from January–October 2013, then predicted November–December 2013 without peeking.
-        All checks compare hourly kilowatt-hours (kWh) per home so your 50 kilowatts (kW) group limit stays safe.
+        The tool trained on Jan to Oct 2013 data. It then predicted Nov to Dec 2013 without peeking.
+        Each home check uses kilowatt-hours (kWh) so your 50 kilowatt (kW) limit stays safe.
       </p>
       <div class="grid-3" style="gap:14px;margin-top:16px;">
         <div class="soft-tile">
           <span class="text-muted" style="font-size:14px;font-weight:600;">Computer forecast error ${createGlossaryTip("WAPE")}</span>
-          <p class="kpi-value tabular-nums text-actual" style="font-size:28px;margin-top:6px;">${escapeHtml(calPeakWapeSimple)}%</p>
-          <p class="text-muted" style="font-size:14px;margin-top:4px;">Lower error is better during 5–7 pm.</p>
+          <div class="kpi-value tabular-nums text-actual" style="font-size:28px;margin-top:6px;">${escapeHtml(calPeakWapeSimple)}%</div>
+          <div class="text-muted" style="font-size:14px;margin-top:4px;">Lower error is better during 5–7 pm.</div>
         </div>
         <div class="soft-tile">
           <span class="text-muted" style="font-size:14px;font-weight:600;">Simple last-week guess</span>
-          <p class="kpi-value tabular-nums" style="font-size:28px;margin-top:6px;">${escapeHtml(naivePeakWapeSimple)}%</p>
-          <p class="text-muted" style="font-size:14px;margin-top:4px;">Copying the same hour seven days earlier.</p>
+          <div class="kpi-value tabular-nums" style="font-size:28px;margin-top:6px;">${escapeHtml(naivePeakWapeSimple)}%</div>
+          <div class="text-muted" style="font-size:14px;margin-top:4px;">Copying the same hour seven days earlier.</div>
         </div>
         <div class="soft-tile">
           <span class="text-muted" style="font-size:14px;font-weight:600;">Unseen hours checked</span>
-          <p class="kpi-value tabular-nums" style="font-size:28px;margin-top:6px;">${escapeHtml(testSamples)}</p>
-          <p class="text-muted" style="font-size:14px;margin-top:4px;">Real smart-meter hours from November–December 2013.</p>
+          <div class="kpi-value tabular-nums" style="font-size:28px;margin-top:6px;">${escapeHtml(testSamples)}</div>
+          <div class="text-muted" style="font-size:14px;margin-top:4px;">Real smart-meter hours from November–December 2013.</div>
         </div>
       </div>
     </section>`;
@@ -500,9 +500,9 @@ function buildSplitsCardHtml(d) {
     icon: "activity",
     bodyHtml: `
       <div class="grid-3" style="gap:16px;">
-        <div class="soft-tile"><p class="card-kicker">01. Training split</p><strong>${escapeHtml(s.train.period)}</strong><p class="tabular-nums text-muted" style="font-size:13px;margin-top:4px;">${Number(s.train.samples).toLocaleString()} observations</p></div>
-        <div class="soft-tile"><p class="card-kicker">02. Validation &amp; calibration</p><strong>${escapeHtml(s.validation.period)}</strong><p class="tabular-nums text-muted" style="font-size:13px;margin-top:4px;">${Number(s.validation.samples).toLocaleString()} observations</p></div>
-        <div class="soft-tile"><p class="card-kicker">03. Held-out winter test ${createGlossaryTip("held-out")}</p><strong style="color:var(--actual);">${escapeHtml(s.test.period)}</strong><p class="tabular-nums text-muted" style="font-size:13px;margin-top:4px;">${Number(s.test.samples).toLocaleString()} observations</p></div>
+        <div class="soft-tile"><div class="card-kicker">01. Training split</div><strong>${escapeHtml(s.train.period)}</strong><div class="tabular-nums text-muted" style="font-size:14px;margin-top:4px;">${Number(s.train.samples).toLocaleString()} observations</div></div>
+        <div class="soft-tile"><div class="card-kicker">02. Validation &amp; calibration</div><strong>${escapeHtml(s.validation.period)}</strong><div class="tabular-nums text-muted" style="font-size:14px;margin-top:4px;">${Number(s.validation.samples).toLocaleString()} observations</div></div>
+        <div class="soft-tile"><div class="card-kicker">03. Held-out winter test ${createGlossaryTip("held-out")}</div><strong style="color:var(--actual);">${escapeHtml(s.test.period)}</strong><div class="tabular-nums text-muted" style="font-size:14px;margin-top:4px;">${Number(s.test.samples).toLocaleString()} observations</div></div>
       </div>`,
   });
 }

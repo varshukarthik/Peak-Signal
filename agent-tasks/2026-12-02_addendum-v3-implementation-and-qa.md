@@ -1,0 +1,15 @@
+# Task: Addendum v3 Implementation, Multi-Round Audit & Deliverables
+- **Date:** 2026-12-02 22:22 IST
+- **Request:** Complete ADDENDUM v3 (Non-Technical Manager UX + Simple/Detailed View + Plain Language + Walkthrough `T1–T8`) across `frontend-vanilla/` with zero backend/data changes and verify two consecutive clean audit rounds.
+- **Status:** Completed
+- **Files Changed:**
+  - `frontend-vanilla/css/tokens.css`, `frontend-vanilla/css/style.css`, `frontend-vanilla/*.html` (`v3` cache-busting) — preserved Clarity palette, raised typography/control targets (`>= 16px` body, `>= 44px` controls, `>= 13px` charts), added `.demo-banner`, `.verdict-card`, `.hour-strip`, `.task-tile`, `.help-card`, `.confirm-dialog`, `.undo-toast`, `.tour-banner`.
+  - `frontend-vanilla/js/common.js` — implemented `Simple | Detailed` session toggle (`default = simple`), manager nav (`Home`, `My Homes`, `Predict Demand`, `What If?`, `Past Usage`, `Reports`), shared `evaluateCapacityStatus` (`<80% OK`, `80–100% Getting close`, `>100% Over limit`), 24h quartile banding, Help configs, 5-step tour, plain confirm modal, authentic reversible Undo toast (`>= 8s`), friendly error formatting.
+  - `frontend-vanilla/js/{overview,portfolio,forecast,simulator,explorer,peak-load,model-insights,reports,history,about}.js` — implemented Verdict-first layouts, Simple/Detailed progressive disclosure, 3-step Forecast & 4-card What If? flows, `"Show as table"` toggles, findings-first Past Usage charts, live Report preview, and Round 1–3 contrast/font-size/FK fixes (`overview.js` `info.style.fg`, `explorer.js`, `about.js`, `portfolio.js`, `model-insights.js`, `simulator.js`, `forecast.js`, `reports.js`).
+  - `audit/baseline/` + `audit/baseline/baseline-inventory.md`, `audit/reference-patterns.md`, `audit/needs-decision.md`, `audit/persona-walkthrough.md`, `audit/plain-language-report.md`, `audit/screenshots/v3_audit/`, `audit/screenshots/v3_walkthrough/`, `audit/screenshots/v3_cvd/` — created baseline, walkthrough, plain-language, CVD, and audit evidence.
+- **Verification:**
+  - `node --check frontend-vanilla/js/*.js` — exit `0`.
+  - Raw hex scan outside `tokens.css` (`frontend-vanilla/` `.html/.css/.js`) — `0` CSS hex colors outside `tokens.css` (only HTML entities and `vendor/chart.umd.min.js`).
+  - Two consecutive clean full rounds via `audit_v3_round.mjs` + `parse_r1.py`: `20/20` page/mode views (`Simple` + `Detailed` across all 10 pages, `1440x900`, `1280x720`, `1024x720`) **CLEAN** (`FK <= 6.0` in Simple, `maxWords <= 20` in Simple, `0` jargon hits in Simple, technical terms verified in Detailed, `<= 5` headline numbers, `<= 1` primary button, `0` smallBody/smallCtrl/lowContrast/JS errors), `8/8` walkthrough tasks (`T1–T8`) **PASS**.
+  - `verify_data_and_cvd.py` — `API_INTEGRITY_PASS: True` against `audit/before-api-snapshot.json` (except `/analytics/peak-load`, absent in baseline snapshot) and `PIL` CVD transforms generated and inspected.
+- **Notes / Follow-ups:** Review assumed `<80%` / `80–100%` / `>100%` thresholds and backend hard-delete limitations recorded in [audit/needs-decision.md](../audit/needs-decision.md).

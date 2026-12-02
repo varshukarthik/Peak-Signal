@@ -411,10 +411,11 @@ function buildPlainMeaningText(f, r) {
   }
 
   if (!reasons.length) {
-    return `This home's expected use is ${levelSummary}, reflecting steady recent meter readings and mild weather (${temp.toFixed(1)}°C).`;
+    return `Expected use is ${levelSummary}. Recent meter readings and mild weather (${temp.toFixed(1)}°C) explain this level.`;
   }
-  const joined = reasons.slice(0, 2).join(" and ");
-  return `This home's expected use is ${levelSummary}, mainly because ${joined}.`;
+  const firstReason = reasons[0];
+  const secondReason = reasons[1] ? ` Also, ${reasons[1]}.` : "";
+  return `Expected use is ${levelSummary}. This happens because ${firstReason}.${secondReason}`;
 }
 
 function buildForecastComparisonTableHtml(f, r, preset) {
@@ -505,16 +506,16 @@ function buildForecastResultCard() {
       <div class="grid-2" style="gap:10px;margin-bottom:12px;">
         <div class="soft-tile">
           <span class="text-muted" style="font-size:13px;">Raw LightGBM output</span>
-          <p class="tabular-nums" style="font-weight:700;font-size:15px;margin-top:4px;">${raw.toFixed(4)} kWh</p>
+          <div class="tabular-nums" style="font-weight:700;font-size:15px;margin-top:4px;">${raw.toFixed(4)} kWh</div>
         </div>
         <div class="soft-tile">
           <span class="text-muted" style="font-size:13px;">October hour calibration ${createGlossaryTip("calibration")}</span>
-          <p class="tabular-nums" style="font-weight:700;font-size:15px;margin-top:4px;">${corr >= 0 ? "+" : ""}${corr.toFixed(4)} kWh</p>
+          <div class="tabular-nums" style="font-weight:700;font-size:15px;margin-top:4px;">${corr >= 0 ? "+" : ""}${corr.toFixed(4)} kWh</div>
         </div>
       </div>
-      <p style="font-size:13px;color:var(--text-2);margin-bottom:10px;">
+      <div style="font-size:14px;color:var(--text-2);margin-bottom:10px;">
         Calibration breakdown: <span class="tabular-nums">${raw.toFixed(4)}</span> raw ${corr >= 0 ? "+" : "-"} <span class="tabular-nums">${Math.abs(corr).toFixed(4)}</span> hour-${String(r.hour).padStart(2, "0")} residual adjustment.
-      </p>`;
+      </div>`;
 
   const presetInfo = forecastState.activePreset
     ? `<div class="alert-banner alert-info" style="margin-bottom:10px;"><span>${simple ? "Real reading in Dec 2013 test" : "Benchmark actual"}: <strong class="tabular-nums">${Number(forecastState.activePreset.actual_kwh).toFixed(3)} kWh</strong> &middot; Difference: <strong class="tabular-nums">${Math.abs(Number(forecastState.activePreset.actual_kwh) - pred).toFixed(3)} kWh</strong></span></div>`
@@ -553,8 +554,8 @@ function buildForecastResultCard() {
         ${deltaHtml}
       </div>
       <div class="soft-tile" style="margin-bottom:12px;background:var(--card);">
-        <strong style="font-size:15px;color:var(--text);">What does this mean?</strong>
-        <p style="font-size:15px;color:var(--text-2);margin-top:4px;line-height:1.45;">${escapeHtml(meaningText)}</p>
+        <strong style="font-size:16px;color:var(--text);">What does this mean?</strong>
+        <p style="font-size:16px;color:var(--text-2);margin-top:4px;line-height:1.5;">${escapeHtml(meaningText)}</p>
       </div>
       ${detailedCalibrationHtml}
       ${r.prediction_id ? `<div class="alert-banner alert-ok" style="margin-bottom:10px;"><span>Saved to audit log (entry #${r.prediction_id}). <a href="history.html" style="font-weight:700;text-decoration:underline;color:var(--actual);">View in Saved log &rarr;</a></span></div>` : ""}

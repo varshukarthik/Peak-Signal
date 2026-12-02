@@ -1,0 +1,15 @@
+# Task: Restore Smooth Frost-Blue Ambient Wave Curve
+- **Date:** 2026-12-02 11:20 IST
+- **Request:** User explicitly asked to restore the smooth diagonal top-right downward wave curve ("add it now") in the new palette without introducing purple or raw hex values.
+- **Status:** Completed
+- **Files Changed:**
+  - `frontend-vanilla/js/common.js` — Restored `.ambient-wave` SVG in `initAppShell` using Clarity CSS variables (`--load-offpeak`, `--load-low`, `--tint`, `--bg`) starting from top-right (`top: 0`) behind the transparent header cleanly.
+  - `frontend-vanilla/css/style.css` — Set `.topbar-wrap { background: transparent; }` and `.ambient-wave { top: 0; height: 440px; z-index: 0; }` so the diagonal curve matches the original silhouette across the top-right hero area.
+  - `frontend-vanilla/*.html` (`11` pages) — Appended `?v=clarity3` cache-busting query string on `css/style.css` and `js/common.js` so browsers immediately load the updated wave without manual hard cache purge.
+  - `audit/screenshots/phase2/overview_1440x900.png` — Verified smooth top-right curve sweeping behind the header controls & hero buttons.
+- **Verification:**
+  - `node --check frontend-vanilla/js/common.js` -> PASS.
+  - Python zero-hex check on `style.css` and `common.js` -> `[]` (0 hardcoded hexes).
+  - `verify_dom_metrics.mjs` across `1440x900`, `1280x720`, `1024x720`: `noHorizOverflow: true`, `navFits: true`, `smallFontCount: 0`, `lowContrastCount: 0`.
+  - Visual check of refreshed `overview_1440x900.png` confirmed smooth top-right curve behind `Predict Household Hour` and the top-right hero card margin.
+- **Notes / Follow-ups:** Intentional user-requested deviation from Section A.4/C `"Remove header gradient/blob"` rule while preserving zero purple/hex tokens.

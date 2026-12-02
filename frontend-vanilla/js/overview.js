@@ -169,7 +169,7 @@ function build24HourStripHtml(series) {
           ? "var(--actual)"
           : "var(--good)";
       return `
-        <div class="hour-cell ${inPeak ? "is-peak-window" : ""}" style="background:${info.style.bg};color:${info.style.text};">
+        <div class="hour-cell ${inPeak ? "is-peak-window" : ""}" style="background:${info.style.bg};color:${info.style.fg || "var(--text)"};">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
             <span style="font-size:14px;font-weight:600;">${escapeHtml(hourWord)}</span>
             ${inPeak ? `<span style="font-size:13px;font-weight:700;">Peak</span>` : ""}
@@ -181,7 +181,7 @@ function build24HourStripHtml(series) {
     .join("");
 
   const quartileRuleNote = !isSimpleMode()
-    ? `<p class="text-muted" style="font-size:14px;margin-top:8px;">Band cutoffs from ${escapeHtml(forecastDate)} quartiles: Quiet &lt; ${cutoffs.q1.toFixed(2)} kWh, Normal ${cutoffs.q1.toFixed(2)}–${cutoffs.q2.toFixed(2)} kWh, Busy ${cutoffs.q2.toFixed(2)}–${cutoffs.q3.toFixed(2)} kWh, Very busy &ge; ${cutoffs.q3.toFixed(2)} kWh (sample meter).</p>`
+    ? `<div class="text-muted" style="font-size:14px;margin-top:8px;">Band cutoffs from ${escapeHtml(forecastDate)} quartiles: Quiet &lt; ${cutoffs.q1.toFixed(2)} kWh, Normal ${cutoffs.q1.toFixed(2)}–${cutoffs.q2.toFixed(2)} kWh, Busy ${cutoffs.q2.toFixed(2)}–${cutoffs.q3.toFixed(2)} kWh, Very busy &ge; ${cutoffs.q3.toFixed(2)} kWh (sample meter).</div>`
     : "";
 
   return `
@@ -232,7 +232,7 @@ function buildTaskTilesHtml() {
           <a href="${t.href}" class="task-tile">
             <div>
               <h2 style="font-size:18px;font-weight:800;color:var(--text);">${escapeHtml(t.title)}</h2>
-              <p style="font-size:15px;color:var(--text-2);margin-top:6px;line-height:1.45;">${escapeHtml(t.desc)}</p>
+              <p style="font-size:16px;color:var(--text-2);margin-top:6px;line-height:1.45;">${escapeHtml(t.desc)}</p>
             </div>
             <span style="font-size:15px;font-weight:700;color:var(--actual);margin-top:4px;">${escapeHtml(t.cta)}</span>
           </a>`
@@ -368,7 +368,7 @@ function buildWapeCardHtml(kpis) {
         bodyHtml: `
           <div style="margin-bottom:10px;">
             <span class="kpi-value tabular-nums" style="font-size:32px;">5.74%</span>
-            <p style="font-size:14px;color:var(--text-2);margin-top:4px;">Lower error means closer evening group forecasts.</p>
+            <div style="font-size:14px;color:var(--text-2);margin-top:4px;">Lower error means closer evening group forecasts.</div>
           </div>
           <div class="divider-list" style="font-size:14px;">
             <div style="display:flex;justify-content:space-between;padding:7px 0;"><span class="text-muted">Normal hourly average</span><strong class="tabular-nums" style="color:var(--baseline-text);">${Number(kpis.dataset_mean_kwh).toFixed(4)} kWh</strong></div>

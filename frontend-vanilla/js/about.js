@@ -103,10 +103,10 @@ function renderGlossaryGridHtml() {
           ([term, definition]) => `
         <div class="soft-tile" style="display:flex;flex-direction:column;gap:6px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <strong style="font-size:14px;color:var(--text);">${escapeHtml(term)}</strong>
+            <strong style="font-size:16px;color:var(--text);">${escapeHtml(term)}</strong>
             <span class="badge badge-neutral">Term</span>
           </div>
-          <p style="font-size:13px;line-height:1.55;color:var(--text-2);">${escapeHtml(definition)}</p>
+          <p style="font-size:16px;line-height:1.55;color:var(--text-2);">${escapeHtml(definition)}</p>
         </div>`
         )
         .join("")}
@@ -124,25 +124,25 @@ function renderTechnicalDetailsHtml() {
           <div class="soft-tile">
             <span class="text-muted" style="font-size:13px;">Trial households ${createGlossaryTip("MAC")}</span>
             <p class="font-display tabular-nums" style="font-size:22px;font-weight:800;margin-top:4px;color:var(--text);">180</p>
-            <p class="text-muted" style="font-size:13px;margin-top:2px;">UKPN / UCI London trial</p>
+            <div class="text-muted" style="font-size:13px;margin-top:2px;">UKPN / UCI London trial</div>
           </div>
           <div class="soft-tile">
             <span class="text-muted" style="font-size:13px;">Hourly observations</span>
             <p class="font-display tabular-nums" style="font-size:22px;font-weight:800;margin-top:4px;color:var(--text);">1,576,800</p>
-            <p class="text-muted" style="font-size:13px;margin-top:2px;">Full 2013 calendar year</p>
+            <div class="text-muted" style="font-size:13px;margin-top:2px;">Full 2013 calendar year</div>
           </div>
           <div class="soft-tile">
             <span class="text-muted" style="font-size:13px;">Train &amp; calibration split</span>
             <p class="font-display" style="font-size:22px;font-weight:800;margin-top:4px;color:var(--text);">Jan–Oct 2013</p>
-            <p class="text-muted" style="font-size:13px;margin-top:2px;">October residual ${createGlossaryTip("calibration", "calibration")}</p>
+            <div class="text-muted" style="font-size:13px;margin-top:2px;">October residual ${createGlossaryTip("calibration", "calibration")}</div>
           </div>
           <div class="soft-tile">
             <span class="text-muted" style="font-size:13px;">Held-out test ${createGlossaryTip("held-out")}</span>
             <p class="font-display tabular-nums" style="font-size:22px;font-weight:800;margin-top:4px;color:var(--text);">Nov–Dec 2013</p>
-            <p class="text-muted" style="font-size:13px;margin-top:2px;">5.74% peak ${createGlossaryTip("WAPE", "WAPE")}</p>
+            <div class="text-muted" style="font-size:13px;margin-top:2px;">5.74% peak ${createGlossaryTip("WAPE", "WAPE")}</div>
           </div>
         </div>
-        <p style="font-size:14px;line-height:1.65;color:var(--text);">
+        <p style="font-size:16px;line-height:1.65;color:var(--text);">
           PeakSignal produces <strong>day-ahead</strong> residential electricity forecasts (kWh) using strictly causal smart-meter ${createGlossaryTip("lag", "lags")} (&ge; 24 hours: <code>lag_24</code>, <code>lag_48</code>, <code>lag_168</code>, and shifted <code>rolling_mean_24</code>), hourly weather variables, calendar signals, and tariff contract metadata. A LightGBM regressor trained on Jan–Oct 2013 is paired with an October seasonal hourly residual bias curve targeting the UK evening peak window (17:00–19:00).
         </p>`,
     })}
@@ -152,7 +152,7 @@ function renderTechnicalDetailsHtml() {
         title: "Portfolio objectives &amp; capacity framing",
         subtitle: "Household portfolio planning (Option C) for residential aggregators",
         icon: "trend",
-        bodyHtml: `<ul class="page-stack" style="gap:10px;font-size:13px;line-height:1.6;color:var(--text);">
+        bodyHtml: `<ul class="page-stack" style="gap:10px;font-size:16px;line-height:1.6;color:var(--text);">
           <li><strong>Evening peak concentration:</strong> Residential demand rises between 17:00 and 19:00 UK clock time (~1.52x off-peak baseload), driving portfolio peak draw.</li>
           <li><strong>Coincident peak &amp; headroom:</strong> ${createGlossaryTip("coincident peak", "Coincident peak")} sums simultaneous household draws at each clock hour so ${createGlossaryTip("headroom", "headroom")} is evaluated consistently against allocated kW (&lt;80% OK, 80–100% Getting close, &gt;100% Over limit).</li>
           <li><strong>Honest scenario separation:</strong> Weather and ${createGlossaryTip("ToU", "ToU")} counterfactuals run through LightGBM, whereas festival, capacity, and demand-reduction presets are labelled as manual planner adjustments (not ML).</li>
@@ -162,7 +162,7 @@ function renderTechnicalDetailsHtml() {
         title: "Feature leakage prevention &amp; calibration",
         subtitle: "Strictly causal day-ahead engineering and chronological validation",
         icon: "shield",
-        bodyHtml: `<ul class="page-stack" style="gap:10px;font-size:13px;line-height:1.6;color:var(--text);">
+        bodyHtml: `<ul class="page-stack" style="gap:10px;font-size:16px;line-height:1.6;color:var(--text);">
           <li><strong>24-hour minimum lag:</strong> No lag &lt; 24h is permitted, ensuring tomorrow's forecast never inspects same-day smart-meter readings.</li>
           <li><strong>Shifted rolling mean:</strong> <code>rolling_mean_24</code> summarizes the 24-hour window ending at <code>t - 24</code> across ${createGlossaryTip("ACORN", "ACORN")} segments.</li>
           <li><strong>Chronological pipeline:</strong> Jan–Sep base training &rarr; October validation &amp; hourly residual bias calibration &rarr; Jan–Oct refit &rarr; Nov–Dec held-out winter test (5.74% peak WAPE).</li>
@@ -186,19 +186,19 @@ function renderTechnicalDetailsHtml() {
         icon: "sliders",
         bodyHtml: `<div class="grid-3" style="gap:14px;">
           <div class="soft-tile">
-            <p class="card-kicker">Frontend</p>
+            <div class="card-kicker">Frontend</div>
             <strong style="font-size:14px;color:var(--text);">HTML5 + CSS3 + Vanilla JS</strong>
-            <p class="text-muted" style="font-size:13px;margin-top:4px;line-height:1.5;">10 static pages, Chart.js UMD charts, AbortController fetch lifecycle, and Manager/Analyst role controls.</p>
+            <div class="text-muted" style="font-size:14px;margin-top:4px;line-height:1.5;">10 static pages, Chart.js UMD charts, AbortController fetch lifecycle, and Manager/Analyst role controls.</div>
           </div>
           <div class="soft-tile">
-            <p class="card-kicker">Backend API</p>
+            <div class="card-kicker">Backend API</div>
             <strong style="font-size:14px;color:var(--text);">FastAPI + scikit-learn + LightGBM</strong>
-            <p class="text-muted" style="font-size:13px;margin-top:4px;line-height:1.5;">REST endpoints enforcing Pydantic input validation, role-based 403 write protection, and parameterized SQL.</p>
+            <div class="text-muted" style="font-size:14px;margin-top:4px;line-height:1.5;">REST endpoints enforcing Pydantic input validation, role-based 403 write protection, and parameterized SQL.</div>
           </div>
           <div class="soft-tile">
-            <p class="card-kicker">Database</p>
+            <div class="card-kicker">Database</div>
             <strong style="font-size:14px;color:var(--text);">Normalized 3NF Relational Schema</strong>
-            <p class="text-muted" style="font-size:13px;margin-top:4px;line-height:1.5;">MySQL 8 / SQLite persistence with foreign keys, check constraints, and cascading deletes across portfolios and audit logs.</p>
+            <div class="text-muted" style="font-size:14px;margin-top:4px;line-height:1.5;">MySQL 8 / SQLite persistence with foreign keys, check constraints, and cascading deletes across portfolios and audit logs.</div>
           </div>
         </div>`,
       })}
@@ -227,10 +227,10 @@ function renderAboutPage() {
       </div>
       ${buildKwVsKwhCardHtml()}
       <div class="soft-tile" style="margin-top:10px;">
-        <strong style="font-size:15px;color:var(--text);">How limit status badges work on every screen</strong>
-        <p style="font-size:15px;color:var(--text-2);margin-top:4px;line-height:1.5;">
-          <strong>OK:</strong> below 80% of your kilowatt limit &middot;
-          <strong>Getting close:</strong> 80% to 100% of your limit &middot;
+        <strong style="font-size:16px;color:var(--text);">How limit status badges work on every screen</strong>
+        <p style="font-size:16px;color:var(--text-2);margin-top:6px;line-height:1.5;">
+          <strong>OK:</strong> below 80% of your kilowatt limit.
+          <strong>Getting close:</strong> 80% to 100% of your limit.
           <strong>Over limit:</strong> above 100% of your limit.
         </p>
       </div>`,

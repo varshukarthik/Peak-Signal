@@ -357,7 +357,7 @@ function classifyHourlyBand(value, cutoffs) {
   const v = Number(value) || 0;
   const span = Math.max(0.001, (cutoffs.max || 1) - (cutoffs.min || 0));
   const ratio = Math.min(1, Math.max(0, (v - (cutoffs.min || 0)) / span));
-  const style = typeof getLoadIntensityStyle === "function" ? getLoadIntensityStyle(ratio) : { bg: "var(--bg)", text: "var(--text)" };
+  const style = typeof getLoadIntensityStyle === "function" ? getLoadIntensityStyle(ratio) : { bg: "var(--bg)", fg: "var(--text)" };
   if (v >= cutoffs.q3) return { band: "Very busy", status: "Poor", ratio, style };
   if (v >= cutoffs.q2) return { band: "Busy", status: "Watch", ratio, style };
   if (v >= cutoffs.q1) return { band: "Normal", status: "Neutral", ratio, style };
@@ -386,10 +386,10 @@ function createGlossaryTip(termKey, displayText = null) {
 function buildKwVsKwhCardHtml() {
   return `
     <div class="soft-tile" style="margin-top:10px;">
-      <strong style="font-size:15px;color:var(--text);">What do kilowatts (kW) and kilowatt-hours (kWh) mean?</strong>
-      <p style="font-size:15px;color:var(--text-2);margin-top:4px;line-height:1.5;">
-        Think of a car. <strong>Kilowatts (kW)</strong> is your speed right now. It tells you how much power your homes pull at one moment.
-        <strong>Kilowatt-hours (kWh)</strong> is the distance traveled. It is the total electricity used over an hour.
+      <strong style="font-size:16px;color:var(--text);">What do kilowatts (kW) and kilowatt-hours (kWh) mean?</strong>
+      <p style="font-size:16px;color:var(--text-2);margin-top:6px;line-height:1.5;">
+        Think of a car. <strong>Kilowatts (kW)</strong> is your speed right now. It shows power pulled at one moment.
+        <strong>Kilowatt-hours (kWh)</strong> is the distance traveled. It is total electricity used over an hour.
       </p>
     </div>`;
 }

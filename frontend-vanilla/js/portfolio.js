@@ -102,7 +102,7 @@ function renderPortfolioPage() {
 
   const headerActions = `
     <a href="reports.html" class="btn btn-secondary">${simple ? "Reports" : "Capacity reports"}</a>
-    <a href="simulator.html" class="btn btn-primary">${simple ? "What If?" : "Scenario simulator"}</a>
+    <a href="simulator.html" class="btn btn-secondary">${simple ? "What If?" : "Scenario simulator"}</a>
   `;
 
   const secondaryKpisHtml = buildSecondaryKpisHtml(insights, capacity, monitored);
@@ -222,7 +222,12 @@ function buildCapacityBanner(cap) {
 
   const alertsHtml = (cap.alerts || [])
     .map((a) => {
-      const msg = typeof a === "string" ? a : a.message;
+      const rawMsg = typeof a === "string" ? a : a.message;
+      const msg = simple
+        ? statusInfo.spare >= 0
+          ? `Your group is at ${pctStr}% of your ${limitStr} kilowatt (kW) limit. ${spareAbs} kilowatts (kW) is spare.`
+          : `Your group is ${spareAbs} kilowatts (kW) over your ${limitStr} kilowatt (kW) limit.`
+        : rawMsg;
       const cls = statusInfo.pct > 100 ? "alert-err" : "alert-warn";
       return `<div class="alert-banner ${cls}" style="margin-top:12px;">${getIconSvg("alert")}<span>${escapeHtml(msg)}</span></div>`;
     })
@@ -230,23 +235,11 @@ function buildCapacityBanner(cap) {
 
   const detailedTilesHtml = !simple
     ? `
-      <div class="grid-4" style="gap:12px;margin:14px 0;">
-        <div class="soft-tile">
-          <span class="text-muted" style="font-size:13px;font-weight:600;">Allocated capacity</span>
-          <p class="kpi-value tabular-nums" style="font-size:22px;margin-top:4px;">${allocKw.toFixed(1)} kW</p>
-        </div>
-        <div class="soft-tile">
-          <span class="text-muted" style="font-size:13px;font-weight:600;">Coincident peak</span>
-          <p class="kpi-value tabular-nums" style="font-size:22px;margin-top:4px;">${peakKw.toFixed(2)} kW</p>
-        </div>
-        <div class="soft-tile">
-          <span class="text-muted" style="font-size:13px;font-weight:600;">Remaining headroom</span>
-          <p class="kpi-value tabular-nums" style="font-size:22px;margin-top:4px;">${statusInfo.spare >= 0 ? "+" : ""}${statusInfo.spare.toFixed(2)} kW</p>
-        </div>
-        <div class="soft-tile">
-          <span class="text-muted" style="font-size:13px;font-weight:600;">Capacity utilisation</span>
-          <p class="kpi-value tabular-nums" style="font-size:22px;margin-top:4px;">${pctStr}%</p>
-        </div>
+      <div style="display:flex;flex-wrap:wrap;gap:18px;font-size:15px;color:var(--text-2);margin:10px 0 12px 0;">
+        <span><strong>Allocated capacity:</strong> <span class="tabular-nums" style="color:var(--text);">${allocKw.toFixed(1)} kW</span></span>
+        <span><strong>Coincident peak:</strong> <span class="tabular-nums" style="color:var(--text);">${peakKw.toFixed(2)} kW</span></span>
+        <span><strong>Remaining headroom:</strong> <span class="tabular-nums" style="color:var(--text);">${statusInfo.spare >= 0 ? "+" : ""}${statusInfo.spare.toFixed(2)} kW</span></span>
+        <span><strong>Capacity utilisation:</strong> <span class="tabular-nums" style="color:var(--text);">${pctStr}%</span></span>
       </div>`
     : "";
 
@@ -288,8 +281,8 @@ function buildSavedGroupsCardHtml() {
     ? `<div class="divider-list" style="border:1px solid var(--border);border-radius:var(--radius-control);background:var(--bg);padding:4px 14px;">
         ${list
           .map((p) => {
-            const isActive = Boolean(p.is_active);
-            const activeBadge = isActive ? createStatusBadge("Good", simple ? "Active" : "Active") : "";
+            const isActive = portfolioState.portfolio ? Number(p.id) === Number(portfolioState.portfolio.id) : Boolean(p.is_active);
+            const activeBadge = isActive ? createStatusBadge("Good", "Active") : "";
             const limitUnit = simple ? "kilowatts (kW) limit" : "kW limit";
             return `
               <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;">
@@ -298,7 +291,7 @@ function buildSavedGroupsCardHtml() {
                     <strong style="font-size:16px;color:var(--text);">${escapeHtml(p.portfolio_name)}</strong>
                     ${activeBadge}
                   </div>
-                  <p class="text-muted tabular-nums" style="font-size:14px;margin-top:2px;">${p.household_count} homes &middot; ${formatKwNumber(p.allocated_capacity_kw)} ${limitUnit}</p>
+                  <div class="text-muted tabular-nums" style="font-size:15px;margin-top:2px;">${p.household_count} homes &middot; ${formatKwNumber(p.allocated_capacity_kw)} ${limitUnit}</div>
                 </div>
                 <div style="display:flex;flex-wrap:wrap;gap:8px;">
                   <button type="button" class="btn ${isActive ? "btn-tint" : "btn-secondary"}" data-group-open="${p.id}" data-write-action>Open</button>

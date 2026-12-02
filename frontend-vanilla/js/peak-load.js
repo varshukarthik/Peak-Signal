@@ -269,7 +269,7 @@ function renderPeakLoadPage() {
           actionHtml: `<button type="button" class="btn btn-secondary btn-sm" data-peak-table-toggle="hourly" aria-pressed="${peakState.showTable.hourly}">${peakState.showTable.hourly ? "Show as chart" : "Show as table"}</button>`,
           primary: true,
           bodyHtml: `
-            <p class="chart-finding" style="font-size:15px;font-weight:600;color:var(--text);margin-bottom:10px;">${escapeHtml(hourlySum.finding)}</p>
+            <p class="chart-finding" style="font-size:16px;font-weight:600;color:var(--text);margin-bottom:10px;">${escapeHtml(hourlySum.finding)}</p>
             ${hourlyChartBody}
             <p id="peak-hourly-caption" class="chart-caption">${escapeHtml(hourlySum.caption)}</p>
           `,
@@ -281,7 +281,7 @@ function renderPeakLoadPage() {
             : "Daily winter peak-period kWh classified by threshold state",
           actionHtml: `<button type="button" class="btn btn-secondary btn-sm" data-peak-table-toggle="daily" aria-pressed="${peakState.showTable.daily}">${peakState.showTable.daily ? "Show as chart" : "Show as table"}</button>`,
           bodyHtml: `
-            <p class="chart-finding" style="font-size:15px;font-weight:600;color:var(--text);margin-bottom:10px;">${escapeHtml(dailySum.finding)}</p>
+            <p class="chart-finding" style="font-size:16px;font-weight:600;color:var(--text);margin-bottom:10px;">${escapeHtml(dailySum.finding)}</p>
             ${dailyChartBody}
             <p id="peak-daily-caption" class="chart-caption">${escapeHtml(dailySum.caption)}</p>
           `,
