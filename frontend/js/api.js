@@ -6,8 +6,11 @@
  * role headers (X-User-Id / X-User-Role), and FastAPI error parsing.
  */
 
-// Local backend URL; for production deployment change to https://peak-signal.onrender.com
-const API_BASE_URL = "http://127.0.0.1:8000";
+// Auto-select local backend on localhost, or production Render backend when deployed
+const API_BASE_URL =
+  window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost"
+    ? "http://127.0.0.1:8000"
+    : "https://peak-signal.onrender.com";
 
 const PREDICTION_TIMEOUT_MS = 60000;
 const DEFAULT_TIMEOUT_MS = 30000;

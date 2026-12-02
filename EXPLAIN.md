@@ -12,7 +12,7 @@
 - **`test_api.py`**: Automated HTTP verification script testing read endpoints, `422` validation errors, full Planner CRUD, and Analyst `403` write rejections across every write endpoint.
 - **`.env.example` / `requirements.txt`**: Template for MySQL credentials (`MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE`) and pinned Python runtime dependencies.
 
-### Frontend (`Peak-Signal/frontend-vanilla/`)
+### Frontend (`Peak-Signal/frontend/`)
 - **`css/style.css`**: Single shared plain-CSS stylesheet organized into Reset, Variables, Base, Layout, Components, Utilities, Responsive (`640/1024/1280px`), and Print sections matching the lavender/violet visual design.
 - **`js/api.js`**: Centralizes `API_BASE_URL` (`http://127.0.0.1:8000`) and all `fetch()` calls using `async/await`, `AbortController` timeouts (`60s` for predictions, `30s` for other requests), `X-User-Id`/`X-User-Role` headers, and FastAPI error extraction.
 - **`js/common.js`**: Builds the shared header, top navigation, sub-navigation tabs, Planner/Analyst role switcher (`localStorage`), alert/telemetry popovers, KPI/Card/Badge builders, loading/error states, and CSV download helper.

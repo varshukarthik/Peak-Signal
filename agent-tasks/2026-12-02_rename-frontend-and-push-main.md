@@ -1,0 +1,14 @@
+# Task: Merge Deployment Layout, Rename `frontend-vanilla` to `frontend`, and Push to `main`
+- **Date:** 2026-12-02 22:45 IST
+- **Request:** Rename `frontend-vanilla` to `frontend` and push all verified Clarity + Addendum v3 updates to `main`.
+- **Status:** Completed
+- **Files Changed:**
+  - `frontend-vanilla/` -> `frontend/` — renamed directory to match `origin/main` (`f0acd3d`), moving Clarity + Addendum v3 HTML/CSS/JS files (`index.html`, `styleguide.html`, `css/tokens.css`, `css/style.css`, `js/charts.js`, `js/styleguide.js`, and all page modules) cleanly into `frontend/`.
+  - `frontend/js/api.js`, `.gitignore`, `EXPLAIN.md`, `README.md` — merged `origin/main` (`f0acd3d`) keeping localhost vs. `https://peak-signal.onrender.com` `API_BASE_URL` detection, `node_modules/` gitignore, and `frontend/` docs.
+  - `frontend/dist/`, `frontend/node_modules/` — removed leftover generated Vite artifacts from disk per `AGENTS.md`.
+- **Verification:**
+  - `node --check frontend/js/*.js` — exit `0` (`JS_SYNTAX_OK`).
+  - Checked `frontend/` HTML/CSS/JS for lingering `frontend-vanilla` path references (`0` hits).
+  - HTTP smoke check against restarted server (`python -m http.server 5500 --directory frontend --bind 127.0.0.1`) returned `200` on `/index.html`, `/styleguide.html`, `/css/tokens.css`, `/css/style.css`, `/js/api.js`, `/js/common.js`, `/js/charts.js`.
+  - Fast-forwarded local `main` and pushed merged branch to `origin/main`.
+- **Notes / Follow-ups:** Static frontend daemon (`task-1389`) restarted on `127.0.0.1:5500` serving `frontend/`.

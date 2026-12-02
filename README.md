@@ -2,7 +2,7 @@
 
 PeakSignal is a multi-page web platform for **day-ahead** residential electricity demand forecasting (`LightGBM` + October hourly calibration) and microgrid capacity planning, built with **vanilla HTML5/CSS3/ES6+ JavaScript**, **Chart.js**, **FastAPI**, and **MySQL 8**.
 
-> **Note:** Legacy files (`frontend/`, `main.py`, `backend_analytics.py`, `peaksignal.db`) remain intact for side-by-side comparison. The new stack lives in `backend-mysql/` and `frontend-vanilla/`.
+> **Note:** Legacy files (`main.py`, `backend_analytics.py`, `peaksignal.db`) remain intact for side-by-side comparison. The new stack lives in `backend-mysql/` and `frontend/`.
 
 ---
 
@@ -63,7 +63,7 @@ uvicorn main:app --host 127.0.0.1 --port 8000
 
 ### 5. Start Terminal 2 — Vanilla Frontend Server (Port `5500`)
 ```powershell
-cd Peak-Signal/frontend-vanilla
+cd Peak-Signal/frontend
 python -m http.server 5500
 ```
 
