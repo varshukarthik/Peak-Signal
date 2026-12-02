@@ -176,16 +176,16 @@ function initAppShell(onRoleChange, onRefreshClick) {
 
   shell.innerHTML = `
     <div class="ambient-wave no-print" aria-hidden="true">
-      <svg viewBox="0 0 1440 400" fill="none" preserveAspectRatio="none">
+      <svg viewBox="0 0 1440 440" fill="none" preserveAspectRatio="none">
         <defs>
-          <linearGradient id="clarityWaveGrad" x1="1120" y1="0" x2="1120" y2="390" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" style="stop-color:var(--load-offpeak);stop-opacity:0.88;"/>
-            <stop offset="55%" style="stop-color:var(--tint);stop-opacity:0.65;"/>
+          <linearGradient id="clarityWaveGrad" x1="1120" y1="0" x2="1120" y2="410" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" style="stop-color:var(--load-offpeak);stop-opacity:0.95;"/>
+            <stop offset="55%" style="stop-color:var(--tint);stop-opacity:0.75;"/>
             <stop offset="100%" style="stop-color:var(--bg);stop-opacity:0;"/>
           </linearGradient>
         </defs>
-        <path d="M560 320 C760 320 930 78 1130 42 C1285 14 1375 95 1440 52 V400 H560 Z" fill="url(#clarityWaveGrad)"/>
-        <path d="M560 320 C760 320 930 78 1130 42 C1285 14 1375 95 1440 52" fill="none" style="stroke:var(--load-low);stroke-opacity:0.55;" stroke-width="1.5"/>
+        <path d="M640 310 C850 310 960 90 1140 52 C1285 22 1375 95 1440 48 V440 H640 Z" fill="url(#clarityWaveGrad)"/>
+        <path d="M640 310 C850 310 960 90 1140 52 C1285 22 1375 95 1440 48" fill="none" style="stroke:var(--load-low);stroke-opacity:0.55;" stroke-width="1.5"/>
       </svg>
     </div>
     <div class="topbar-wrap no-print">
