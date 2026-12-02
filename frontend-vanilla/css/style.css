@@ -83,7 +83,21 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.1); }
 /* 4. Layout Shell */
 .app-shell { position: relative; min-height: 100vh; width: 100%; }
 
+.ambient-wave {
+  pointer-events: none;
+  position: absolute;
+  top: 61px;
+  right: 0;
+  z-index: 0;
+  height: 390px;
+  width: 100%;
+  overflow: hidden;
+}
+.ambient-wave svg { width: 100%; height: 100%; display: block; }
+
 .topbar-wrap {
+  position: relative;
+  z-index: 30;
   background: var(--card);
   border-bottom: 1px solid var(--border);
 }

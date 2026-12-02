@@ -175,6 +175,18 @@ function initAppShell(onRoleChange, onRefreshClick) {
     : "";
 
   shell.innerHTML = `
+    <div class="ambient-wave no-print" aria-hidden="true">
+      <svg viewBox="0 0 1440 420" fill="none" preserveAspectRatio="none">
+        <path d="M720 310C900 310 990 85 1150 55C1280 30 1370 115 1440 75V420H720V310Z" fill="url(#clarityWaveGrad)"/>
+        <defs>
+          <linearGradient id="clarityWaveGrad" x1="1150" y1="40" x2="1150" y2="390" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" style="stop-color:var(--load-offpeak);stop-opacity:0.55;"/>
+            <stop offset="55%" style="stop-color:var(--tint);stop-opacity:0.75;"/>
+            <stop offset="100%" style="stop-color:var(--bg);stop-opacity:0;"/>
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
     <div class="topbar-wrap no-print">
       <header class="topbar">
         <a class="brand-link" href="index.html">
