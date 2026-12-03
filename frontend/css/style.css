@@ -164,8 +164,10 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.1); }
 
 .topnav {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 2px;
   padding: 2px 0;
 }
@@ -218,6 +220,10 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.1); }
   align-items: center;
   gap: 6px;
   min-height: 44px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
   border-radius: var(--radius-control);
   padding: 8px 14px;
   font-size: 14px;
@@ -986,9 +992,9 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.1); }
   .hour-strip { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }
 
-@media (max-width: 1520px) {
+@media (max-width: 960px) {
   .topbar { padding: 8px 20px; row-gap: 6px; }
-  .topnav { order: 3; flex-basis: 100%; justify-content: flex-start; }
+  .topnav { order: 3; flex-basis: 100%; justify-content: center; }
   .nav-link { padding: 8px 10px; }
 }
 

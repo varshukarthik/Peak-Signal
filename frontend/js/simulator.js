@@ -422,13 +422,7 @@ function buildScenarioSelectorCard() {
       ${errHtml}
       <div id="scen-presets-grid">
         <div class="preset-grid" style="margin-bottom:12px;">${primaryBtns}</div>
-        <details class="help-card" id="more-situations-details" ${moreOpenAttr} style="margin-bottom:14px;">
-          <summary>
-            <span>${simple ? "More situations (events, weekend, different limit &amp; saving power)" : "More planner situations (events, weekend, custom vector, capacity, reduction, scaling)"}</span>
-            <span style="font-size:14px;font-weight:600;">Open / Close</span>
-          </summary>
-          <div class="preset-grid" style="margin-top:12px;">${moreBtns}</div>
-        </details>
+        <div class="preset-grid" style="margin-bottom:14px;">${moreBtns}</div>
       </div>
       ${buildScenarioInputsHtml()}
       <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:14px;">
@@ -601,18 +595,16 @@ function buildScenarioResultHtml(r) {
 
 function buildCustomSlidersSectionHtml() {
   const simple = isSimpleMode();
-  const openAttr = !simple || simState.customSlidersOpen ? "open" : "";
   return `
-    <details class="help-card" id="custom-sliders-details" ${openAttr}>
-      <summary>
-        <span>${simple ? "Custom: adjust weather, yesterday's usage, and price plan" : "Custom counterfactual sensitivity sliders (24-hour ML curve)"}</span>
-        <span style="font-size:14px;font-weight:600;">Open / Close</span>
-      </summary>
+    <section class="help-card" id="custom-sliders-details">
+      <div style="font-weight:700;font-size:16px;color:var(--actual);">
+        ${simple ? "Custom: adjust weather, yesterday's usage, and price plan" : "Custom counterfactual sensitivity sliders (24-hour ML curve)"}
+      </div>
       <div class="grid-12" style="margin-top:14px;">
         <div class="col-span-5">${buildSlidersCard()}</div>
         <div class="col-span-7">${buildSliderOutcomeCard()}</div>
       </div>
-    </details>`;
+    </section>`;
 }
 
 function buildSlidersCard() {

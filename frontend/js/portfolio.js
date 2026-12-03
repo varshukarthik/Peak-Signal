@@ -112,25 +112,11 @@ function renderPortfolioPage() {
     <div class="page-stack">
       ${buildPageHeaderHtml({ pageFile: "portfolio.html", actionHtml: headerActions })}
       ${capacity ? buildCapacityBanner(capacity) : ""}
-      ${
-        simple
-          ? `<details class="help-card" id="portfolio-more-details">
-               <summary><span>More details: Group summary numbers</span><span style="font-size:14px;font-weight:600;">Open / Close</span></summary>
-               <div style="margin-top:12px;">${secondaryKpisHtml}</div>
-             </details>`
-          : secondaryKpisHtml
-      }
+      ${secondaryKpisHtml}
       ${buildSavedGroupsCardHtml()}
       ${buildBuilderPanelHtml()}
       ${buildPeakContributorsSectionHtml(contributors)}
-      ${
-        simple
-          ? `<details class="help-card" id="portfolio-monitored-details">
-               <summary><span>More details: Active Meter IDs (${hhList.length})</span><span style="font-size:14px;font-weight:600;">Open / Close</span></summary>
-               <div style="margin-top:12px;">${monitoredGridHtml}</div>
-             </details>`
-          : monitoredGridHtml
-      }
+      ${monitoredGridHtml}
       ${buildPageHelpDetailsHtml("portfolio.html")}
       ${createProvenanceFooterHtml({
         dataset: `UKPN / UCI London Smart Meter Trial (${insights.total_available} households, 1,576,800 hourly readings)`,
@@ -328,14 +314,7 @@ function buildSavedGroupsCardHtml() {
     actionHtml: `<button type="button" id="new-portfolio-btn" class="btn btn-tint" data-write-action>${simple ? "New group of homes" : "+ New portfolio"}</button>`,
     bodyHtml: `
       ${listHtml}
-      ${
-        simple
-          ? `<details class="help-card" style="margin-top:12px;">
-               <summary><span>More controls: Quick group dropdown</span><span style="font-size:14px;font-weight:600;">Open / Close</span></summary>
-               ${switcherTileHtml}
-             </details>`
-          : switcherTileHtml
-      }
+      ${switcherTileHtml}
     `,
   });
 }

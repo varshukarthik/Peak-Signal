@@ -300,9 +300,6 @@ function renderOverviewPage() {
   root.innerHTML = `
     <div class="page-stack">
       ${buildPageHeaderHtml({ pageFile: "index.html" })}
-      ${buildVerdictCardHtml(portfolio, capacity, data.hourly_distribution || [])}
-      ${build24HourStripHtml(data.actual_vs_predicted || [])}
-      ${buildTaskTilesHtml()}
       ${createCardHtml({
         title: simple
           ? `Real electricity use vs. computer forecast (Meter ${escapeHtml(kpis.sample_household || "MAC000010")})`
@@ -314,11 +311,10 @@ function renderOverviewPage() {
         bodyHtml: heroBody,
         primary: true,
       })}
-      ${
-        simple
-          ? `<details class="help-card" id="overview-more-details"><summary><span>More details: Extra numbers &amp; daily chart</span><span style="font-size:14px;font-weight:600;">Open / Close</span></summary>${moreDetailsContent}</details>`
-          : moreDetailsContent
-      }
+      ${buildVerdictCardHtml(portfolio, capacity, data.hourly_distribution || [])}
+      ${build24HourStripHtml(data.actual_vs_predicted || [])}
+      ${buildTaskTilesHtml()}
+      ${moreDetailsContent}
       ${buildPageHelpDetailsHtml("index.html")}
       ${createProvenanceFooterHtml()}
     </div>`;
