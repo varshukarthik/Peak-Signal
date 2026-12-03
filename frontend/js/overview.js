@@ -116,7 +116,26 @@ function computeSameHourYesterdayDelta(data) {
 }
 
 function buildVerdictCardHtml(portfolio, capacity, dist) {
-  const homes = Number((capacity && capacity.monitored_households) || (portfolio && portfolio.monitored_households) || 60);
+  if ((capacity && capacity.configured === false) || (portfolio && portfolio.configured === false)) {
+    const simple = isSimpleMode();
+    return `
+      <section class="verdict-card print-card" aria-label="Limit safety check">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
+          <div style="flex:1;min-width:260px;">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px;">
+              ${createStatusBadge("Neutral", simple ? "No group active" : "Not configured")}
+            </div>
+            <p class="verdict-sentence">
+              ${simple
+                ? "No home group is active yet. Create or restore a group of homes in My Homes to check your kilowatt limit."
+                : "No active portfolio is configured. Create or restore a household portfolio in My Homes to compute coincident peak and capacity headroom."}
+            </p>
+          </div>
+          <a href="portfolio.html" class="btn btn-primary">Open My Homes</a>
+        </div>
+      </section>`;
+  }
+  const homes = Number((capacity && capacity.monitored_households) || (portfolio && portfolio.monitored_households) || 0);
   const peakKw = Number((capacity && capacity.coincident_peak_kw) || (portfolio && portfolio.est_aggregate_peak_kwh) || 0);
   const limitKw = Number((capacity && capacity.allocated_capacity_kw) || 50);
   const statusInfo = formatCapacityDisplay(capacity || { allocated_capacity_kw: limitKw, coincident_peak_kw: peakKw, utilization_pct: 0, headroom_kw: limitKw - peakKw, status: "OK" });
@@ -221,8 +240,8 @@ function build24HourStripHtml(dailyCurve, capacity) {
     : `<div class="hour-strip" role="region" aria-label="24-hour historical-average portfolio profile for ${escapeHtml(dailyCurve.portfolio_name)}">${cellsHtml}</div>`;
 
   const comparisonNote = obsPeakKw !== null
-    ? `Average-profile peak: ${peakPt.kw.toFixed(2)} kW at ${formatHourShortAmPm(peakPt.hour)} (${Number(dailyCurve.peak_utilization_pct || 0).toFixed(1)}% of ${allocKw.toFixed(0)} kW, ${escapeHtml(dailyCurve.peak_status || "OK")}). Portfolio 17:00-19:00 window mean (from capacity check): ${obsPeakKw.toFixed(2)} kW (${obsUtil.toFixed(1)}%, ${escapeHtml(obsStatus || "OK")}).`
-    : `Average-profile peak: ${peakPt.kw.toFixed(2)} kW at ${formatHourShortAmPm(peakPt.hour)}.`;
+    ? `Average-profile peak: ${peakPt.kw.toFixed(2)} kW at ${formatHourShortAmPm(peakPt.hour)} (${Number(dailyCurve.peak_utilization_pct || 0).toFixed(1)}% of ${allocKw.toFixed(0)} kW, ${escapeHtml(dailyCurve.peak_status || "OK")}). 17:00-19:00 average (capacity check): ${obsPeakKw.toFixed(2)} kW (${obsUtil.toFixed(1)}%, ${escapeHtml(obsStatus || "OK")}). Note: This is an average day across all of 2013 (weekdays and weekends pooled), not a worst-case day.`
+    : `Average-profile peak: ${peakPt.kw.toFixed(2)} kW at ${formatHourShortAmPm(peakPt.hour)}. Note: This is an average day across all of 2013 (weekdays and weekends pooled), not a worst-case day.`;
 
   const detailedExtras = !simple
     ? `<div class="text-muted" style="font-size:14px;margin-top:8px;">Basis: ${escapeHtml(dailyCurve.basis || "average historical profile, 2013")} · ${escapeHtml(dailyCurve.aggregation_note || "")} Quartile cutoffs: Quiet &lt; ${cutoffs.q1.toFixed(2)} kW, Normal ${cutoffs.q1.toFixed(2)}–${cutoffs.q2.toFixed(2)} kW, Busy ${cutoffs.q2.toFixed(2)}–${cutoffs.q3.toFixed(2)} kW, Very busy &ge; ${cutoffs.q3.toFixed(2)} kW.</div>`

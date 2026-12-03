@@ -544,16 +544,30 @@ function bindHistoryEvents() {
       if (!isPlannerRole()) return;
       const confirmed = await confirmPlainAction({
         title: "Clear all saved forecasts?",
-        message: `Permanently delete all ${historyState.total.toLocaleString()} saved forecasts from the database? This cannot be undone.`,
-        confirmLabel: "Yes, delete",
+        message: `Remove all ${historyState.total.toLocaleString()} saved forecasts from view? You can restore this batch with Undo.`,
+        confirmLabel: "Yes, clear all",
         destructive: true,
       });
       if (!confirmed) return;
       try {
-        await clearPredictionHistory();
+        const res = await clearPredictionHistory();
         historyState.page = 0;
         await loadHistoryPage();
-        showActionConfirmation({ message: "All saved forecasts were deleted." });
+        if (res && res.batch_id) {
+          savePendingUndo("pred_batch", { batch_id: res.batch_id, count: res.deleted_count });
+          showUndoToast({
+            message: `Cleared ${Number(res.deleted_count || 0).toLocaleString()} saved forecasts.`,
+            durationMs: 12000,
+            onUndo: async () => {
+              await restorePredictionBatch(res.batch_id);
+              clearPendingUndo("pred_batch");
+              await loadHistoryPage();
+              showActionConfirmation({ message: "Restored cleared forecast history." });
+            },
+          });
+        } else {
+          showActionConfirmation({ message: "All saved forecasts were cleared." });
+        }
       } catch (err) {
         historyState.errorMsg = formatFriendlyError(extractApiError(err));
         renderHistoryPage();
@@ -589,7 +603,7 @@ function bindHistoryEvents() {
       const id = Number(delBtn.getAttribute("data-delete-scen"));
       const confirmed = await confirmPlainAction({
         title: "Delete saved plan?",
-        message: `Remove saved what-if plan #${id} from the log? This cannot be undone.`,
+        message: `Remove saved what-if plan #${id} from the log? You can restore it with Undo.`,
         confirmLabel: "Yes, delete",
         destructive: true,
       });
@@ -597,7 +611,15 @@ function bindHistoryEvents() {
       try {
         await deleteScenarioRun(id);
         await loadHistoryPage();
-        showActionConfirmation({ message: `Saved plan #${id} was deleted.` });
+        showUndoToast({
+          message: `Saved plan #${id} was deleted.`,
+          durationMs: 12000,
+          onUndo: async () => {
+            await restoreScenarioRun(id);
+            await loadHistoryPage();
+            showActionConfirmation({ message: `Restored saved plan #${id}.` });
+          },
+        });
       } catch (err) {
         historyState.scenarioError = formatFriendlyError(extractApiError(err));
         renderHistoryPage();
@@ -668,7 +690,7 @@ async function handleTableAction(e) {
     const id = Number(delBtn.getAttribute("data-delete-pred") || delBtn.getAttribute("data-delete-id"));
     const confirmed = await confirmPlainAction({
       title: "Delete saved forecast?",
-      message: `Remove forecast #${id} from the saved log? This cannot be undone.`,
+      message: `Remove forecast #${id} from the saved log? You can restore it with Undo.`,
       confirmLabel: "Yes, delete",
       destructive: true,
     });
@@ -676,7 +698,15 @@ async function handleTableAction(e) {
     try {
       await deletePredictionRecord(id);
       await loadHistoryPage();
-      showActionConfirmation({ message: `Forecast #${id} was deleted.` });
+      showUndoToast({
+        message: `Forecast #${id} was deleted.`,
+        durationMs: 12000,
+        onUndo: async () => {
+          await restorePredictionRecord(id);
+          await loadHistoryPage();
+          showActionConfirmation({ message: `Restored forecast #${id}.` });
+        },
+      });
     } catch (err) {
       historyState.errorMsg = formatFriendlyError(extractApiError(err));
       renderHistoryPage();

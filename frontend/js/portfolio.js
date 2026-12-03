@@ -97,7 +97,7 @@ function renderPortfolioPage() {
   const root = document.getElementById("page-root");
   const { insights, portfolio, capacity, contributors } = portfolioState;
   const simple = isSimpleMode();
-  const monitored = portfolio && portfolio.configured ? portfolio.household_count : insights.total_available;
+  const monitored = portfolio && portfolio.configured ? portfolio.household_count : 0;
   const hhList = (portfolio && portfolio.household_ids) || [];
 
   const headerActions = `
@@ -207,6 +207,27 @@ function buildSecondaryKpisHtml(insights, capacity, monitored) {
 
 function buildCapacityBanner(cap) {
   const simple = isSimpleMode();
+  if (!cap || cap.configured === false) {
+    const pendingUndo = readPendingUndo("portfolio");
+    const restoreBtnHtml = pendingUndo && pendingUndo.id
+      ? `<button type="button" id="restore-last-portfolio-btn" class="btn btn-tint btn-sm">Restore "${escapeHtml(pendingUndo.portfolio_name || "deleted group")}"</button>`
+      : "";
+    return createCardHtml({
+      primary: true,
+      title: simple ? "No home group active" : "No active portfolio configured",
+      subtitle: simple
+        ? "Create or restore a group of homes to see your kilowatt limit and headroom."
+        : "Create or restore a household portfolio below to calculate coincident peak and capacity headroom.",
+      icon: "activity",
+      bodyHtml: createEmptyStateHtml({
+        title: simple ? "No group selected" : "No portfolio configured",
+        message: simple
+          ? "Pick homes in the builder below and save a group, or restore the group you just deleted."
+          : "Select households in the portfolio builder below to create an active portfolio.",
+        actionHtml: restoreBtnHtml,
+      }),
+    });
+  }
   const allocKw = Number(cap.allocated_capacity_kw);
   const peakKw = Number(cap.coincident_peak_kw);
   const statusInfo = formatCapacityDisplay(cap);
@@ -237,7 +258,7 @@ function buildCapacityBanner(cap) {
     ? `
       <div style="display:flex;flex-wrap:wrap;gap:18px;font-size:15px;color:var(--text-2);margin:10px 0 12px 0;">
         <span><strong>Allocated capacity:</strong> <span class="tabular-nums" style="color:var(--text);">${allocKw.toFixed(1)} kW</span></span>
-        <span><strong>Coincident peak:</strong> <span class="tabular-nums" style="color:var(--text);">${peakKw.toFixed(2)} kW</span></span>
+        <span><strong>17:00-19:00 average:</strong> <span class="tabular-nums" style="color:var(--text);">${peakKw.toFixed(2)} kW</span></span>
         <span><strong>Remaining headroom:</strong> <span class="tabular-nums" style="color:var(--text);">${statusInfo.spare >= 0 ? "+" : ""}${statusInfo.spare.toFixed(2)} kW</span></span>
         <span><strong>Capacity utilisation:</strong> <span class="tabular-nums" style="color:var(--text);">${pctStr}%</span></span>
       </div>`
@@ -248,7 +269,7 @@ function buildCapacityBanner(cap) {
     title: simple ? "Group limit check" : `Capacity utilisation ${createGlossaryTip("headroom")}`,
     subtitle: simple
       ? `${escapeHtml(cap.portfolio_name)} &middot; Highest total use vs. your group limit`
-      : `${escapeHtml(cap.portfolio_name)} &middot; Coincident peak ${createGlossaryTip("coincident peak")} vs allocated portfolio limit`,
+      : `${escapeHtml(cap.portfolio_name)} &middot; 17:00-19:00 average ${createGlossaryTip("coincident peak")} vs allocated portfolio limit`,
     icon: "activity",
     actionHtml: createStatusBadge(statusInfo.status, simple ? statusInfo.simpleBadge : statusInfo.detailedBadge),
     bodyHtml: `
@@ -781,6 +802,24 @@ function bindPortfolioEvents() {
   document.getElementById("delete-portfolio-btn").addEventListener("click", handleDeletePortfolio);
   document.getElementById("save-portfolio-btn").addEventListener("click", handleSavePortfolio);
 
+  const restoreLastBtn = document.getElementById("restore-last-portfolio-btn");
+  if (restoreLastBtn) {
+    restoreLastBtn.addEventListener("click", async () => {
+      const pending = readPendingUndo("portfolio");
+      if (!pending || !pending.id) return;
+      try {
+        await restorePortfolio(pending.id);
+        clearPendingUndo("portfolio");
+        portfolioState.statusMsg = `Restored group "${pending.portfolio_name || "portfolio"}".`;
+        await loadPortfolioPage();
+        showActionConfirmation({ message: `Restored group "${pending.portfolio_name || "portfolio"}".` });
+      } catch (err) {
+        portfolioState.errorMsg = formatFriendlyError(err);
+        renderPortfolioPage();
+      }
+    });
+  }
+
   document.querySelectorAll("button[data-group-open]").forEach((btn) => {
     btn.addEventListener("click", () => handleOpenGroupById(Number(btn.getAttribute("data-group-open"))));
   });
@@ -905,7 +944,7 @@ async function handleDeleteGroupById(id, groupName) {
   if (!id) return;
   const ok = await confirmPlainAction({
     title: "Delete group of homes?",
-    message: `Delete group "${groupName}"? This cannot be undone.`,
+    message: `Delete group "${groupName}"? You can restore it with Undo if needed.`,
     confirmLabel: "Yes, delete group",
     cancelLabel: "Cancel",
     destructive: true,
@@ -914,10 +953,21 @@ async function handleDeleteGroupById(id, groupName) {
 
   try {
     await deletePortfolio(id);
+    savePendingUndo("portfolio", { id, portfolio_name: groupName });
     portfolioState.statusMsg = `Deleted group "${groupName}".`;
     portfolioState.errorMsg = null;
     await loadPortfolioPage();
-    showActionConfirmation({ message: `Deleted group "${groupName}".` });
+    showUndoToast({
+      message: `Deleted group "${groupName}".`,
+      durationMs: 12000,
+      onUndo: async () => {
+        await restorePortfolio(id);
+        clearPendingUndo("portfolio");
+        portfolioState.statusMsg = `Restored group "${groupName}".`;
+        await loadPortfolioPage();
+        showActionConfirmation({ message: `Restored group "${groupName}".` });
+      },
+    });
   } catch (err) {
     portfolioState.errorMsg = formatFriendlyError(err);
     renderPortfolioPage();

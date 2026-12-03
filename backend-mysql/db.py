@@ -9,6 +9,7 @@ No ORM is used so every SQL query is explicit and easy to inspect.
 
 import json
 import os
+import uuid
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -266,7 +267,7 @@ def get_prediction_history(
     limit: int = 100, offset: int = 0, search: str = "", peak_only: bool = False
 ) -> Dict[str, Any]:
     """Return paginated prediction history joined with normalized input features."""
-    clauses: List[str] = []
+    clauses: List[str] = ["ph.is_deleted = 0"]
     params: List[Any] = []
     if peak_only:
         clauses.append("ph.is_peak_period = 1")
@@ -277,7 +278,7 @@ def get_prediction_history(
         )
         params.extend([like, like, like, like])
 
-    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    where_sql = f"WHERE {' AND '.join(clauses)}"
     count_sql = f"""
         SELECT COUNT(*) AS cnt
         FROM prediction_history ph
@@ -301,23 +302,55 @@ def get_prediction_history(
 
 
 def update_prediction_actual(prediction_id: int, actual_kwh: float) -> bool:
-    """Record observed actual kWh on a saved prediction."""
+    """Record observed actual kWh on a non-deleted saved prediction."""
     rowcount, _ = execute_write(
-        "UPDATE prediction_history SET actual_kwh = %s WHERE id = %s",
+        "UPDATE prediction_history SET actual_kwh = %s WHERE id = %s AND is_deleted = 0",
         (float(actual_kwh), prediction_id),
     )
     return rowcount > 0
 
 
 def delete_prediction_record(prediction_id: int) -> bool:
-    """Delete one prediction; ON DELETE CASCADE removes its prediction_inputs row."""
-    rowcount, _ = execute_write("DELETE FROM prediction_history WHERE id = %s", (prediction_id,))
-    return rowcount > 0
+    """Soft-delete one prediction (idempotent); prediction_inputs stays intact for restore."""
+    row = fetch_one("SELECT id, is_deleted FROM prediction_history WHERE id = %s", (prediction_id,))
+    if row is None:
+        return False
+    if int(row["is_deleted"]) == 0:
+        execute_write(
+            "UPDATE prediction_history SET is_deleted = 1, deleted_at = %s, delete_batch_id = NULL WHERE id = %s",
+            (_utc_now_naive(), prediction_id),
+        )
+    return True
 
 
-def clear_prediction_history() -> int:
-    """Delete all saved prediction records."""
-    rowcount, _ = execute_write("DELETE FROM prediction_history")
+def clear_prediction_history() -> Tuple[int, str]:
+    """Soft-delete all active prediction records under a shared delete_batch_id for bulk restore."""
+    batch_id = uuid.uuid4().hex
+    rowcount, _ = execute_write(
+        "UPDATE prediction_history SET is_deleted = 1, deleted_at = %s, delete_batch_id = %s WHERE is_deleted = 0",
+        (_utc_now_naive(), batch_id),
+    )
+    return int(rowcount), batch_id
+
+
+def restore_prediction_record(prediction_id: int) -> bool:
+    """Restore a single soft-deleted prediction record."""
+    row = fetch_one("SELECT id FROM prediction_history WHERE id = %s", (prediction_id,))
+    if row is None:
+        return False
+    execute_write(
+        "UPDATE prediction_history SET is_deleted = 0, deleted_at = NULL, delete_batch_id = NULL WHERE id = %s",
+        (prediction_id,),
+    )
+    return True
+
+
+def restore_prediction_batch(batch_id: str) -> int:
+    """Restore all prediction records soft-deleted together in one bulk clear batch."""
+    rowcount, _ = execute_write(
+        "UPDATE prediction_history SET is_deleted = 0, deleted_at = NULL, delete_batch_id = NULL WHERE delete_batch_id = %s AND is_deleted = 1",
+        (batch_id,),
+    )
     return int(rowcount)
 
 
@@ -544,7 +577,7 @@ def _hydrate_portfolio(row: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def get_all_portfolios() -> List[Dict[str, Any]]:
-    """Return all saved portfolios with live member counts via LEFT JOIN."""
+    """Return all non-deleted portfolios with live member counts via LEFT JOIN."""
     rows = fetch_all(
         """
         SELECT p.id, p.portfolio_name, p.allocated_capacity_kw, p.is_active,
@@ -552,6 +585,7 @@ def get_all_portfolios() -> List[Dict[str, Any]]:
                COUNT(ph.household_id) AS household_count
         FROM portfolios p
         LEFT JOIN portfolio_households ph ON p.id = ph.portfolio_id
+        WHERE p.is_deleted = 0
         GROUP BY p.id
         ORDER BY p.updated_at DESC
         """
@@ -572,28 +606,28 @@ def get_all_portfolios() -> List[Dict[str, Any]]:
 
 
 def get_portfolio_by_id(portfolio_id: int) -> Optional[Dict[str, Any]]:
-    """Return one portfolio with its household_ids list."""
-    row = fetch_one("SELECT * FROM portfolios WHERE id = %s", (portfolio_id,))
+    """Return one non-deleted portfolio with its household_ids list."""
+    row = fetch_one("SELECT * FROM portfolios WHERE id = %s AND is_deleted = 0", (portfolio_id,))
     return _hydrate_portfolio(row) if row else None
 
 
 def get_active_portfolio() -> Optional[Dict[str, Any]]:
-    """Return the active portfolio (or most recently updated fallback)."""
-    row = fetch_one("SELECT * FROM portfolios WHERE is_active = 1 ORDER BY updated_at DESC LIMIT 1")
+    """Return the active non-deleted portfolio (or most recently updated non-deleted fallback)."""
+    row = fetch_one("SELECT * FROM portfolios WHERE is_active = 1 AND is_deleted = 0 ORDER BY updated_at DESC LIMIT 1")
     if row is None:
-        row = fetch_one("SELECT * FROM portfolios ORDER BY updated_at DESC LIMIT 1")
+        row = fetch_one("SELECT * FROM portfolios WHERE is_deleted = 0 ORDER BY updated_at DESC LIMIT 1")
     return _hydrate_portfolio(row) if row else None
 
 
 def set_active_portfolio(portfolio_id: int) -> bool:
-    """Atomically switch which portfolio is marked active."""
-    if not fetch_one("SELECT id FROM portfolios WHERE id = %s", (portfolio_id,)):
+    """Atomically switch which non-deleted portfolio is marked active."""
+    if not fetch_one("SELECT id FROM portfolios WHERE id = %s AND is_deleted = 0", (portfolio_id,)):
         return False
     conn = get_connection()
     try:
         cur = conn.cursor()
-        cur.execute("UPDATE portfolios SET is_active = 0")
-        cur.execute("UPDATE portfolios SET is_active = 1 WHERE id = %s", (portfolio_id,))
+        cur.execute("UPDATE portfolios SET is_active = 0 WHERE is_deleted = 0")
+        cur.execute("UPDATE portfolios SET is_active = 1 WHERE id = %s AND is_deleted = 0", (portfolio_id,))
         conn.commit()
         return True
     except Exception:
@@ -604,17 +638,41 @@ def set_active_portfolio(portfolio_id: int) -> bool:
         conn.close()
 
 
-def delete_portfolio(portfolio_id: int) -> bool:
-    """Delete a portfolio (CASCADE clears portfolio_households) and re-activate a remaining one."""
-    rowcount, _ = execute_write("DELETE FROM portfolios WHERE id = %s", (portfolio_id,))
-    if rowcount == 0:
-        return False
-    active = fetch_one("SELECT id FROM portfolios WHERE is_active = 1 LIMIT 1")
+def delete_portfolio(portfolio_id: int) -> Tuple[bool, Optional[int]]:
+    """
+    Soft-delete a portfolio (preserving portfolio_households for restore).
+    If other non-deleted portfolios remain, activates the most recently updated one.
+    Allows deleting the last portfolio (returns fallback_id=None). Idempotent on re-delete.
+    """
+    row = fetch_one("SELECT id, is_deleted FROM portfolios WHERE id = %s", (portfolio_id,))
+    if row is None:
+        return False, None
+    if int(row["is_deleted"]) == 0:
+        execute_write(
+            "UPDATE portfolios SET is_deleted = 1, is_active = 0, deleted_at = %s WHERE id = %s",
+            (_utc_now_naive(), portfolio_id),
+        )
+    active = fetch_one("SELECT id FROM portfolios WHERE is_active = 1 AND is_deleted = 0 LIMIT 1")
+    if active:
+        return True, int(active["id"])
+    fallback = fetch_one("SELECT id FROM portfolios WHERE is_deleted = 0 ORDER BY updated_at DESC LIMIT 1")
+    if fallback:
+        fb_id = int(fallback["id"])
+        execute_write("UPDATE portfolios SET is_active = 1 WHERE id = %s", (fb_id,))
+        return True, fb_id
+    return True, None
+
+
+def restore_portfolio(portfolio_id: int) -> Optional[Dict[str, Any]]:
+    """Restore a soft-deleted portfolio with its portfolio_households membership intact."""
+    row = fetch_one("SELECT id FROM portfolios WHERE id = %s", (portfolio_id,))
+    if row is None:
+        return None
+    execute_write("UPDATE portfolios SET is_deleted = 0, deleted_at = NULL WHERE id = %s", (portfolio_id,))
+    active = fetch_one("SELECT id FROM portfolios WHERE is_active = 1 AND is_deleted = 0 LIMIT 1")
     if not active:
-        fallback = fetch_one("SELECT id FROM portfolios ORDER BY updated_at DESC LIMIT 1")
-        if fallback:
-            execute_write("UPDATE portfolios SET is_active = 1 WHERE id = %s", (int(fallback["id"]),))
-    return True
+        execute_write("UPDATE portfolios SET is_active = 1 WHERE id = %s", (portfolio_id,))
+    return get_portfolio_by_id(portfolio_id)
 
 
 def create_portfolio(
@@ -625,7 +683,7 @@ def create_portfolio(
     conn = get_connection()
     try:
         cur = conn.cursor()
-        cur.execute("UPDATE portfolios SET is_active = 0")
+        cur.execute("UPDATE portfolios SET is_active = 0 WHERE is_deleted = 0")
         cur.execute(
             "INSERT INTO portfolios (portfolio_name, allocated_capacity_kw, is_active, created_by, created_at, updated_at) VALUES (%s, %s, 1, %s, %s, %s)",
             (name, float(capacity_kw), created_by, now, now),
@@ -648,8 +706,8 @@ def create_portfolio(
 def update_portfolio(
     portfolio_id: int, name: str, household_ids: List[str], capacity_kw: Optional[float] = None
 ) -> Optional[Dict[str, Any]]:
-    """Update portfolio name, capacity, and household membership atomically."""
-    existing = fetch_one("SELECT allocated_capacity_kw FROM portfolios WHERE id = %s", (portfolio_id,))
+    """Update non-deleted portfolio name, capacity, and household membership atomically."""
+    existing = fetch_one("SELECT allocated_capacity_kw FROM portfolios WHERE id = %s AND is_deleted = 0", (portfolio_id,))
     if existing is None:
         return None
     final_cap = float(capacity_kw) if capacity_kw is not None else _to_float(existing["allocated_capacity_kw"], 50.0)
@@ -680,19 +738,39 @@ def update_portfolio(
 # Portfolio Capacity, Peak Contributors & Household Diurnal Analytics
 # ---------------------------------------------------------------------------
 def _resolve_portfolio_scope(portfolio_id: Optional[int]) -> Tuple[Optional[Dict[str, Any]], List[str]]:
-    """Resolve target portfolio and its household IDs (falls back to all households)."""
+    """Resolve target portfolio and its household IDs; returns (None, []) when zero portfolios exist."""
     port = get_portfolio_by_id(portfolio_id) if portfolio_id is not None else get_active_portfolio()
-    h_ids = port["household_ids"] if port and port.get("household_ids") else get_all_household_ids()
-    return port, h_ids
+    if port is None:
+        return None, []
+    return port, list(port.get("household_ids") or [])
 
 
 def get_portfolio_capacity_adequacy(portfolio_id: Optional[int] = None) -> Dict[str, Any]:
     """Compute coincident peak (kW), headroom (H = C - P), utilization %, and alert status."""
     port, h_ids = _resolve_portfolio_scope(portfolio_id)
     total_avail = get_total_household_count() or 180
+    if port is None or not h_ids:
+        return {
+            "configured": False,
+            "portfolio_id": port["id"] if port else None,
+            "portfolio_name": port["portfolio_name"] if port else None,
+            "monitored_households": 0,
+            "total_available": total_avail,
+            "coverage_pct": 0.0,
+            "allocated_capacity_kw": port["allocated_capacity_kw"] if port else 0.0,
+            "coincident_peak_kw": 0.0,
+            "per_hh_peak_avg_kw": 0.0,
+            "headroom_kw": 0.0,
+            "utilization_pct": 0.0,
+            "status": classify_capacity(0.0),
+            "thresholds": dict(CAPACITY_THRESHOLDS),
+            "status_description": "No active portfolio configured.",
+            "alerts": [],
+            "measurement_note": "Energy is recorded in 1-hour kWh intervals (1 kWh over 1 h = 1 kW average power).",
+        }
     monitored = len(h_ids)
-    allocated_cap = port["allocated_capacity_kw"] if port else 50.0
-    p_name = port["portfolio_name"] if port else "All Households"
+    allocated_cap = port["allocated_capacity_kw"]
+    p_name = port["portfolio_name"]
 
     placeholders = ",".join(["%s"] * len(h_ids))
     row = fetch_one(
@@ -744,10 +822,10 @@ def get_portfolio_daily_curve(portfolio_id: Optional[int] = None) -> Dict[str, A
       which sums household peak-window averages and sits higher than the 24h mean curve.
     """
     port, h_ids = _resolve_portfolio_scope(portfolio_id)
-    allocated_cap = port["allocated_capacity_kw"] if port else 50.0
-    p_name = port["portfolio_name"] if port else "All Households"
+    allocated_cap = port["allocated_capacity_kw"] if port else 0.0
+    p_name = port["portfolio_name"] if port else None
     hours = list(range(24))
-    basis = "average historical profile, 2013"
+    basis = "average historical profile across all days of 2013 (weekdays and weekends pooled)"
     agg_note = (
         "Computed by summing per-household 2013 hourly mean kWh per clock hour across active portfolio members "
         "(expected coincident average kW per hour; distinct from /api/portfolio/capacity's 17:00-19:00 window mean)."
@@ -816,6 +894,23 @@ def get_portfolio_daily_curve(portfolio_id: Optional[int] = None) -> Dict[str, A
 def get_portfolio_peak_contributors(portfolio_id: Optional[int] = None, limit: int = 15) -> Dict[str, Any]:
     """Rank monitored households by evening peak (17:00-19:00) draw via JOIN with households."""
     port, h_ids = _resolve_portfolio_scope(portfolio_id)
+    if port is None or not h_ids:
+        return {
+            "configured": False,
+            "portfolio_household_count": 0,
+            "portfolio_coincident_peak_kw": 0.0,
+            "portfolio_name": port["portfolio_name"] if port else None,
+            "total_households": 0,
+            "portfolio_peak_kw": 0.0,
+            "allocated_capacity_kw": port["allocated_capacity_kw"] if port else 0.0,
+            "headroom_kw": 0.0,
+            "utilization_pct": 0.0,
+            "status": classify_capacity(0.0),
+            "thresholds": dict(CAPACITY_THRESHOLDS),
+            "contributors": [],
+            "top_contributors": [],
+            "insights": ["No active portfolio configured."],
+        }
     placeholders = ",".join(["%s"] * len(h_ids))
     tot_row = fetch_one(
         f"SELECT COALESCE(SUM(peak_hour_mean_kwh), 0) AS total_peak FROM household_peak_stats WHERE household_id IN ({placeholders})",
@@ -900,12 +995,15 @@ def get_household_demand_profile(household_id: str, portfolio_id: Optional[int] 
         (household_id,),
     )
     _, h_ids = _resolve_portfolio_scope(portfolio_id)
-    placeholders = ",".join(["%s"] * len(h_ids))
-    port_rows = fetch_all(
-        f"SELECT hour, AVG(mean_kwh) AS port_mean FROM household_hourly_profiles WHERE household_id IN ({placeholders}) GROUP BY hour ORDER BY hour",
-        tuple(h_ids),
-    )
-    port_means = {int(r["hour"]): round(_to_float(r["port_mean"]), 4) for r in port_rows}
+    if h_ids:
+        placeholders = ",".join(["%s"] * len(h_ids))
+        port_rows = fetch_all(
+            f"SELECT hour, AVG(mean_kwh) AS port_mean FROM household_hourly_profiles WHERE household_id IN ({placeholders}) GROUP BY hour ORDER BY hour",
+            tuple(h_ids),
+        )
+        port_means = {int(r["hour"]): round(_to_float(r["port_mean"]), 4) for r in port_rows}
+    else:
+        port_means = {}
 
     hourly_series = [
         {"hour": int(r["hour"]), "label": f"{int(r['hour']):02d}:00", "household_kwh": round(_to_float(r["mean_kwh"]), 4), "portfolio_avg_kwh": port_means.get(int(r["hour"]), round(_to_float(r["mean_kwh"]), 4)), "is_peak": int(r["hour"]) in (17, 18, 19)}
@@ -942,6 +1040,18 @@ def get_portfolio_insights(portfolio_id: Optional[int] = None) -> Dict[str, Any]
     """Compute portfolio coverage and scaled evening peak estimate."""
     total_avail = get_total_household_count() or 180
     port, h_ids = _resolve_portfolio_scope(portfolio_id)
+    if port is None or not h_ids:
+        return {
+            "configured": False,
+            "monitored_households": 0,
+            "total_available": total_avail,
+            "coverage_pct": 0.0,
+            "per_hh_peak_avg_kwh": 0.0,
+            "est_aggregate_peak_kwh": 0.0,
+            "per_hh_daily_avg_kwh": 0.0,
+            "portfolio_name": port["portfolio_name"] if port else None,
+            "insights": ["No active portfolio configured."],
+        }
     monitored = len(h_ids)
     coverage_pct = round((monitored / total_avail) * 100, 1)
 
@@ -952,10 +1062,11 @@ def get_portfolio_insights(portfolio_id: Optional[int] = None) -> Dict[str, Any]
     est_peak = round(per_hh_peak * monitored, 2)
 
     return {
+        "configured": True,
         "monitored_households": monitored, "total_available": total_avail,
         "coverage_pct": coverage_pct, "per_hh_peak_avg_kwh": per_hh_peak,
         "est_aggregate_peak_kwh": est_peak, "per_hh_daily_avg_kwh": per_hh_daily,
-        "portfolio_name": port["portfolio_name"] if port else "All Households",
+        "portfolio_name": port["portfolio_name"],
         "insights": [
             f"Portfolio covers {monitored} of {total_avail} available households ({coverage_pct}%).",
             f"Per-household peak-period average: {per_hh_peak} kWh (UK peak 17:00-19:00).",
@@ -966,10 +1077,10 @@ def get_portfolio_insights(portfolio_id: Optional[int] = None) -> Dict[str, Any]
 
 
 def generate_capacity_planning_report(portfolio_id: Optional[int] = None) -> Dict[str, Any]:
-    """Compile capacity adequacy, top peak contributors, and 5 latest scenario runs."""
+    """Compile capacity adequacy, top peak contributors, and 5 latest non-deleted scenario runs."""
     adequacy = get_portfolio_capacity_adequacy(portfolio_id)
     contributors = get_portfolio_peak_contributors(portfolio_id, limit=10)
-    runs = fetch_all("SELECT * FROM scenario_runs ORDER BY id DESC LIMIT 5")
+    runs = fetch_all("SELECT * FROM scenario_runs WHERE is_deleted = 0 ORDER BY id DESC LIMIT 5")
     recent_scenarios = [
         {
             "name": r["scenario_name"], "type": r["scenario_type"],
@@ -981,6 +1092,7 @@ def generate_capacity_planning_report(portfolio_id: Optional[int] = None) -> Dic
         for r in runs
     ]
     return {
+        "configured": adequacy.get("configured", True),
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "status": adequacy["status"],
         "thresholds": dict(CAPACITY_THRESHOLDS),
@@ -1093,11 +1205,13 @@ def _extract_non_null_params(r: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def get_scenario_history(limit: int = 50, offset: int = 0) -> Dict[str, Any]:
-    """Return paginated scenario runs joined with typed parameters and result metrics."""
-    total = int(fetch_one("SELECT COUNT(*) AS cnt FROM scenario_runs")["cnt"])
+    """Return paginated non-deleted scenario runs joined with typed parameters, result metrics, and portfolio label."""
+    total = int(fetch_one("SELECT COUNT(*) AS cnt FROM scenario_runs WHERE is_deleted = 0")["cnt"])
     rows = fetch_all(
         """
         SELECT sr.*,
+               p.portfolio_name AS joined_portfolio_name,
+               p.is_deleted AS portfolio_is_deleted,
                sp.temp, sp.apparent_temp, sp.humidity, sp.is_weekend, sp.holiday,
                sp.festival_name, sp.festival_adjustment_pct, sp.baseline_kwh,
                sp.current_capacity_kw, sp.alternative_capacity_kw, sp.demand_reduction_pct,
@@ -1105,8 +1219,10 @@ def get_scenario_history(limit: int = 50, offset: int = 0) -> Dict[str, Any]:
                srm.target_hour, srm.dayofweek, srm.price_band, srm.acorn_group,
                srm.effective_capacity_kw, srm.scenario_utilization_pct, srm.scenario_headroom_kw
         FROM scenario_runs sr
+        LEFT JOIN portfolios p ON sr.portfolio_id = p.id
         LEFT JOIN scenario_parameters sp ON sr.id = sp.run_id
         LEFT JOIN scenario_result_metrics srm ON sr.id = srm.run_id
+        WHERE sr.is_deleted = 0
         ORDER BY sr.id DESC
         LIMIT %s OFFSET %s
         """,
@@ -1116,9 +1232,16 @@ def get_scenario_history(limit: int = 50, offset: int = 0) -> Dict[str, Any]:
     for r in rows:
         util_pct = _to_float(r["scenario_utilization_pct"], 0.0)
         status = classify_capacity(util_pct)
+        if r["portfolio_id"] is None:
+            port_label = "Unknown portfolio"
+        elif r["portfolio_is_deleted"] is None or int(r["portfolio_is_deleted"]) == 1:
+            port_label = "Portfolio deleted (restorable)"
+        else:
+            port_label = r["joined_portfolio_name"]
         records.append({
             "id": int(r["id"]),
             "portfolio_id": r["portfolio_id"],
+            "portfolio_name": port_label,
             "created_by": int(r["created_by"]),
             "scenario_name": r["scenario_name"],
             "scenario_type": r["scenario_type"],
@@ -1149,7 +1272,44 @@ def get_scenario_history(limit: int = 50, offset: int = 0) -> Dict[str, Any]:
 
 
 def delete_scenario_run(run_id: int) -> bool:
-    """Delete a scenario run; CASCADE cleans up parameters and metrics."""
-    rowcount, _ = execute_write("DELETE FROM scenario_runs WHERE id = %s", (run_id,))
-    return rowcount > 0
+    """Soft-delete a scenario run (idempotent); parameters and metrics stay intact for restore."""
+    row = fetch_one("SELECT id, is_deleted FROM scenario_runs WHERE id = %s", (run_id,))
+    if row is None:
+        return False
+    if int(row["is_deleted"]) == 0:
+        execute_write(
+            "UPDATE scenario_runs SET is_deleted = 1, deleted_at = %s WHERE id = %s",
+            (_utc_now_naive(), run_id),
+        )
+    return True
+
+
+def restore_scenario_run(run_id: int) -> bool:
+    """Restore a soft-deleted scenario run."""
+    row = fetch_one("SELECT id FROM scenario_runs WHERE id = %s", (run_id,))
+    if row is None:
+        return False
+    execute_write("UPDATE scenario_runs SET is_deleted = 0, deleted_at = NULL WHERE id = %s", (run_id,))
+    return True
+
+
+def purge_soft_deleted(older_than_days: int = 30) -> Dict[str, int]:
+    """Permanently purge soft-deleted records older than `older_than_days` days."""
+    pred_del, _ = execute_write(
+        "DELETE FROM prediction_history WHERE is_deleted = 1 AND deleted_at <= UTC_TIMESTAMP() - INTERVAL %s DAY",
+        (int(older_than_days),),
+    )
+    port_del, _ = execute_write(
+        "DELETE FROM portfolios WHERE is_deleted = 1 AND deleted_at <= UTC_TIMESTAMP() - INTERVAL %s DAY",
+        (int(older_than_days),),
+    )
+    scen_del, _ = execute_write(
+        "DELETE FROM scenario_runs WHERE is_deleted = 1 AND deleted_at <= UTC_TIMESTAMP() - INTERVAL %s DAY",
+        (int(older_than_days),),
+    )
+    return {
+        "prediction_history": int(pred_del),
+        "portfolios": int(port_del),
+        "scenario_runs": int(scen_del),
+    }
 

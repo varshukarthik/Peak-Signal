@@ -903,6 +903,31 @@ function showActionConfirmation({ message, nextLabel = "", nextHref = "" }) {
   showUndoToast({ message, nextLabel, nextHref, durationMs: 8500 });
 }
 
+function savePendingUndo(key, payload) {
+  try {
+    sessionStorage.setItem(`peaksignal_undo_${key}`, JSON.stringify(payload));
+  } catch (_e) {
+    // Ignore storage quota errors
+  }
+}
+
+function readPendingUndo(key) {
+  try {
+    const raw = sessionStorage.getItem(`peaksignal_undo_${key}`);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_e) {
+    return null;
+  }
+}
+
+function clearPendingUndo(key) {
+  try {
+    sessionStorage.removeItem(`peaksignal_undo_${key}`);
+  } catch (_e) {
+    // Ignore storage errors
+  }
+}
+
 function formatFriendlyError(err) {
   const raw = typeof err === "string" ? err : (err && err.message) || String(err || "");
   if (/network|failed to fetch|timed out|offline/i.test(raw)) {

@@ -158,6 +158,20 @@ function buildFallbackMeetingVerdictHtml() {
 
 function buildCapacityBriefHtml(cap) {
   const simple = isSimpleMode();
+  if (!cap || cap.configured === false || !cap.portfolio) {
+    return createCardHtml({
+      title: simple ? "Group power limit & top homes" : "Residential portfolio capacity plan",
+      subtitle: simple ? "No home group is active right now." : "No active portfolio configured.",
+      icon: "activity",
+      bodyHtml: createEmptyStateHtml({
+        title: simple ? "No group selected" : "No portfolio configured",
+        message: simple
+          ? "Open My Homes to create or restore a group of homes before generating a capacity report."
+          : "Create or restore a household portfolio in My Homes to generate the capacity plan brief and CSV export.",
+        actionHtml: `<a href="portfolio.html" class="btn btn-primary btn-sm">Open My Homes</a>`,
+      }),
+    });
+  }
   const p = cap.portfolio;
   const homes = Number(p.monitored_households || 0);
   const peakKw = Number(p.coincident_peak_kw || 0);
@@ -327,11 +341,11 @@ function renderReportsPage() {
       key: "capacity",
       idx: "01",
       title: simple ? "Group power limit & top homes" : "Residential portfolio capacity plan",
-      count: capacityReport ? `${capacityReport.portfolio.monitored_households} ${simple ? "homes" : "households"}` : "Unavailable",
+      count: capacityReport && capacityReport.configured !== false && capacityReport.portfolio ? `${capacityReport.portfolio.monitored_households} ${simple ? "homes" : "households"}` : (simple ? "No group active" : "Not configured"),
       descHtml: simple
         ? "Your active homes, power limit in kilowatts (kW), spare capacity, and highest-use Meter IDs."
         : `Active portfolio capacity allocation, ${createGlossaryTip("coincident peak", "coincident peak demand")}, ${createGlossaryTip("headroom", "headroom")}, and top household contributors.`,
-      disabled: !capacityReport,
+      disabled: !capacityReport || capacityReport.configured === false || !capacityReport.portfolio,
     },
     {
       key: "history",

@@ -412,8 +412,35 @@ def remove_prediction_record(
 
 @app.delete("/predictions/history")
 def remove_all_prediction_history(_user_id: int = Depends(require_planner)) -> Dict[str, Any]:
-    """Delete all saved prediction records (planner only)."""
-    return {"status": "cleared", "deleted_count": db.clear_prediction_history()}
+    """Soft-delete all saved prediction records as one restorable batch (planner only)."""
+    deleted_count, batch_id = db.clear_prediction_history()
+    return {"status": "cleared", "deleted_count": deleted_count, "batch_id": batch_id}
+
+
+@app.post("/predictions/history/{prediction_id}/restore")
+def restore_prediction_record_endpoint(
+    prediction_id: int,
+    _user_id: int = Depends(require_planner),
+) -> Dict[str, Any]:
+    """Restore a soft-deleted prediction record (planner only)."""
+    if not db.restore_prediction_record(prediction_id):
+        raise HTTPException(status_code=404, detail="Soft-deleted prediction record not found.")
+    return {"status": "restored", "id": prediction_id}
+
+
+@app.post("/predictions/history/restore-batch")
+def restore_prediction_batch_endpoint(
+    payload: Dict[str, Any],
+    _user_id: int = Depends(require_planner),
+) -> Dict[str, Any]:
+    """Restore a soft-deleted prediction history batch (planner only)."""
+    batch_id = str(payload.get("batch_id") or "").strip()
+    if not batch_id:
+        raise HTTPException(status_code=400, detail="batch_id is required.")
+    restored_count = db.restore_prediction_batch(batch_id)
+    if restored_count == 0:
+        raise HTTPException(status_code=404, detail="No soft-deleted prediction records found for batch_id.")
+    return {"status": "restored", "batch_id": batch_id, "restored_count": restored_count}
 
 
 # ---------------------------------------------------------------------------
@@ -451,10 +478,27 @@ def delete_portfolio_endpoint(
     portfolio_id: int,
     _user_id: int = Depends(require_planner),
 ) -> Dict[str, Any]:
-    """Delete a portfolio and cascade-delete its household memberships (planner only)."""
-    if not db.delete_portfolio(portfolio_id):
+    """Soft-delete a portfolio while preserving its household memberships (planner only)."""
+    ok, reverted_to_portfolio_id = db.delete_portfolio(portfolio_id)
+    if not ok:
         raise HTTPException(status_code=404, detail=f"Portfolio {portfolio_id} not found.")
-    return {"status": "deleted", "portfolio_id": portfolio_id}
+    return {
+        "status": "deleted",
+        "portfolio_id": portfolio_id,
+        "reverted_to_portfolio_id": reverted_to_portfolio_id,
+    }
+
+
+@app.post("/api/portfolios/{portfolio_id}/restore")
+def restore_portfolio_endpoint(
+    portfolio_id: int,
+    _user_id: int = Depends(require_planner),
+) -> Dict[str, Any]:
+    """Restore a soft-deleted portfolio and set it active (planner only)."""
+    restored = db.restore_portfolio(portfolio_id)
+    if not restored:
+        raise HTTPException(status_code=404, detail=f"Soft-deleted portfolio {portfolio_id} not found.")
+    return {"status": "restored", "portfolio": restored}
 
 
 @app.get("/api/portfolio/available-households")
@@ -679,7 +723,30 @@ def list_scenario_history(
 
 @app.delete("/api/scenarios/history/{run_id}")
 def remove_scenario_run(run_id: int, _user_id: int = Depends(require_planner)) -> Dict[str, Any]:
-    """Delete one scenario run (planner only)."""
+    """Soft-delete one scenario run (planner only)."""
     if not db.delete_scenario_run(run_id):
         raise HTTPException(status_code=404, detail=f"Scenario run {run_id} not found.")
     return {"status": "deleted", "id": run_id}
+
+
+@app.post("/api/scenarios/history/{run_id}/restore")
+def restore_scenario_run_endpoint(
+    run_id: int,
+    _user_id: int = Depends(require_planner),
+) -> Dict[str, Any]:
+    """Restore a soft-deleted scenario run (planner only)."""
+    if not db.restore_scenario_run(run_id):
+        raise HTTPException(status_code=404, detail=f"Soft-deleted scenario run {run_id} not found.")
+    return {"status": "restored", "id": run_id}
+
+
+@app.post("/api/admin/purge-deleted")
+def purge_soft_deleted_endpoint(
+    older_than_days: int = 30,
+    _user_id: int = Depends(require_planner),
+) -> Dict[str, Any]:
+    """Permanently purge soft-deleted records older than older_than_days (planner only)."""
+    if older_than_days < 0:
+        raise HTTPException(status_code=400, detail="older_than_days must be >= 0.")
+    counts = db.purge_soft_deleted(older_than_days=older_than_days)
+    return {"status": "purged", "older_than_days": older_than_days, "purged_counts": counts}

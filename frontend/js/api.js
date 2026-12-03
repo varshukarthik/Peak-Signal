@@ -165,8 +165,19 @@ async function deletePredictionRecord(id) {
   return apiRequest(`/predictions/history/${id}`, { method: "DELETE" });
 }
 
+async function restorePredictionRecord(id) {
+  return apiRequest(`/predictions/history/${id}/restore`, { method: "POST" });
+}
+
 async function clearPredictionHistory() {
   return apiRequest("/predictions/history", { method: "DELETE" });
+}
+
+async function restorePredictionBatch(batchId) {
+  return apiRequest("/predictions/history/restore-batch", {
+    method: "POST",
+    body: JSON.stringify({ batch_id: batchId }),
+  });
 }
 
 /* ---------------- Portfolio & Capacity ---------------- */
@@ -184,6 +195,14 @@ async function activatePortfolio(id) {
 
 async function deletePortfolio(id) {
   return apiRequest(`/api/portfolios/${id}`, { method: "DELETE" });
+}
+
+async function restorePortfolio(id) {
+  return apiRequest(`/api/portfolios/${id}/restore`, { method: "POST" });
+}
+
+async function restoreScenarioRun(id) {
+  return apiRequest(`/api/scenarios/history/${id}/restore`, { method: "POST" });
 }
 
 async function getAvailableHouseholds() {

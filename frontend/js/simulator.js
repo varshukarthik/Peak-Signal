@@ -742,6 +742,9 @@ function formatRunScopeText(run) {
   const meta = run.result_metadata || {};
   const params = run.scenario_parameters || {};
   const parts = [];
+  if (run.portfolio_name) {
+    parts.push(run.portfolio_name);
+  }
   if (meta.effective_capacity_kw !== undefined) {
     parts.push(`${Number(meta.effective_capacity_kw).toFixed(0)} kW limit`);
   }
@@ -1006,7 +1009,7 @@ function bindSimulatorEvents() {
         const name = runObj ? runObj.scenario_name : `#${id}`;
         const ok = await confirmPlainAction({
           title: "Delete saved plan?",
-          message: `Delete saved plan "${name}"? This cannot be undone.`,
+          message: `Delete saved plan "${name}"? You can restore it with Undo.`,
           confirmLabel: "Yes, delete plan",
         });
         if (!ok) return;
@@ -1016,7 +1019,15 @@ function bindSimulatorEvents() {
             simState.historyPage -= 1;
           }
           await loadScenarioHistoryData(simState.historyPage * 10, true);
-          showActionConfirmation({ message: `Deleted saved plan "${name}".` });
+          showUndoToast({
+            message: `Deleted saved plan "${name}".`,
+            durationMs: 12000,
+            onUndo: async () => {
+              await restoreScenarioRun(id);
+              await loadScenarioHistoryData(simState.historyPage * 10, true);
+              showActionConfirmation({ message: `Restored saved plan "${name}".` });
+            },
+          });
         } catch (err) {
           simState.scenarioError = formatFriendlyError(err);
           renderSimulatorPage();

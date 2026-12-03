@@ -340,8 +340,22 @@ function buildThresholdControlsHtml(meterHeadroom) {
 
 function buildContributorsCard() {
   const c = peakState.contributors;
-  if (!c || !c.contributors || !c.contributors.length) return "";
   const simple = isSimpleMode();
+  if (c && c.configured === false) {
+    return createCardHtml({
+      title: simple ? "Homes using the most power (5–7 pm)" : "Top coincident peak contributors",
+      subtitle: simple ? "No home group is active right now." : "No active portfolio configured.",
+      icon: "users",
+      bodyHtml: createEmptyStateHtml({
+        title: simple ? "No home group selected" : "No portfolio configured",
+        message: simple
+          ? "Open My Homes to create or restore a group of homes."
+          : "Create or restore a household portfolio in My Homes to inspect top coincident peak contributors.",
+        actionHtml: `<a href="portfolio.html" class="btn btn-primary btn-sm">Open My Homes</a>`,
+      }),
+    });
+  }
+  if (!c || !c.contributors || !c.contributors.length) return "";
   const rows = c.contributors
     .map(
       (row) => `
@@ -365,8 +379,8 @@ function buildContributorsCard() {
       : `Top coincident peak contributors (${escapeHtml(c.portfolio_name)})`,
     actionHtml: capDisp ? createStatusBadge(capDisp.status, simple ? capDisp.simpleBadge : capDisp.detailedBadge) : "",
     subtitle: simple
-      ? `${c.total_households} homes in your group. Combined 5–7 pm peak: ${portPeak} kW.`
-      : `Ranked 17:00-19:00 peak contributors across ${c.total_households} monitored households (portfolio coincident peak: ${portPeak} kW)`,
+      ? `${c.total_households} homes in your group. Combined 17:00-19:00 average: ${portPeak} kW.`
+      : `Ranked 17:00-19:00 peak contributors across ${c.total_households} monitored households (17:00-19:00 average: ${portPeak} kW)`,
     icon: "users",
     bodyHtml: `
       <div class="table-wrap">

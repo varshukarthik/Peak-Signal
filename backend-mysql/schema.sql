@@ -68,15 +68,20 @@ CREATE TABLE IF NOT EXISTS portfolios (
     portfolio_name        VARCHAR(120)  NOT NULL,
     allocated_capacity_kw DECIMAL(10,2) NOT NULL DEFAULT 50.00,
     is_active             TINYINT       NOT NULL DEFAULT 1,
+    is_deleted            TINYINT(1)    NOT NULL DEFAULT 0,
+    deleted_at            DATETIME      NULL,
     created_by            INT           NOT NULL DEFAULT 1,
     created_at            DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at            DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT chk_portfolios_cap    CHECK (allocated_capacity_kw > 0),
-    CONSTRAINT chk_portfolios_active CHECK (is_active IN (0, 1)),
+    CONSTRAINT chk_portfolios_cap     CHECK (allocated_capacity_kw > 0),
+    CONSTRAINT chk_portfolios_active  CHECK (is_active IN (0, 1)),
+    CONSTRAINT chk_portfolios_deleted CHECK (is_deleted IN (0, 1)),
     CONSTRAINT fk_portfolios_user
         FOREIGN KEY (created_by) REFERENCES users(id)
         ON DELETE RESTRICT
 ) ENGINE=InnoDB;
+
+CREATE INDEX idx_port_deleted ON portfolios(is_deleted, deleted_at);
 
 -- 6. Junction Table: Portfolio <-> Households (M:N)
 CREATE TABLE IF NOT EXISTS portfolio_households (
@@ -107,14 +112,21 @@ CREATE TABLE IF NOT EXISTS prediction_history (
     is_peak_period          TINYINT       NOT NULL,
     model_used              VARCHAR(80)   NOT NULL,
     actual_kwh              DECIMAL(10,4) NULL,
+    is_deleted              TINYINT(1)    NOT NULL DEFAULT 0,
+    deleted_at              DATETIME      NULL,
+    delete_batch_id         VARCHAR(64)   NULL,
     CONSTRAINT chk_pred_values CHECK (
         predicted_kwh >= 0 AND (actual_kwh IS NULL OR actual_kwh >= 0)
     ),
-    CONSTRAINT chk_pred_peak CHECK (is_peak_period IN (0, 1)),
+    CONSTRAINT chk_pred_peak    CHECK (is_peak_period IN (0, 1)),
+    CONSTRAINT chk_pred_deleted CHECK (is_deleted IN (0, 1)),
     CONSTRAINT fk_pred_user
         FOREIGN KEY (created_by) REFERENCES users(id)
         ON DELETE RESTRICT
 ) ENGINE=InnoDB;
+
+CREATE INDEX idx_pred_deleted ON prediction_history(is_deleted, deleted_at);
+CREATE INDEX idx_pred_batch   ON prediction_history(delete_batch_id);
 
 -- 8. Normalized Prediction Input Features (1:1 with prediction_history; replaces input_json)
 CREATE TABLE IF NOT EXISTS prediction_inputs (
@@ -157,12 +169,15 @@ CREATE TABLE IF NOT EXISTS scenario_runs (
     is_peak_period         TINYINT       NOT NULL DEFAULT 0,
     is_festival_adjustment TINYINT       NOT NULL DEFAULT 0,
     festival_note          TEXT          NULL,
+    is_deleted             TINYINT(1)    NOT NULL DEFAULT 0,
+    deleted_at             DATETIME      NULL,
     created_at             DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_sr_type CHECK (
         scenario_type IN ('normal','rainy','hot','cold','festival','weekend','custom','capacity','reduction','scaling')
     ),
-    CONSTRAINT chk_sr_preds CHECK (baseline_prediction >= 0 AND scenario_prediction >= 0),
-    CONSTRAINT chk_sr_flags CHECK (is_peak_period IN (0, 1) AND is_festival_adjustment IN (0, 1)),
+    CONSTRAINT chk_sr_preds   CHECK (baseline_prediction >= 0 AND scenario_prediction >= 0),
+    CONSTRAINT chk_sr_flags   CHECK (is_peak_period IN (0, 1) AND is_festival_adjustment IN (0, 1)),
+    CONSTRAINT chk_sr_deleted CHECK (is_deleted IN (0, 1)),
     CONSTRAINT fk_sr_portfolio
         FOREIGN KEY (portfolio_id) REFERENCES portfolios(id)
         ON DELETE SET NULL,
@@ -170,6 +185,8 @@ CREATE TABLE IF NOT EXISTS scenario_runs (
         FOREIGN KEY (created_by) REFERENCES users(id)
         ON DELETE RESTRICT
 ) ENGINE=InnoDB;
+
+CREATE INDEX idx_scen_deleted ON scenario_runs(is_deleted, deleted_at);
 
 -- 10. Scenario Parameters (1:1 with scenario_runs; typed columns only, no JSON or key-value)
 -- Type-specific columns are nullable because each scenario_type only populates its relevant
