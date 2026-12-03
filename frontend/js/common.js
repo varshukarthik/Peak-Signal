@@ -13,6 +13,13 @@
  * Zero hardcoded hex literals permitted in this file.
  */
 
+const WAPE_BADGE_THRESHOLDS = Object.freeze({
+  status: "proposed",
+  goodMaxPct: 6.0,
+  watchMaxPct: 8.0,
+  baselineNaiveLastWeekPct: 6.26,
+});
+
 const TOP_TABS = [
   { id: "overview", label: "Home", detailedName: "Overview", href: "index.html", pages: ["index.html"] },
   { id: "portfolio", label: "My Homes", detailedName: "Portfolio", href: "portfolio.html", pages: ["portfolio.html"] },
