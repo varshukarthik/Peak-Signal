@@ -205,6 +205,10 @@ async function restoreScenarioRun(id) {
   return apiRequest(`/api/scenarios/history/${id}/restore`, { method: "POST" });
 }
 
+async function getRecentlyDeleted(limit = 20) {
+  return apiRequest(`/api/deleted?limit=${encodeURIComponent(limit)}`);
+}
+
 async function getAvailableHouseholds() {
   return apiRequest("/api/portfolio/available-households");
 }

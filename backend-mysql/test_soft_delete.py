@@ -81,6 +81,54 @@ def main() -> None:
     assert restored_hist["total"] == orig_total
     print("   PASS: Bulk clear-all + restore-batch")
 
+    print("2b. Testing single-delete + clear-all + restore-batch (single-deleted stays deleted) & PATCH 404...")
+    # Create a 2nd temporary prediction if only 1 exists so we have >=2
+    extra_pred_id = None
+    if orig_total < 2:
+        pr2 = requests.post(f"{BASE}/predict", json=SAMPLE_PREDICT, headers=HEADERS, timeout=10)
+        assert pr2.status_code == 200, pr2.text
+        extra_pred_id = pr2.json().get("prediction_id")
+        if extra_pred_id:
+            created_pred_ids.append(extra_pred_id)
+    # Delete pred_id individually
+    assert requests.delete(f"{BASE}/predictions/history/{pred_id}", headers=HEADERS, timeout=10).status_code == 200
+    # PATCH actual on soft-deleted prediction must return 404
+    patch_del = requests.patch(
+        f"{BASE}/predictions/history/{pred_id}/actual",
+        json={"actual_kwh": 0.5},
+        headers=HEADERS,
+        timeout=10,
+    )
+    assert patch_del.status_code == 404, f"Expected 404 on PATCH deleted prediction, got {patch_del.status_code}"
+    # Clear remaining predictions
+    clr2 = requests.delete(f"{BASE}/predictions/history", headers=HEADERS, timeout=10).json()
+    batch2 = clr2["batch_id"]
+    # Restore batch -> pred_id must STILL be deleted
+    assert requests.post(
+        f"{BASE}/predictions/history/restore-batch",
+        json={"batch_id": batch2},
+        headers=HEADERS,
+        timeout=10,
+    ).status_code == 200
+    after_rb2 = requests.get(f"{BASE}/predictions/history?limit=50", headers=HEADERS, timeout=10).json()
+    assert all(rec["id"] != pred_id for rec in after_rb2["records"]), "Individually deleted row was wrongly restored by restore-batch!"
+    # Restore pred_id individually so baseline is restored
+    assert requests.post(f"{BASE}/predictions/history/{pred_id}/restore", headers=HEADERS, timeout=10).status_code == 200
+    print("   PASS: Single-deleted row stayed deleted after restore-batch + PATCH on deleted returned 404")
+
+    print("2c. Testing analyst 403 on all restore endpoints & purge...")
+    ANALYST_HDR = {"X-User-Id": "2", "X-User-Role": "analyst"}
+    for method_path, payload in [
+        (f"/predictions/history/{pred_id}/restore", None),
+        ("/predictions/history/restore-batch", {"batch_id": "dummy"}),
+        ("/api/portfolios/1/restore", None),
+        ("/api/scenarios/history/1/restore", None),
+        ("/api/admin/purge-deleted?older_than_days=30", None),
+    ]:
+        ar = requests.post(f"{BASE}{method_path}", json=payload, headers=ANALYST_HDR, timeout=10)
+        assert ar.status_code == 403, f"Expected 403 for analyst on {method_path}, got {ar.status_code}"
+    print("   PASS: Analyst gets 403 on all 4 restore endpoints + /api/admin/purge-deleted")
+
     print("3. Testing portfolio soft-delete, scenario labels, last-portfolio empty state & restore...")
     # Clean up any leftover temp portfolios from prior failed test runs
     init_ports_raw = requests.get(f"{BASE}/api/portfolios", headers=HEADERS, timeout=10).json()
@@ -138,12 +186,31 @@ def main() -> None:
     dp_data = dp.json()
     assert dp_data["reverted_to_portfolio_id"] is not None
 
-    # Deleted portfolio must not appear in list or be activatable
+    # Deleted portfolio must not appear in list or be activatable, and must appear in /api/deleted
     ports_after_raw = requests.get(f"{BASE}/api/portfolios", headers=HEADERS, timeout=10).json()
     ports_after = ports_after_raw if isinstance(ports_after_raw, list) else ports_after_raw["portfolios"]
     assert all(p["id"] != temp_port_id for p in ports_after)
+    assert sum(1 for p in ports_after if p["is_active"]) <= 1, "Multiple active portfolios!"
+    del_feed = requests.get(f"{BASE}/api/deleted", headers=HEADERS, timeout=10).json()
+    assert any(p["id"] == temp_port_id for p in del_feed["portfolios"]), "Deleted portfolio missing from /api/deleted"
     act_del = requests.post(f"{BASE}/api/portfolios/{temp_port_id}/activate", headers=HEADERS, timeout=10)
     assert act_del.status_code == 404
+
+    # Creating a new portfolio with the same name as a soft-deleted one must succeed
+    dup_name_res = requests.post(
+        f"{BASE}/api/portfolio",
+        json={
+            "portfolio_name": "Temp SoftDelete Test",
+            "household_count": 2,
+            "household_ids": two_hhs,
+            "allocated_capacity_kw": 12.0,
+        },
+        headers=HEADERS,
+        timeout=10,
+    )
+    assert dup_name_res.status_code in (200, 201), dup_name_res.text
+    dup_port_id = dup_name_res.json()["id"]
+    requests.delete(f"{BASE}/api/portfolios/{dup_port_id}", headers=HEADERS, timeout=10)
 
     # Scenario history must label its portfolio as "Portfolio deleted (restorable)"
     scen_hist = requests.get(f"{BASE}/api/scenarios/history?limit=10", headers=HEADERS, timeout=10).json()

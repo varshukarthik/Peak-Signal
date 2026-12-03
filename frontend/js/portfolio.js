@@ -27,19 +27,21 @@ const portfolioState = {
   tariffFilter: "all",
   statusMsg: null,
   errorMsg: null,
+  deletedPortfolios: [],
 };
 
 async function loadPortfolioPage(opts = {}) {
   const root = document.getElementById("page-root");
   showLoading(root, tView("Loading your homes and group limit...", "Loading household portfolio and capacity telemetry..."));
   try {
-    const [insights, portfolio, allPortfolios, available, capacity, contributors] = await Promise.all([
+    const [insights, portfolio, allPortfolios, available, capacity, contributors, deletedRes] = await Promise.all([
       getPortfolioInsights(),
       getPortfolio(),
       getAllPortfolios().catch(() => []),
       getAvailableHouseholds().catch(() => []),
       getCapacityAdequacy().catch(() => null),
       getPeakContributors(null, 10).catch(() => null),
+      getRecentlyDeleted(10).catch(() => null),
     ]);
     portfolioState.insights = insights;
     portfolioState.portfolio = portfolio;
@@ -47,6 +49,7 @@ async function loadPortfolioPage(opts = {}) {
     portfolioState.availableHouseholds = available;
     portfolioState.capacity = capacity;
     portfolioState.contributors = contributors;
+    portfolioState.deletedPortfolios = (deletedRes && deletedRes.portfolios) || [];
     syncFormFromActivePortfolio(portfolio, available);
     renderPortfolioPage();
     if (opts && opts.focusName) {
@@ -121,6 +124,7 @@ function renderPortfolioPage() {
           : secondaryKpisHtml
       }
       ${buildSavedGroupsCardHtml()}
+      ${buildRecentlyDeletedPortfoliosHtml()}
       ${buildBuilderPanelHtml()}
       ${buildPeakContributorsSectionHtml(contributors)}
       ${
@@ -208,9 +212,10 @@ function buildSecondaryKpisHtml(insights, capacity, monitored) {
 function buildCapacityBanner(cap) {
   const simple = isSimpleMode();
   if (!cap || cap.configured === false) {
-    const pendingUndo = readPendingUndo("portfolio");
+    const serverDeleted = (portfolioState.deletedPortfolios || [])[0];
+    const pendingUndo = serverDeleted || readPendingUndo("portfolio");
     const restoreBtnHtml = pendingUndo && pendingUndo.id
-      ? `<button type="button" id="restore-last-portfolio-btn" class="btn btn-tint btn-sm">Restore "${escapeHtml(pendingUndo.portfolio_name || "deleted group")}"</button>`
+      ? `<button type="button" id="restore-last-portfolio-btn" data-restore-id="${pendingUndo.id}" data-restore-name="${escapeHtml(pendingUndo.portfolio_name || "deleted group")}" class="btn btn-tint btn-sm">Restore "${escapeHtml(pendingUndo.portfolio_name || "deleted group")}"</button>`
       : "";
     return createCardHtml({
       primary: true,
@@ -283,6 +288,28 @@ function buildCapacityBanner(cap) {
       ${alertsHtml}
     `,
   });
+}
+
+function buildRecentlyDeletedPortfoliosHtml() {
+  const list = portfolioState.deletedPortfolios || [];
+  if (!list.length) return "";
+  const itemsHtml = list
+    .map(
+      (p) => `
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+        <div>
+          <strong>${escapeHtml(p.portfolio_name)}</strong>
+          <span class="text-muted" style="font-size:13px;"> &middot; ${Number(p.household_count || 0)} homes &middot; ${Number(p.allocated_capacity_kw || 0).toFixed(1)} kW</span>
+        </div>
+        <button type="button" class="btn btn-tint btn-sm" data-restore-portfolio="${p.id}" data-restore-name="${escapeHtml(p.portfolio_name)}" data-write-action>Restore</button>
+      </div>`
+    )
+    .join("");
+  return `
+    <details class="help-card" id="recently-deleted-portfolios" open>
+      <summary><span>Recently deleted groups (${list.length})</span><span style="font-size:13px;font-weight:600;">Restore within 30 days</span></summary>
+      <div style="margin-top:10px;">${itemsHtml}</div>
+    </details>`;
 }
 
 function buildSavedGroupsCardHtml() {
@@ -805,20 +832,38 @@ function bindPortfolioEvents() {
   const restoreLastBtn = document.getElementById("restore-last-portfolio-btn");
   if (restoreLastBtn) {
     restoreLastBtn.addEventListener("click", async () => {
-      const pending = readPendingUndo("portfolio");
-      if (!pending || !pending.id) return;
+      const id = Number(restoreLastBtn.getAttribute("data-restore-id") || 0);
+      const name = restoreLastBtn.getAttribute("data-restore-name") || "portfolio";
+      if (!id) return;
       try {
-        await restorePortfolio(pending.id);
+        await restorePortfolio(id);
         clearPendingUndo("portfolio");
-        portfolioState.statusMsg = `Restored group "${pending.portfolio_name || "portfolio"}".`;
+        portfolioState.statusMsg = `Restored group "${name}".`;
         await loadPortfolioPage();
-        showActionConfirmation({ message: `Restored group "${pending.portfolio_name || "portfolio"}".` });
+        showActionConfirmation({ message: `Restored group "${name}".` });
       } catch (err) {
         portfolioState.errorMsg = formatFriendlyError(err);
         renderPortfolioPage();
       }
     });
   }
+
+  document.querySelectorAll("button[data-restore-portfolio]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = Number(btn.getAttribute("data-restore-portfolio"));
+      const name = btn.getAttribute("data-restore-name") || `#${id}`;
+      try {
+        await restorePortfolio(id);
+        clearPendingUndo("portfolio");
+        portfolioState.statusMsg = `Restored group "${name}".`;
+        await loadPortfolioPage();
+        showActionConfirmation({ message: `Restored group "${name}".` });
+      } catch (err) {
+        portfolioState.errorMsg = formatFriendlyError(err);
+        renderPortfolioPage();
+      }
+    });
+  });
 
   document.querySelectorAll("button[data-group-open]").forEach((btn) => {
     btn.addEventListener("click", () => handleOpenGroupById(Number(btn.getAttribute("data-group-open"))));

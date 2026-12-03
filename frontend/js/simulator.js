@@ -144,6 +144,7 @@ const simState = {
   historyTotal: 0,
   historyPage: 0,
   expandedRunIds: new Set(),
+  deletedScenarios: [],
   sliderChart: null,
   scenarioChart: null,
 };
@@ -346,9 +347,13 @@ async function runSliderSimulation(shouldRender = true) {
 }
 
 async function loadScenarioHistoryData(offset, shouldRender = true) {
-  const res = await getScenarioHistory(10, offset);
+  const [res, delRes] = await Promise.all([
+    getScenarioHistory(10, offset),
+    getRecentlyDeleted(10).catch(() => null),
+  ]);
   simState.historyRuns = res.records || [];
   simState.historyTotal = res.total || 0;
+  simState.deletedScenarios = (delRes && delRes.scenarios) || [];
   if (shouldRender) renderSimulatorPage();
 }
 
@@ -360,6 +365,7 @@ function renderSimulatorPage() {
       ${buildScenarioSelectorCard()}
       ${buildCustomSlidersSectionHtml()}
       ${buildScenarioHistoryCard()}
+      ${buildRecentlyDeletedScenariosHtml()}
       ${buildPageHelpDetailsHtml("simulator.html")}
       ${createProvenanceFooterHtml({
         dataset: "UKPN / UCI London Smart Meter Trial (180 households, 1,576,800 hourly readings)",
@@ -874,6 +880,25 @@ function buildScenarioHistoryCard() {
     </div>`;
 }
 
+function buildRecentlyDeletedScenariosHtml() {
+  const list = simState.deletedScenarios || [];
+  if (!list.length) return "";
+  const rows = list
+    .map(
+      (s) => `
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+        <span><strong>#${s.id}: ${escapeHtml(s.scenario_name)}</strong> (${escapeHtml(s.scenario_type)})</span>
+        <button type="button" class="btn btn-tint btn-sm" data-restore-scen="${s.id}" data-write-action>Restore</button>
+      </div>`
+    )
+    .join("");
+  return `
+    <details class="help-card" id="recently-deleted-scenarios" open>
+      <summary><span>Recently deleted plans (${list.length})</span><span style="font-size:13px;font-weight:600;">Restore within 30 days</span></summary>
+      <div style="margin-top:10px;">${rows}</div>
+    </details>`;
+}
+
 function syncScenarioInputsToState() {
   const nameEl = document.getElementById("scen-name-input");
   const hourEl = document.getElementById("scen-hour-input");
@@ -1050,6 +1075,18 @@ function bindSimulatorEvents() {
     nextBtn.addEventListener("click", () => {
       simState.historyPage += 1;
       loadScenarioHistoryData(simState.historyPage * 10, true);
+    });
+  }
+
+  const rdScen = document.getElementById("recently-deleted-scenarios");
+  if (rdScen) {
+    rdScen.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-restore-scen]");
+      if (!btn || !isPlannerRole()) return;
+      const id = Number(btn.getAttribute("data-restore-scen"));
+      await restoreScenarioRun(id);
+      await loadScenarioHistoryData(simState.historyPage * 10, true);
+      showActionConfirmation({ message: `Restored saved plan #${id}.` });
     });
   }
 }

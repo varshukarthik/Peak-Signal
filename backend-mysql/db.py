@@ -317,8 +317,8 @@ def delete_prediction_record(prediction_id: int) -> bool:
         return False
     if int(row["is_deleted"]) == 0:
         execute_write(
-            "UPDATE prediction_history SET is_deleted = 1, deleted_at = %s, delete_batch_id = NULL WHERE id = %s",
-            (_utc_now_naive(), prediction_id),
+            "UPDATE prediction_history SET is_deleted = 1, deleted_at = UTC_TIMESTAMP(), delete_batch_id = NULL WHERE id = %s",
+            (prediction_id,),
         )
     return True
 
@@ -327,8 +327,8 @@ def clear_prediction_history() -> Tuple[int, str]:
     """Soft-delete all active prediction records under a shared delete_batch_id for bulk restore."""
     batch_id = uuid.uuid4().hex
     rowcount, _ = execute_write(
-        "UPDATE prediction_history SET is_deleted = 1, deleted_at = %s, delete_batch_id = %s WHERE is_deleted = 0",
-        (_utc_now_naive(), batch_id),
+        "UPDATE prediction_history SET is_deleted = 1, deleted_at = UTC_TIMESTAMP(), delete_batch_id = %s WHERE is_deleted = 0",
+        (batch_id,),
     )
     return int(rowcount), batch_id
 
@@ -649,8 +649,8 @@ def delete_portfolio(portfolio_id: int) -> Tuple[bool, Optional[int]]:
         return False, None
     if int(row["is_deleted"]) == 0:
         execute_write(
-            "UPDATE portfolios SET is_deleted = 1, is_active = 0, deleted_at = %s WHERE id = %s",
-            (_utc_now_naive(), portfolio_id),
+            "UPDATE portfolios SET is_deleted = 1, is_active = 0, deleted_at = UTC_TIMESTAMP() WHERE id = %s",
+            (portfolio_id,),
         )
     active = fetch_one("SELECT id FROM portfolios WHERE is_active = 1 AND is_deleted = 0 LIMIT 1")
     if active:
@@ -1278,8 +1278,8 @@ def delete_scenario_run(run_id: int) -> bool:
         return False
     if int(row["is_deleted"]) == 0:
         execute_write(
-            "UPDATE scenario_runs SET is_deleted = 1, deleted_at = %s WHERE id = %s",
-            (_utc_now_naive(), run_id),
+            "UPDATE scenario_runs SET is_deleted = 1, deleted_at = UTC_TIMESTAMP() WHERE id = %s",
+            (run_id,),
         )
     return True
 
@@ -1311,5 +1311,94 @@ def purge_soft_deleted(older_than_days: int = 30) -> Dict[str, int]:
         "prediction_history": int(pred_del),
         "portfolios": int(port_del),
         "scenario_runs": int(scen_del),
+    }
+
+
+def list_recently_deleted(limit: int = 20) -> Dict[str, Any]:
+    """Return recently soft-deleted predictions, clear batches, portfolios, and scenario runs."""
+    pred_rows = fetch_all(
+        """
+        SELECT id, predicted_kwh, actual_kwh, created_at, deleted_at
+        FROM prediction_history
+        WHERE is_deleted = 1 AND delete_batch_id IS NULL
+        ORDER BY deleted_at DESC, id DESC
+        LIMIT %s
+        """,
+        (limit,),
+    )
+    batch_rows = fetch_all(
+        """
+        SELECT delete_batch_id AS batch_id, COUNT(*) AS item_count, MAX(deleted_at) AS deleted_at
+        FROM prediction_history
+        WHERE is_deleted = 1 AND delete_batch_id IS NOT NULL
+        GROUP BY delete_batch_id
+        ORDER BY deleted_at DESC
+        LIMIT %s
+        """,
+        (limit,),
+    )
+    port_rows = fetch_all(
+        """
+        SELECT p.id, p.portfolio_name, p.allocated_capacity_kw, p.deleted_at,
+               COUNT(ph.household_id) AS household_count
+        FROM portfolios p
+        LEFT JOIN portfolio_households ph ON p.id = ph.portfolio_id
+        WHERE p.is_deleted = 1
+        GROUP BY p.id, p.portfolio_name, p.allocated_capacity_kw, p.deleted_at
+        ORDER BY p.deleted_at DESC, p.id DESC
+        LIMIT %s
+        """,
+        (limit,),
+    )
+    scen_rows = fetch_all(
+        """
+        SELECT id, scenario_name, scenario_type, baseline_prediction, scenario_prediction, deleted_at
+        FROM scenario_runs
+        WHERE is_deleted = 1
+        ORDER BY deleted_at DESC, id DESC
+        LIMIT %s
+        """,
+        (limit,),
+    )
+    return {
+        "predictions": [
+            {
+                "id": int(r["id"]),
+                "predicted_kwh": round(_to_float(r["predicted_kwh"]), 4),
+                "actual_kwh": round(_to_float(r["actual_kwh"]), 4) if r["actual_kwh"] is not None else None,
+                "created_at": _to_iso(r["created_at"]),
+                "deleted_at": _to_iso(r["deleted_at"]),
+            }
+            for r in pred_rows
+        ],
+        "prediction_batches": [
+            {
+                "batch_id": str(r["batch_id"]),
+                "count": int(r["item_count"]),
+                "deleted_at": _to_iso(r["deleted_at"]),
+            }
+            for r in batch_rows
+        ],
+        "portfolios": [
+            {
+                "id": int(r["id"]),
+                "portfolio_name": str(r["portfolio_name"]),
+                "allocated_capacity_kw": round(_to_float(r["allocated_capacity_kw"]), 1),
+                "household_count": int(r["household_count"]),
+                "deleted_at": _to_iso(r["deleted_at"]),
+            }
+            for r in port_rows
+        ],
+        "scenarios": [
+            {
+                "id": int(r["id"]),
+                "scenario_name": str(r["scenario_name"]),
+                "scenario_type": str(r["scenario_type"]),
+                "baseline_prediction": round(_to_float(r["baseline_prediction"]), 4),
+                "scenario_prediction": round(_to_float(r["scenario_prediction"]), 4),
+                "deleted_at": _to_iso(r["deleted_at"]),
+            }
+            for r in scen_rows
+        ],
     }
 

@@ -24,6 +24,7 @@ const historyState = {
   scenarioPage: 0,
   scenarioPageSize: 10,
   scenarioError: null,
+  recentlyDeleted: { predictions: [], prediction_batches: [], scenarios: [] },
 };
 
 function formatAuditTimestamp(ts) {
@@ -93,7 +94,7 @@ async function loadHistoryPage() {
   const root = document.getElementById("page-root");
   showLoading(root, "Loading saved forecasts and plans...");
   try {
-    const [predRes, scenRes] = await Promise.allSettled([
+    const [predRes, scenRes, delRes] = await Promise.allSettled([
       getPredictionHistory({
         limit: historyState.pageSize,
         offset: historyState.page * historyState.pageSize,
@@ -104,6 +105,7 @@ async function loadHistoryPage() {
         historyState.scenarioPageSize,
         historyState.scenarioPage * historyState.scenarioPageSize
       ),
+      getRecentlyDeleted(10),
     ]);
 
     if (predRes.status !== "fulfilled") throw predRes.reason;
@@ -121,6 +123,11 @@ async function loadHistoryPage() {
       historyState.scenarioTotal = 0;
       historyState.scenarioError = scenRes.status === "rejected" ? formatFriendlyError(extractApiError(scenRes.reason)) : null;
     }
+
+    historyState.recentlyDeleted =
+      delRes.status === "fulfilled" && delRes.value
+        ? delRes.value
+        : { predictions: [], prediction_batches: [], scenarios: [] };
 
     renderHistoryPage();
   } catch (err) {
@@ -262,6 +269,7 @@ function renderHistoryPage() {
       ${buildAccuracyChartOrTableHtml(withActual)}
       ${buildLedgerTableCard(maxPage)}
       ${buildScenarioAuditCard(scenMaxPage)}
+      ${buildRecentlyDeletedHistoryHtml()}
       ${buildPageHelpDetailsHtml("history.html")}
       ${createProvenanceFooterHtml()}
     </div>
@@ -474,6 +482,45 @@ function buildScenarioAuditCard(scenMaxPage) {
   });
 }
 
+function buildRecentlyDeletedHistoryHtml() {
+  const rd = historyState.recentlyDeleted || {};
+  const preds = rd.predictions || [];
+  const batches = rd.prediction_batches || [];
+  const scens = rd.scenarios || [];
+  const totalCount = preds.length + batches.length + scens.length;
+  if (!totalCount) return "";
+
+  const rows = [
+    ...batches.map(
+      (b) => `
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+        <span><strong>Cleared batch</strong> (${Number(b.count)} forecasts)</span>
+        <button type="button" class="btn btn-tint btn-sm" data-restore-batch="${escapeHtml(b.batch_id)}" data-write-action>Restore batch</button>
+      </div>`
+    ),
+    ...preds.map(
+      (p) => `
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+        <span><strong>Forecast #${p.id}</strong> (${Number(p.predicted_kwh).toFixed(3)} kWh)</span>
+        <button type="button" class="btn btn-tint btn-sm" data-restore-pred="${p.id}" data-write-action>Restore</button>
+      </div>`
+    ),
+    ...scens.map(
+      (s) => `
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+        <span><strong>Plan #${s.id}: ${escapeHtml(s.scenario_name)}</strong> (${escapeHtml(s.scenario_type)})</span>
+        <button type="button" class="btn btn-tint btn-sm" data-restore-scen="${s.id}" data-write-action>Restore</button>
+      </div>`
+    ),
+  ].join("");
+
+  return `
+    <details class="help-card" id="recently-deleted-history" open>
+      <summary><span>Recently deleted items (${totalCount})</span><span style="font-size:13px;font-weight:600;">Restore within 30 days</span></summary>
+      <div style="margin-top:10px;">${rows}</div>
+    </details>`;
+}
+
 function bindHistoryEvents() {
   const searchBtn = document.getElementById("hist-search-btn");
   const searchInput = document.getElementById("hist-search-input");
@@ -641,6 +688,35 @@ function bindHistoryEvents() {
     scenNextBtn.addEventListener("click", () => {
       historyState.scenarioPage += 1;
       loadHistoryPage();
+    });
+  }
+
+  const rdBox = document.getElementById("recently-deleted-history");
+  if (rdBox) {
+    rdBox.addEventListener("click", async (e) => {
+      if (!isPlannerRole()) return;
+      const bBtn = e.target.closest("button[data-restore-batch]");
+      if (bBtn) {
+        await restorePredictionBatch(bBtn.getAttribute("data-restore-batch"));
+        await loadHistoryPage();
+        showActionConfirmation({ message: "Restored cleared forecast batch." });
+        return;
+      }
+      const pBtn = e.target.closest("button[data-restore-pred]");
+      if (pBtn) {
+        const id = Number(pBtn.getAttribute("data-restore-pred"));
+        await restorePredictionRecord(id);
+        await loadHistoryPage();
+        showActionConfirmation({ message: `Restored forecast #${id}.` });
+        return;
+      }
+      const sBtn = e.target.closest("button[data-restore-scen]");
+      if (sBtn) {
+        const id = Number(sBtn.getAttribute("data-restore-scen"));
+        await restoreScenarioRun(id);
+        await loadHistoryPage();
+        showActionConfirmation({ message: `Restored saved plan #${id}.` });
+      }
     });
   }
 }

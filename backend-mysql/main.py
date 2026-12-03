@@ -740,6 +740,12 @@ def restore_scenario_run_endpoint(
     return {"status": "restored", "id": run_id}
 
 
+@app.get("/api/deleted")
+def get_recently_deleted_endpoint(limit: int = Query(default=20, ge=1, le=100)) -> Dict[str, Any]:
+    """Return recently soft-deleted predictions, batches, portfolios, and scenarios for Undo/Restore."""
+    return db.list_recently_deleted(limit=limit)
+
+
 @app.post("/api/admin/purge-deleted")
 def purge_soft_deleted_endpoint(
     older_than_days: int = 30,

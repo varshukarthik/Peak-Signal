@@ -1079,7 +1079,7 @@ function createStatusBadge(status, label) {
   const norm = String(status || "Neutral").toLowerCase();
   let cls = "badge-neutral";
   let icon = "info";
-  if (["good", "normal", "online", "sufficient", "ok"].includes(norm)) {
+  if (["good", "normal", "online", "ok"].includes(norm)) {
     cls = "badge-good";
     icon = "check";
   } else if (["watch", "elevated", "peak", "warning", "getting close"].includes(norm)) {
