@@ -209,7 +209,7 @@ function buildCapacityBanner(cap) {
   const simple = isSimpleMode();
   const allocKw = Number(cap.allocated_capacity_kw);
   const peakKw = Number(cap.coincident_peak_kw);
-  const statusInfo = evaluateCapacityStatus(peakKw, allocKw);
+  const statusInfo = formatCapacityDisplay(cap);
   const fillPct = Math.min(100, Math.max(0, statusInfo.pct));
   const pctStr = statusInfo.pct.toFixed(1);
   const limitStr = formatKwNumber(allocKw);
@@ -255,7 +255,7 @@ function buildCapacityBanner(cap) {
       <p class="verdict-sentence" style="margin-bottom:${simple ? "14px" : "4px"};">${escapeHtml(verdictSentence)}</p>
       ${detailedTilesHtml}
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:13px;color:var(--text-2);margin-bottom:6px;">
-        <span>OK &lt;80% &middot; Getting close 80-100% &middot; Over limit &gt;100%</span>
+        <span>OK &lt;${statusInfo.warnPct}% &middot; Getting close ${statusInfo.warnPct}-${statusInfo.limitPct}% &middot; Over limit &gt;${statusInfo.limitPct}%</span>
         <span class="tabular-nums" style="color:var(--text);font-weight:600;">${pctStr}% used</span>
       </div>
       <div class="progress-track"><div class="progress-fill" style="width:${fillPct}%;background:${statusInfo.barVar};"></div></div>

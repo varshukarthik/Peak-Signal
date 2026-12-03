@@ -115,7 +115,7 @@ function buildVerdictCardHtml(portfolio, capacity, dist) {
   const homes = Number((capacity && capacity.monitored_households) || (portfolio && portfolio.monitored_households) || 60);
   const peakKw = Number((capacity && capacity.coincident_peak_kw) || (portfolio && portfolio.est_aggregate_peak_kwh) || 0);
   const limitKw = Number((capacity && capacity.allocated_capacity_kw) || 50);
-  const statusInfo = evaluateCapacityStatus(peakKw, limitKw);
+  const statusInfo = formatCapacityDisplay(capacity || { allocated_capacity_kw: limitKw, coincident_peak_kw: peakKw, utilization_pct: 0, headroom_kw: limitKw - peakKw, status: "OK" });
   const badgeText = isSimpleMode() ? statusInfo.simpleBadge : statusInfo.detailedBadge;
 
   const peakHourPt = (dist || []).reduce((best, cur) => (Number(cur.mean_kwh) > Number(best?.mean_kwh ?? -1) ? cur : best), null);
@@ -420,9 +420,8 @@ function buildHourlyCardHtml(dist) {
 
 function buildPortfolioStripHtml(portfolio, capacity) {
   const cap = capacity || {};
-  const peakKw = Number(cap.coincident_peak_kw || portfolio.est_aggregate_peak_kwh || 0);
   const limitKw = Number(cap.allocated_capacity_kw || 50);
-  const st = evaluateCapacityStatus(peakKw, limitKw);
+  const st = formatCapacityDisplay(cap);
   const fillPct = Math.min(st.pct, 100);
   const badgeTxt = isSimpleMode() ? st.simpleBadge : st.detailedBadge;
 
@@ -434,7 +433,7 @@ function buildPortfolioStripHtml(portfolio, capacity) {
         actionHtml: createStatusBadge(st.status, badgeTxt),
         bodyHtml: `
           <div style="display:flex;justify-content:space-between;font-size:15px;color:var(--text-2);margin-bottom:8px;">
-            <span>How full your ${limitKw.toFixed(0)} kW limit is (OK under 80%, Getting close 80–100%, Over limit over 100%)</span>
+            <span>How full your ${limitKw.toFixed(0)} kW limit is (OK under ${st.warnPct}%, Getting close ${st.warnPct}–${st.limitPct}%, Over limit over ${st.limitPct}%)</span>
             <strong class="tabular-nums">${st.pct.toFixed(1)}%</strong>
           </div>
           <div class="progress-track"><div class="progress-fill" style="width:${fillPct}%;background:${st.barVar};"></div></div>`,

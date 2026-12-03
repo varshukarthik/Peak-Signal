@@ -5,16 +5,13 @@
  * Preserves all existing DOM hook IDs and helper exports while adding:
  * - Simple | Detailed view mode toggle (session-persisted, default Simple)
  * - Plain-language manager navigation labels & Detailed technical subtitles
- * - Shared capacity STATUS RULE (<80% OK, 80-100% Getting close, >100% Over limit)
+ * - Consumes backend capacity status & thresholds (OK / Getting close / Over limit)
  * - Persistent Demo-data banner ("Demo data: December 2013 test period")
  * - Page Help panel ("What is this page for?", 3 bullets, "What do kW and kWh mean?")
  * - Safe confirmation modal, authentic Undo toast (>= 8s), friendly errors, 5-step Tour
  *
  * Zero hardcoded hex literals permitted in this file.
  */
-
-const CAPACITY_OK_MAX_PCT = 80;     // Assumed threshold (<80% = OK); logged in audit/needs-decision.md
-const CAPACITY_CLOSE_MAX_PCT = 100; // Assumed threshold (80-100% = Getting close; >100% = Over limit)
 
 const TOP_TABS = [
   { id: "overview", label: "Home", detailedName: "Overview", href: "index.html", pages: ["index.html"] },
@@ -299,47 +296,72 @@ function applyRolePermissions() {
 }
 
 /**
- * Single shared capacity STATUS RULE across Home, My Homes, What If?, and Reports:
- * OK < 80%, Getting close 80..100%, Over limit > 100%.
+ * Format backend-computed capacity status & thresholds for UI display.
+ * Backend is the single source of truth for status ("OK" | "Getting close" | "Over limit")
+ * and thresholds ({ warn_pct, limit_pct }).
  */
-function evaluateCapacityStatus(peakKw, limitKw) {
-  const limit = Number(limitKw) > 0 ? Number(limitKw) : 50;
-  const peak = Number(peakKw) || 0;
-  const pct = (peak / limit) * 100;
-  const spare = limit - peak;
-  if (pct > CAPACITY_CLOSE_MAX_PCT) {
+function formatCapacityDisplay(data) {
+  const d = data || {};
+  const label = d.status || "OK";
+  const pct = Number(
+    d.utilization_pct !== undefined
+      ? d.utilization_pct
+      : d.scenario_utilization_pct !== undefined
+      ? d.scenario_utilization_pct
+      : 0
+  );
+  const limit = Number(d.allocated_capacity_kw || d.effective_capacity_kw || 50);
+  const spare = Number(
+    d.headroom_kw !== undefined
+      ? d.headroom_kw
+      : d.scenario_headroom_kw !== undefined
+      ? d.scenario_headroom_kw
+      : 0
+  );
+  const th = d.thresholds || {};
+  const warnPct = th.warn_pct !== undefined ? Number(th.warn_pct) : 80;
+  const limitPct = th.limit_pct !== undefined ? Number(th.limit_pct) : 100;
+  const norm = String(label).toLowerCase();
+
+  if (norm === "over limit" || norm === "exceeded" || norm === "poor") {
     return {
       status: "Poor",
-      label: "Over limit",
-      simpleBadge: "Over limit",
-      detailedBadge: `Over limit (${pct.toFixed(1)}% used)`,
+      label,
+      simpleBadge: label,
+      detailedBadge: `${label} (${pct.toFixed(1)}% used)`,
       pct,
       spare,
+      warnPct,
+      limitPct,
       barVar: "var(--poor)",
-      ruleText: "Over limit: above 100% of limit",
+      ruleText: `${label}: above ${limitPct}% of limit`,
     };
   }
-  if (pct >= CAPACITY_OK_MAX_PCT) {
+  if (norm === "getting close" || norm === "watch") {
     return {
       status: "Watch",
-      label: "Getting close",
-      simpleBadge: "Getting close",
-      detailedBadge: `Getting close (${pct.toFixed(1)}% used)`,
+      label,
+      simpleBadge: label,
+      detailedBadge: `${label} (${pct.toFixed(1)}% used)`,
       pct,
       spare,
+      warnPct,
+      limitPct,
       barVar: "var(--watch)",
-      ruleText: "Getting close: 80% to 100% of limit",
+      ruleText: `${label}: ${warnPct}% to ${limitPct}% of limit`,
     };
   }
   return {
     status: "Good",
-    label: "OK",
-    simpleBadge: "OK",
-    detailedBadge: `OK (${pct.toFixed(1)}% used)`,
+    label,
+    simpleBadge: label,
+    detailedBadge: `${label} (${pct.toFixed(1)}% used)`,
     pct,
     spare,
+    warnPct,
+    limitPct,
     barVar: "var(--good)",
-    ruleText: "OK: below 80% of limit",
+    ruleText: `${label}: below ${warnPct}% of limit`,
   };
 }
 

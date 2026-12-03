@@ -17,6 +17,28 @@ from typing import Any, Dict, List, Optional, Tuple
 import mysql.connector
 from mysql.connector import pooling
 
+# Single source of truth for portfolio/scenario capacity utilization thresholds.
+# Boundary behaviour (inclusive at both ends of "Getting close"):
+#   utilization_pct < 80.0           -> "OK"
+#   80.0 <= utilization_pct <= 100.0 -> "Getting close"
+#   utilization_pct > 100.0          -> "Over limit"
+CAPACITY_WARN_PCT = 80.0
+CAPACITY_LIMIT_PCT = 100.0
+CAPACITY_THRESHOLDS = {
+    "warn_pct": CAPACITY_WARN_PCT,
+    "limit_pct": CAPACITY_LIMIT_PCT,
+}
+
+
+def classify_capacity(utilization_pct: float) -> str:
+    """Classify utilization % using unified 80% / 100% thresholds."""
+    pct = float(utilization_pct)
+    if pct > CAPACITY_LIMIT_PCT:
+        return "Over limit"
+    if pct >= CAPACITY_WARN_PCT:
+        return "Getting close"
+    return "OK"
+
 
 def _load_env_file() -> None:
     """Load key=value pairs from .env in this folder if not already set."""
@@ -684,19 +706,17 @@ def get_portfolio_capacity_adequacy(portfolio_id: Optional[int] = None) -> Dict[
 
     headroom = round(allocated_cap - coincident_peak, 2)
     util_pct = round((coincident_peak / allocated_cap * 100), 1) if allocated_cap > 0 else 100.0
+    status = classify_capacity(util_pct)
 
     alerts: List[Dict[str, str]] = []
-    if coincident_peak > allocated_cap:
-        status = "Exceeded"
-        desc = f"Capacity Exceeded - Peak demand ({coincident_peak} kW) exceeds allocated capacity ({allocated_cap} kW) by {abs(headroom)} kW."
+    if status == "Over limit":
+        desc = f"Over limit - Peak demand ({coincident_peak} kW) exceeds allocated capacity ({allocated_cap} kW) by {abs(headroom)} kW."
         alerts.append({"severity": "Critical", "type": "capacity_exceeded", "message": f"Coincident peak demand ({coincident_peak} kW) exceeds the configured capacity limit of {allocated_cap} kW.", "remedy": "Consider demand response curtailment or expanding allocated microgrid capacity."})
-    elif util_pct >= 85.0:
-        status = "Limited Headroom"
-        desc = f"Limited Headroom - Portfolio utilizes {util_pct}% of allocated {allocated_cap} kW capacity."
-        alerts.append({"severity": "Warning", "type": "limited_headroom", "message": f"Peak demand utilization is at {util_pct}%, leaving only {headroom} kW of safety headroom.", "remedy": "Monitor evening ramp-up between 17:00 and 19:00 closely."})
+    elif status == "Getting close":
+        desc = f"Getting close - Portfolio utilizes {util_pct}% of allocated {allocated_cap} kW capacity."
+        alerts.append({"severity": "Warning", "type": "getting_close", "message": f"Peak demand utilization is at {util_pct}%, leaving only {headroom} kW of safety headroom.", "remedy": "Monitor evening ramp-up between 17:00 and 19:00 closely."})
     else:
-        status = "Sufficient"
-        desc = f"Sufficient Capacity - {headroom} kW headroom remaining ({util_pct}% utilization)."
+        desc = f"OK - {headroom} kW headroom remaining ({util_pct}% utilization)."
 
     return {
         "portfolio_id": port["id"] if port else None, "portfolio_name": p_name,
@@ -704,7 +724,8 @@ def get_portfolio_capacity_adequacy(portfolio_id: Optional[int] = None) -> Dict[
         "coverage_pct": round((monitored / total_avail) * 100, 1),
         "allocated_capacity_kw": allocated_cap, "coincident_peak_kw": coincident_peak,
         "per_hh_peak_avg_kw": per_hh_avg, "headroom_kw": headroom,
-        "utilization_pct": util_pct, "status": status, "status_description": desc,
+        "utilization_pct": util_pct, "status": status, "thresholds": dict(CAPACITY_THRESHOLDS),
+        "status_description": desc,
         "alerts": alerts,
         "measurement_note": "Energy is recorded in 1-hour kWh intervals (1 kWh over 1 h = 1 kW average power).",
     }
@@ -757,12 +778,23 @@ def get_portfolio_peak_contributors(portfolio_id: Optional[int] = None, limit: i
         ]
         if contributors else ["No household statistics available."]
     )
+    allocated_cap = port["allocated_capacity_kw"] if port else 50.0
+    coincident_peak_kw = round(total_peak, 2)
+    headroom_kw = round(allocated_cap - coincident_peak_kw, 2)
+    util_pct = round((coincident_peak_kw / allocated_cap * 100), 1) if allocated_cap > 0 else 100.0
+    status = classify_capacity(util_pct)
+
     return {
         "portfolio_household_count": len(h_ids),
-        "portfolio_coincident_peak_kw": round(total_peak, 2),
+        "portfolio_coincident_peak_kw": coincident_peak_kw,
         "portfolio_name": port["portfolio_name"] if port else "All Households",
         "total_households": len(h_ids),
-        "portfolio_peak_kw": round(total_peak, 2),
+        "portfolio_peak_kw": coincident_peak_kw,
+        "allocated_capacity_kw": allocated_cap,
+        "headroom_kw": headroom_kw,
+        "utilization_pct": util_pct,
+        "status": status,
+        "thresholds": dict(CAPACITY_THRESHOLDS),
         "contributors": contributors, "top_contributors": contributors, "insights": insights,
     }
 
@@ -868,6 +900,8 @@ def generate_capacity_planning_report(portfolio_id: Optional[int] = None) -> Dic
     ]
     return {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+        "status": adequacy["status"],
+        "thresholds": dict(CAPACITY_THRESHOLDS),
         "portfolio": adequacy, "peak_analysis": contributors, "recent_scenarios": recent_scenarios,
         "methodology": {
             "dataset": "London Smart Meter Trial (180 residential households, 2013)",
@@ -998,6 +1032,8 @@ def get_scenario_history(limit: int = 50, offset: int = 0) -> Dict[str, Any]:
     )
     records = []
     for r in rows:
+        util_pct = _to_float(r["scenario_utilization_pct"], 0.0)
+        status = classify_capacity(util_pct)
         records.append({
             "id": int(r["id"]),
             "portfolio_id": r["portfolio_id"],
@@ -1011,6 +1047,8 @@ def get_scenario_history(limit: int = 50, offset: int = 0) -> Dict[str, Any]:
             "is_peak_period": bool(r["is_peak_period"]),
             "is_festival_adjustment": bool(r["is_festival_adjustment"]),
             "festival_note": r["festival_note"],
+            "status": status,
+            "thresholds": dict(CAPACITY_THRESHOLDS),
             "scenario_parameters": _extract_non_null_params(r),
             "result_metadata": {
                 "hour": int(r["target_hour"]) if r["target_hour"] is not None else 18,
@@ -1018,8 +1056,10 @@ def get_scenario_history(limit: int = 50, offset: int = 0) -> Dict[str, Any]:
                 "price_band": r["price_band"] or "Flat",
                 "acorn_group": r["acorn_group"] or "Comfortable",
                 "effective_capacity_kw": _to_float(r["effective_capacity_kw"], 50.0),
-                "scenario_utilization_pct": _to_float(r["scenario_utilization_pct"], 0.0),
+                "scenario_utilization_pct": util_pct,
                 "scenario_headroom_kw": _to_float(r["scenario_headroom_kw"], 0.0),
+                "status": status,
+                "thresholds": dict(CAPACITY_THRESHOLDS),
             },
             "created_at": _to_iso(r["created_at"]),
         })

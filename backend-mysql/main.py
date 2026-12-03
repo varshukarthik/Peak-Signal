@@ -627,8 +627,16 @@ def run_scenario(
     eff_cap = out["eff_cap"]
     util = round((out["scenario_kwh"] * out["hh_count"] / eff_cap * 100), 1) if eff_cap > 0 else 100.0
     headroom = round(eff_cap - (out["scenario_kwh"] * out["hh_count"]), 2)
+    status = db.classify_capacity(util)
+    baseline_util = round((baseline_kwh * out["hh_count"] / eff_cap * 100), 1) if eff_cap > 0 else 100.0
+    baseline_status = db.classify_capacity(baseline_util)
     is_peak = body.hour in (17, 18, 19)
-    meta = {"hour": body.hour, "dayofweek": body.dayofweek, "price_band": body.price_band, "acorn_group": body.acorn_group, "effective_capacity_kw": eff_cap, "scenario_utilization_pct": util, "scenario_headroom_kw": headroom}
+    meta = {
+        "hour": body.hour, "dayofweek": body.dayofweek, "price_band": body.price_band,
+        "acorn_group": body.acorn_group, "effective_capacity_kw": eff_cap,
+        "scenario_utilization_pct": util, "scenario_headroom_kw": headroom,
+        "status": status, "thresholds": dict(db.CAPACITY_THRESHOLDS),
+    }
 
     run_id = None
     if body.save_to_history:
@@ -648,6 +656,8 @@ def run_scenario(
         "is_peak_period": is_peak, "is_festival_adjustment": out["is_manual"],
         "festival_note": out["note"], "effective_capacity_kw": eff_cap,
         "scenario_utilization_pct": util, "scenario_headroom_kw": headroom,
+        "status": status, "baseline_utilization_pct": baseline_util, "baseline_status": baseline_status,
+        "thresholds": dict(db.CAPACITY_THRESHOLDS),
         "scenario_parameters": out["params"], "hour": body.hour, "saved_to_history": run_id is not None,
     }
 

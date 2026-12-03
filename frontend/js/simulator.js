@@ -500,9 +500,7 @@ function buildScenarioInputsHtml() {
 function buildScenarioResultHtml(r) {
   const simple = isSimpleMode();
   const limitKw = Number(r.effective_capacity_kw || 50);
-  const headroomKw = Number(r.scenario_headroom_kw ?? 0);
-  const peakKw = Math.max(0, limitKw - headroomKw);
-  const capEval = evaluateCapacityStatus(peakKw, limitKw);
+  const capEval = formatCapacityDisplay(r);
   const capBadgeText = simple ? capEval.simpleBadge : capEval.detailedBadge;
   const capBadge = createStatusBadge(capEval.status, capBadgeText);
 
@@ -775,13 +773,14 @@ function buildScenarioHistoryCard() {
 
     const meta = run.result_metadata || {};
     let utilCell = `<span class="text-muted">Not recorded</span>`;
-    if (meta.effective_capacity_kw !== undefined && meta.scenario_headroom_kw !== undefined) {
-      const lim = Number(meta.effective_capacity_kw);
-      const peak = Math.max(0, lim - Number(meta.scenario_headroom_kw));
-      const capEval = evaluateCapacityStatus(peak, lim);
-      utilCell = createStatusBadge(capEval.status, simple ? capEval.simpleBadge : capEval.detailedBadge);
-    } else if (meta.scenario_utilization_pct !== undefined) {
-      const capEval = evaluateCapacityStatus(Number(meta.scenario_utilization_pct), 100);
+    if (meta.status || run.status || meta.scenario_utilization_pct !== undefined) {
+      const capEval = formatCapacityDisplay({
+        status: run.status || meta.status,
+        utilization_pct: meta.scenario_utilization_pct,
+        effective_capacity_kw: meta.effective_capacity_kw,
+        scenario_headroom_kw: meta.scenario_headroom_kw,
+        thresholds: run.thresholds || meta.thresholds,
+      });
       utilCell = createStatusBadge(capEval.status, simple ? capEval.simpleBadge : capEval.detailedBadge);
     }
 

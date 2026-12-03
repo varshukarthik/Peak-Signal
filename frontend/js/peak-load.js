@@ -358,10 +358,12 @@ function buildContributorsCard() {
     .join("");
 
   const portPeak = Number(c.portfolio_coincident_peak_kw || c.portfolio_peak_kw || 0).toFixed(2);
+  const capDisp = c.status ? formatCapacityDisplay(c) : null;
   return createCardHtml({
     title: simple
       ? `Homes using the most power (5–7 pm) · ${escapeHtml(c.portfolio_name)}`
       : `Top coincident peak contributors (${escapeHtml(c.portfolio_name)})`,
+    actionHtml: capDisp ? createStatusBadge(capDisp.status, simple ? capDisp.simpleBadge : capDisp.detailedBadge) : "",
     subtitle: simple
       ? `${c.total_households} homes in your group. Combined 5–7 pm peak: ${portPeak} kW.`
       : `Ranked 17:00-19:00 peak contributors across ${c.total_households} monitored households (portfolio coincident peak: ${portPeak} kW)`,

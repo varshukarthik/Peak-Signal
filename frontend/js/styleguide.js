@@ -126,9 +126,9 @@ function renderStyleguide() {
               ${createStatusBadge("Normal", "Normal")}
               ${createStatusBadge("Elevated", "Elevated")}
               ${createStatusBadge("Critical", "Critical")}
-              ${createStatusBadge("Sufficient", "Sufficient")}
-              ${createStatusBadge("Limited Headroom", "Limited Headroom")}
-              ${createStatusBadge("Exceeded", "Exceeded")}
+              ${createStatusBadge("OK", "OK")}
+              ${createStatusBadge("Getting close", "Getting close")}
+              ${createStatusBadge("Over limit", "Over limit")}
               ${createStatusBadge("Forecast", "Forecast value")}
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">${glossaryHtml}</div>

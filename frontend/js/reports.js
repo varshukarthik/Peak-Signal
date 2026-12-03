@@ -51,10 +51,6 @@ async function loadReportsPage(fromCreateAction = false) {
   }
 }
 
-function getUtilizationEvaluation(peakKw, limitKw) {
-  return evaluateCapacityStatus(peakKw, limitKw);
-}
-
 function formatPlainTariff(tariff) {
   const s = String(tariff || "");
   if (/tou|time/i.test(s)) return "Time-based rate";
@@ -71,7 +67,7 @@ function computeReportInsightTiles() {
     const p = capacityReport.portfolio;
     const peakKw = Number(p.coincident_peak_kw);
     const limitKw = Number(p.allocated_capacity_kw);
-    const evalInfo = evaluateCapacityStatus(peakKw, limitKw);
+    const evalInfo = formatCapacityDisplay(p);
     tiles.push(
       createInsightTileHtml({
         label: simple ? "Highest group use" : "Portfolio coincident peak",
@@ -166,7 +162,7 @@ function buildCapacityBriefHtml(cap) {
   const homes = Number(p.monitored_households || 0);
   const peakKw = Number(p.coincident_peak_kw || 0);
   const limitKw = Number(p.allocated_capacity_kw || 50);
-  const utilEval = evaluateCapacityStatus(peakKw, limitKw);
+  const utilEval = formatCapacityDisplay(p);
   const fillPct = Math.min(Math.max(utilEval.pct, 0), 100);
   const badgeText = simple ? utilEval.simpleBadge : utilEval.detailedBadge;
   const spareAbs = Math.abs(utilEval.spare).toFixed(1);
@@ -522,6 +518,10 @@ function handleCsvExport(key) {
         allocated_capacity_kw: capacityReport.portfolio.allocated_capacity_kw,
         coincident_peak_kw: capacityReport.portfolio.coincident_peak_kw,
         headroom_kw: capacityReport.portfolio.headroom_kw,
+        utilization_pct: capacityReport.portfolio.utilization_pct,
+        status: capacityReport.portfolio.status,
+        warn_threshold_pct: (capacityReport.thresholds || capacityReport.portfolio.thresholds || {}).warn_pct ?? 80,
+        limit_threshold_pct: (capacityReport.thresholds || capacityReport.portfolio.thresholds || {}).limit_pct ?? 100,
         rank: c.rank,
         household_id: c.household_id,
         peak_draw_kw: c.peak_draw_kw,

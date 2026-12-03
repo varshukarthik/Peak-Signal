@@ -49,15 +49,16 @@ mysql -u root -p < schema.sql
 ```powershell
 python seed.py
 ```
+- **Current dependency:** `seed.py` currently depends on `peaksignal.db` because `data/processed/hourly_2013_final.csv` is not present in the repository.
 - If `Peak-Signal/data/processed/hourly_2013_final.csv` exists, `seed.py` computes everything from the raw 1.57M-row CSV.
-- If the CSV is not present, `seed.py` automatically falls back to migrating the pre-aggregated tables from `Peak-Signal/peaksignal.db`.
+- If that CSV is missing, `seed.py` automatically falls back to migrating the pre-aggregated tables from `Peak-Signal/peaksignal.db`.
 
 #### Adding `hourly_2013_final.csv` Later & Re-Seeding
-1. Place the dataset file at:
-   ```text
-   Peak-Signal/data/processed/hourly_2013_final.csv
-   ```
-2. Re-run `python seed.py` inside `Peak-Signal/backend-mysql/`. Existing user portfolios, prediction history, and scenario runs are preserved while reference households, hourly profiles, `explorer_daily_hourly_agg`, and `analytics_snapshots` are refreshed cleanly.
+To seed directly from raw data instead of `peaksignal.db`, place the dataset file at:
+```text
+Peak-Signal/data/processed/hourly_2013_final.csv
+```
+Then re-run `python seed.py` inside `Peak-Signal/backend-mysql/`. Existing user portfolios, prediction history, and scenario runs are preserved while reference households, hourly profiles, `explorer_daily_hourly_agg`, and `analytics_snapshots` are refreshed cleanly.
 
 ### 4. Start Terminal 1 — FastAPI Backend (Port `8000`)
 ```powershell
