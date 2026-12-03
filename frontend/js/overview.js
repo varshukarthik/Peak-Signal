@@ -12,25 +12,29 @@ const overviewState = {
   data: null,
   portfolio: null,
   capacity: null,
+  dailyCurve: null,
   horizonHours: [24, 48, 72].includes(initialHorizon) ? initialHorizon : 72,
   showAsTable: false,
+  stripShowAsTable: false,
   heroChart: null,
   hourlyChart: null,
 };
 
 async function loadOverviewPage() {
   const root = document.getElementById("page-root");
-  showLoading(root, "Checking your 60 homes and building the forecast...");
+  showLoading(root, "Checking your homes and building the outlook...");
   try {
-    const [ovRes, portRes, capRes] = await Promise.allSettled([
+    const [ovRes, portRes, capRes, curveRes] = await Promise.allSettled([
       getOverviewAnalytics(),
       getPortfolioInsights(),
       getCapacityAdequacy(),
+      getPortfolioDailyCurve(),
     ]);
     if (ovRes.status !== "fulfilled") throw ovRes.reason;
     overviewState.data = ovRes.value;
     overviewState.portfolio = portRes.status === "fulfilled" ? portRes.value : null;
     overviewState.capacity = capRes.status === "fulfilled" ? capRes.value : null;
+    overviewState.dailyCurve = curveRes.status === "fulfilled" ? curveRes.value : null;
     renderOverviewPage();
     renderTourBannerIfNeeded();
   } catch (err) {
@@ -144,30 +148,49 @@ function buildVerdictCardHtml(portfolio, capacity, dist) {
     </section>`;
 }
 
-function build24HourStripHtml(series) {
-  const slice24 = (series || []).slice(-24);
-  if (!slice24.length) return "";
-  const forecastDate = slice24[0].timestamp ? slice24[0].timestamp.slice(0, 10) : "2013-12-31";
-  const predVals = slice24.map((pt) => Number(pt.predicted_kwh));
-  const cutoffs = computeHourlyQuartileCutoffs(predVals);
+function build24HourStripHtml(dailyCurve, capacity) {
+  const simple = isSimpleMode();
+  if (!dailyCurve || !dailyCurve.kw || !dailyCurve.kw.length || Number(dailyCurve.household_count) === 0) {
+    return `
+      <section class="card print-card" aria-label="24-hour portfolio profile">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">24-hour portfolio profile (historical average, 2013)</h2>
+            <p class="card-subtitle">No households are assigned to an active portfolio yet.</p>
+          </div>
+          <a href="portfolio.html" class="btn btn-primary btn-sm">Choose homes</a>
+        </div>
+      </section>`;
+  }
 
-  const ranked = [...slice24].sort((a, b) => Number(b.predicted_kwh) - Number(a.predicted_kwh));
+  const hours = dailyCurve.hours || [];
+  const kwVals = dailyCurve.kw.map(Number);
+  const utilVals = (dailyCurve.utilization_pct || []).map(Number);
+  const statusVals = dailyCurve.status || [];
+  const cutoffs = computeHourlyQuartileCutoffs(kwVals);
+  const items = hours.map((h, i) => ({
+    hour: Number(h),
+    kw: kwVals[i] || 0,
+    util: utilVals[i] !== undefined ? utilVals[i] : 0,
+    status: statusVals[i] || "OK",
+  }));
+
+  const ranked = [...items].sort((a, b) => b.kw - a.kw);
   const topThreeNames = ranked.slice(0, 3).map((pt) => formatHourShortAmPm(pt.hour));
+  const peakPt = ranked[0];
+  const obsPeakKw = capacity ? Number(capacity.coincident_peak_kw || 0) : null;
+  const obsUtil = capacity ? Number(capacity.utilization_pct || 0) : null;
+  const obsStatus = capacity ? capacity.status : null;
+  const allocKw = Number(dailyCurve.allocated_capacity_kw || (capacity && capacity.allocated_capacity_kw) || 50);
 
-  const cellsHtml = slice24
+  const cellsHtml = items
     .map((pt) => {
-      const val = Number(pt.predicted_kwh);
-      const info = classifyHourlyBand(val, cutoffs);
-      const inPeak = Boolean(pt.is_peak || (pt.hour >= 17 && pt.hour <= 19));
+      const info = classifyHourlyBand(pt.kw, cutoffs);
+      const inPeak = pt.hour >= 17 && pt.hour <= 19;
       const hourWord = formatHourShortAmPm(pt.hour);
-      const dotColor =
-        info.band === "Very busy"
-          ? "var(--poor)"
-          : info.band === "Busy"
-          ? "var(--watch)"
-          : info.band === "Normal"
-          ? "var(--actual)"
-          : "var(--good)";
+      const detailSub = !simple
+        ? `<span class="tabular-nums" style="font-size:12px;opacity:0.9;">${pt.util.toFixed(1)}% · ${escapeHtml(pt.status)}</span>`
+        : "";
       return `
         <div class="hour-cell ${inPeak ? "is-peak-window" : ""}" style="background:${info.style.bg};color:${info.style.fg || "var(--text)"};">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
@@ -175,31 +198,56 @@ function build24HourStripHtml(series) {
             ${inPeak ? `<span style="font-size:13px;font-weight:700;">Peak</span>` : ""}
           </div>
           <span style="font-size:14px;font-weight:700;">${escapeHtml(info.band)}</span>
-          <span class="tabular-nums" style="font-size:13px;opacity:0.95;">${val.toFixed(2)} kWh</span>
+          <span class="tabular-nums" style="font-size:13px;opacity:0.95;">${pt.kw.toFixed(2)} kW</span>
+          ${detailSub}
         </div>`;
     })
     .join("");
 
-  const quartileRuleNote = !isSimpleMode()
-    ? `<div class="text-muted" style="font-size:14px;margin-top:8px;">Band cutoffs from ${escapeHtml(forecastDate)} quartiles: Quiet &lt; ${cutoffs.q1.toFixed(2)} kWh, Normal ${cutoffs.q1.toFixed(2)}–${cutoffs.q2.toFixed(2)} kWh, Busy ${cutoffs.q2.toFixed(2)}–${cutoffs.q3.toFixed(2)} kWh, Very busy &ge; ${cutoffs.q3.toFixed(2)} kWh (sample meter).</div>`
+  const tableRowsHtml = items
+    .map(
+      (pt) => `
+      <tr>
+        <td>${escapeHtml(simple ? formatHourShortAmPm(pt.hour) : `${String(pt.hour).padStart(2, "0")}:00`)}</td>
+        <td class="num tabular-nums">${pt.kw.toFixed(3)} kW</td>
+        <td class="num tabular-nums">${pt.util.toFixed(1)}%</td>
+        <td>${createStatusBadge(pt.status, pt.status)}</td>
+      </tr>`
+    )
+    .join("");
+
+  const stripBodyHtml = overviewState.stripShowAsTable
+    ? `<div class="table-wrap" style="max-height:300px;overflow-y:auto;"><table class="data-table"><caption>24-hour historical-average profile (2013) for ${escapeHtml(dailyCurve.portfolio_name)} (${dailyCurve.household_count} homes)</caption><thead><tr><th scope="col">Hour</th><th scope="col" class="num">Historical avg (kW)</th><th scope="col" class="num">% of ${allocKw.toFixed(0)} kW limit</th><th scope="col">Status</th></tr></thead><tbody>${tableRowsHtml}</tbody></table></div>`
+    : `<div class="hour-strip" role="region" aria-label="24-hour historical-average portfolio profile for ${escapeHtml(dailyCurve.portfolio_name)}">${cellsHtml}</div>`;
+
+  const comparisonNote = obsPeakKw !== null
+    ? `Average-profile peak: ${peakPt.kw.toFixed(2)} kW at ${formatHourShortAmPm(peakPt.hour)} (${Number(dailyCurve.peak_utilization_pct || 0).toFixed(1)}% of ${allocKw.toFixed(0)} kW, ${escapeHtml(dailyCurve.peak_status || "OK")}). Portfolio 17:00-19:00 window mean (from capacity check): ${obsPeakKw.toFixed(2)} kW (${obsUtil.toFixed(1)}%, ${escapeHtml(obsStatus || "OK")}).`
+    : `Average-profile peak: ${peakPt.kw.toFixed(2)} kW at ${formatHourShortAmPm(peakPt.hour)}.`;
+
+  const detailedExtras = !simple
+    ? `<div class="text-muted" style="font-size:14px;margin-top:8px;">Basis: ${escapeHtml(dailyCurve.basis || "average historical profile, 2013")} · ${escapeHtml(dailyCurve.aggregation_note || "")} Quartile cutoffs: Quiet &lt; ${cutoffs.q1.toFixed(2)} kW, Normal ${cutoffs.q1.toFixed(2)}–${cutoffs.q2.toFixed(2)} kW, Busy ${cutoffs.q2.toFixed(2)}–${cutoffs.q3.toFixed(2)} kW, Very busy &ge; ${cutoffs.q3.toFixed(2)} kW.</div>`
     : "";
 
   return `
-    <section class="card print-card" aria-label="24-hour electricity outlook strip">
+    <section class="card print-card" aria-label="24-hour historical-average portfolio profile">
       <div class="card-header" style="margin-bottom:10px;">
         <div>
-          <h2 class="card-title">Next 24 hours at a glance</h2>
-          <p class="card-subtitle" style="font-size:15px;">Showing the forecast in kilowatt-hours (kWh) for <span class="mono-ts" style="font-weight:600;">${escapeHtml(forecastDate)}</span> (sample meter). Busiest hours for this meter: <strong>${escapeHtml(topThreeNames.join(", "))}</strong>.</p>
+          <h2 class="card-title">${simple ? "Typical 24 hours for your homes (historical average, 2013)" : "Active portfolio 24-hour profile (historical average, 2013)"}</h2>
+          <p class="card-subtitle" style="font-size:15px;">Historical-average curve for <strong>${escapeHtml(dailyCurve.portfolio_name)}</strong> (${dailyCurve.household_count} homes, not a forecast). Busiest hours: <strong>${escapeHtml(topThreeNames.join(", "))}</strong>.</p>
         </div>
-        <div class="legend-item" style="font-size:14px;color:var(--text-2);">
-          <span class="swatch-box" style="background:var(--load-offpeak);"></span><span>Quiet</span>
-          <span class="swatch-box" style="background:var(--load-low);"></span><span>Normal</span>
-          <span class="swatch-box" style="background:var(--load-high);"></span><span>Busy</span>
-          <span class="swatch-box" style="background:var(--load-peak);"></span><span>Very busy</span>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+          <div class="legend-item" style="font-size:14px;color:var(--text-2);">
+            <span class="swatch-box" style="background:var(--load-offpeak);"></span><span>Quiet</span>
+            <span class="swatch-box" style="background:var(--load-low);"></span><span>Normal</span>
+            <span class="swatch-box" style="background:var(--load-high);"></span><span>Busy</span>
+            <span class="swatch-box" style="background:var(--load-peak);"></span><span>Very busy</span>
+          </div>
+          <button type="button" id="strip-table-toggle" class="btn btn-secondary btn-sm">${overviewState.stripShowAsTable ? "Show as strip" : "Show as table"}</button>
         </div>
       </div>
-      <div class="hour-strip" role="region" aria-label="24-hour forecast strip for ${escapeHtml(forecastDate)}">${cellsHtml}</div>
-      ${quartileRuleNote}
+      ${stripBodyHtml}
+      <p class="chart-caption" style="margin-top:10px;">${escapeHtml(comparisonNote)}</p>
+      ${detailedExtras}
     </section>`;
 }
 
@@ -301,7 +349,7 @@ function renderOverviewPage() {
     <div class="page-stack">
       ${buildPageHeaderHtml({ pageFile: "index.html" })}
       ${buildVerdictCardHtml(portfolio, capacity, data.hourly_distribution || [])}
-      ${build24HourStripHtml(data.actual_vs_predicted || [])}
+      ${build24HourStripHtml(overviewState.dailyCurve, capacity)}
       ${buildTaskTilesHtml()}
       ${createCardHtml({
         title: simple
@@ -455,6 +503,13 @@ function bindOverviewEvents() {
   if (tblBtn) {
     tblBtn.addEventListener("click", () => {
       overviewState.showAsTable = !overviewState.showAsTable;
+      renderOverviewPage();
+    });
+  }
+  const stripBtn = document.getElementById("strip-table-toggle");
+  if (stripBtn) {
+    stripBtn.addEventListener("click", () => {
+      overviewState.stripShowAsTable = !overviewState.stripShowAsTable;
       renderOverviewPage();
     });
   }

@@ -213,6 +213,12 @@ async function getCapacityAdequacy(portfolioId) {
   });
 }
 
+async function getPortfolioDailyCurve(portfolioId) {
+  return apiRequest("/api/portfolio/daily-curve", {
+    params: portfolioId ? { portfolio_id: portfolioId } : null,
+  });
+}
+
 async function getPeakContributors(portfolioId, limit = 15) {
   return apiRequest("/api/portfolio/peak-contributors", {
     params: { portfolio_id: portfolioId || undefined, limit },

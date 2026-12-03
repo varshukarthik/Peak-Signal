@@ -731,6 +731,88 @@ def get_portfolio_capacity_adequacy(portfolio_id: Optional[int] = None) -> Dict[
     }
 
 
+def get_portfolio_daily_curve(portfolio_id: Optional[int] = None) -> Dict[str, Any]:
+    """
+    Compute the 24-hour historical-average kW profile for the active (or specified) portfolio.
+
+    Aggregation assumption:
+      Summing each member household's 2013 mean hourly kWh (from household_hourly_profiles)
+      produces an *expected coincident average kW* per clock hour (0..23). Because 1-hour
+      energy (kWh) equals average power (kW) over that hour, SUM(mean_kwh) has unit kW.
+      This average profile is intentionally distinct from /api/portfolio/capacity's observed
+      aggregate peak (coincident_peak_kw, e.g. 44.23 kW for the default 60-home portfolio),
+      which sums household peak-window averages and sits higher than the 24h mean curve.
+    """
+    port, h_ids = _resolve_portfolio_scope(portfolio_id)
+    allocated_cap = port["allocated_capacity_kw"] if port else 50.0
+    p_name = port["portfolio_name"] if port else "All Households"
+    hours = list(range(24))
+    basis = "average historical profile, 2013"
+    agg_note = (
+        "Computed by summing per-household 2013 hourly mean kWh per clock hour across active portfolio members "
+        "(expected coincident average kW per hour; distinct from /api/portfolio/capacity's 17:00-19:00 window mean)."
+    )
+
+    if not h_ids:
+        return {
+            "configured": False,
+            "portfolio_id": port["id"] if port else None,
+            "portfolio_name": p_name,
+            "household_count": 0,
+            "allocated_capacity_kw": allocated_cap,
+            "hours": hours,
+            "kw": [],
+            "utilization_pct": [],
+            "status": [],
+            "thresholds": dict(CAPACITY_THRESHOLDS),
+            "peak_hour": None,
+            "peak_kw": 0.0,
+            "peak_utilization_pct": 0.0,
+            "peak_status": classify_capacity(0.0),
+            "basis": basis,
+            "aggregation_note": agg_note,
+        }
+
+    placeholders = ",".join(["%s"] * len(h_ids))
+    rows = fetch_all(
+        f"""
+        SELECT hour, ROUND(SUM(mean_kwh), 3) AS sum_kw, COUNT(DISTINCT household_id) AS hh_cnt
+        FROM household_hourly_profiles
+        WHERE household_id IN ({placeholders})
+        GROUP BY hour
+        ORDER BY hour
+        """,
+        tuple(h_ids),
+    )
+    by_hour = {int(r["hour"]): _to_float(r["sum_kw"]) for r in rows}
+    kw_list = [by_hour.get(h, 0.0) for h in hours]
+    util_list = [round((k / allocated_cap * 100), 1) if allocated_cap > 0 else 100.0 for k in kw_list]
+    status_list = [classify_capacity(u) for u in util_list]
+
+    max_idx = max(range(24), key=lambda i: kw_list[i]) if kw_list else 0
+    peak_kw = kw_list[max_idx] if kw_list else 0.0
+    peak_util = util_list[max_idx] if util_list else 0.0
+
+    return {
+        "configured": port is not None,
+        "portfolio_id": port["id"] if port else None,
+        "portfolio_name": p_name,
+        "household_count": len(h_ids),
+        "allocated_capacity_kw": allocated_cap,
+        "hours": hours,
+        "kw": kw_list,
+        "utilization_pct": util_list,
+        "status": status_list,
+        "thresholds": dict(CAPACITY_THRESHOLDS),
+        "peak_hour": hours[max_idx],
+        "peak_kw": peak_kw,
+        "peak_utilization_pct": peak_util,
+        "peak_status": classify_capacity(peak_util),
+        "basis": basis,
+        "aggregation_note": agg_note,
+    }
+
+
 def get_portfolio_peak_contributors(portfolio_id: Optional[int] = None, limit: int = 15) -> Dict[str, Any]:
     """Rank monitored households by evening peak (17:00-19:00) draw via JOIN with households."""
     port, h_ids = _resolve_portfolio_scope(portfolio_id)

@@ -526,6 +526,12 @@ def portfolio_capacity_endpoint(portfolio_id: Optional[int] = None) -> Dict[str,
     return db.get_portfolio_capacity_adequacy(portfolio_id)
 
 
+@app.get("/api/portfolio/daily-curve")
+def portfolio_daily_curve_endpoint(portfolio_id: Optional[int] = None) -> Dict[str, Any]:
+    """Return the 24-hour historical-average kW profile for the active or specified portfolio."""
+    return db.get_portfolio_daily_curve(portfolio_id)
+
+
 @app.get("/api/portfolio/peak-contributors")
 def portfolio_peak_contributors_endpoint(
     portfolio_id: Optional[int] = None,
