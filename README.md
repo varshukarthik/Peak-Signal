@@ -2,7 +2,7 @@
 
 PeakSignal is a multi-page web platform for **day-ahead** residential electricity demand forecasting (`LightGBM` + October hourly calibration) and microgrid capacity planning, built with **vanilla HTML5/CSS3/ES6+ JavaScript**, **Chart.js**, **FastAPI**, and **MySQL 8**.
 
-> **Note:** Legacy files (`main.py`, `backend_analytics.py`, `peaksignal.db`) remain intact for side-by-side comparison. The new stack lives in `backend-mysql/` and `frontend/`.
+> **Legacy Stack Notice:** The root files `main.py`, `backend_analytics.py`, and `peaksignal.db` are the **legacy SQLite stack** (kept temporarily for reference/parity comparison; do not use for active development). The active stack lives in `backend-mysql/` and `frontend/`.
 
 ---
 
@@ -30,7 +30,13 @@ PeakSignal is a multi-page web platform for **day-ahead** residential electricit
    ```powershell
    Copy-Item backend-mysql/.env.example backend-mysql/.env
    ```
-2. Edit `backend-mysql/.env` and set your MySQL password (`MYSQL_PASSWORD=...`). Never commit `.env`.
+2. Edit `backend-mysql/.env` and configure:
+   - `MYSQL_HOST` (default `127.0.0.1`)
+   - `MYSQL_PORT` (default `3306`)
+   - `MYSQL_USER` (default `root`)
+   - `MYSQL_PASSWORD` (your local MySQL password — never commit `.env`)
+   - `MYSQL_DATABASE` (default `peaksignal`)
+   - `PORT` (default `8000`)
 
 ### 2. Create Normalized MySQL Schema
 ```powershell
