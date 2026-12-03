@@ -80,6 +80,23 @@ def main() -> int:
     assert scen["status"] == expected_scen_status
     assert scen["thresholds"] == {"warn_pct": 80.0, "limit_pct": 100.0}
     print(f"[PASS] scenario baseline ({scen['baseline_utilization_pct']}% -> {scen['baseline_status']}) & scenario ({scen['scenario_utilization_pct']}% -> {scen['status']})")
+
+    # 5. Scenario test where baseline = OK (<80%) and scenario = Over limit (>100%)
+    _, scen_cross = post_json("/api/scenarios/run", {
+        "scenario_name": "Phase 2 OK-to-Over-Limit",
+        "scenario_type": "festival",
+        "festival_name": "Extreme Surge Test",
+        "festival_adjustment_pct": 150.0,
+        "lag_24": 0.35,
+        "lag_48": 0.35,
+        "lag_168": 0.35,
+        "rolling_mean_24": 0.32,
+        "hour": 18,
+        "save_to_history": False,
+    })
+    assert scen_cross["baseline_status"] == "OK", f"Expected baseline OK, got {scen_cross['baseline_status']} ({scen_cross['baseline_utilization_pct']}%)"
+    assert scen_cross["status"] == "Over limit", f"Expected scenario Over limit, got {scen_cross['status']} ({scen_cross['scenario_utilization_pct']}%)"
+    print(f"[PASS] scenario cross-boundary: baseline={scen_cross['baseline_status']} ({scen_cross['baseline_utilization_pct']}%) -> scenario={scen_cross['status']} ({scen_cross['scenario_utilization_pct']}%)")
     return 0
 
 
