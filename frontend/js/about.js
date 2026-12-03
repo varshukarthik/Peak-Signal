@@ -252,17 +252,7 @@ function renderAboutPage() {
       ${demoAndKwCard}
       ${dictionaryCard}
 
-      ${
-        simple
-          ? `<details class="help-card" id="about-technical-details">
-              <summary>
-                <span>More details: Forecasting method, leakage safety checks &amp; system architecture</span>
-                <span style="font-size:14px;font-weight:600;">Open / Close</span>
-              </summary>
-              <div style="padding-top:14px;">${technicalContent}</div>
-            </details>`
-          : technicalContent
-      }
+      ${technicalContent}
 
       ${buildPageHelpDetailsHtml("about.html")}
 

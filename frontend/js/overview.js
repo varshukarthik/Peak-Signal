@@ -127,8 +127,8 @@ function buildVerdictCardHtml(portfolio, capacity, dist) {
             </div>
             <p class="verdict-sentence">
               ${simple
-                ? "No home group is active yet. Create or restore a group of homes in My Homes to check your kilowatt limit."
-                : "No active portfolio is configured. Create or restore a household portfolio in My Homes to compute coincident peak and capacity headroom."}
+        ? "No home group is active yet. Create or restore a group of homes in My Homes to check your kilowatt limit."
+        : "No active portfolio is configured. Create or restore a household portfolio in My Homes to compute coincident peak and capacity headroom."}
             </p>
           </div>
           <a href="portfolio.html" class="btn btn-primary">Open My Homes</a>
@@ -294,8 +294,8 @@ function buildTaskTilesHtml() {
   return `
     <nav class="task-grid no-print" aria-label="Quick tasks">
       ${tiles
-        .map(
-          (t) => `
+      .map(
+        (t) => `
           <a href="${t.href}" class="task-tile">
             <div>
               <h2 style="font-size:18px;font-weight:800;color:var(--text);">${escapeHtml(t.title)}</h2>
@@ -303,8 +303,8 @@ function buildTaskTilesHtml() {
             </div>
             <span style="font-size:15px;font-weight:700;color:var(--actual);margin-top:4px;">${escapeHtml(t.cta)}</span>
           </a>`
-        )
-        .join("")}
+      )
+      .join("")}
     </nav>`;
 }
 
@@ -320,16 +320,16 @@ function renderOverviewPage() {
   const horizonControl = `
     <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
       ${createSegmentedControlHtml({
-        id: "horizon-controls",
-        label: "Time window",
-        activeValue: String(overviewState.horizonHours),
-        items: [
-          { value: "24", label: "24 Hours" },
-          { value: "48", label: "48 Hours" },
-          { value: "72", label: "72 Hours" },
-          { href: "explorer.html", label: simple ? "More dates" : "Custom" },
-        ],
-      })}
+    id: "horizon-controls",
+    label: "Time window",
+    activeValue: String(overviewState.horizonHours),
+    items: [
+      { value: "24", label: "24 Hours" },
+      { value: "48", label: "48 Hours" },
+      { value: "72", label: "72 Hours" },
+      { href: "explorer.html", label: simple ? "More dates" : "Custom" },
+    ],
+  })}
       <button type="button" id="overview-table-toggle" class="btn btn-secondary btn-sm">${overviewState.showAsTable ? "Show as chart" : "Show as table"}</button>
     </div>`;
 
@@ -367,25 +367,21 @@ function renderOverviewPage() {
   root.innerHTML = `
     <div class="page-stack">
       ${buildPageHeaderHtml({ pageFile: "index.html" })}
+      ${createCardHtml({
+    title: simple
+      ? `Real electricity use vs. computer forecast (Meter ${escapeHtml(kpis.sample_household || "MAC000010")})`
+      : `Actual vs. calibrated LightGBM day-ahead forecast (${escapeHtml(kpis.sample_household || "MAC000010")})`,
+    subtitle: simple
+      ? `${overviewState.horizonHours}-hour sample window in December 2013`
+      : `Held-out December 2013 test window (${overviewState.horizonHours}-hour slice; shaded UK peak and top-3 forecast misses)`,
+    actionHtml: horizonControl,
+    bodyHtml: heroBody,
+    primary: true,
+  })}
       ${buildVerdictCardHtml(portfolio, capacity, data.hourly_distribution || [])}
       ${build24HourStripHtml(overviewState.dailyCurve, capacity)}
       ${buildTaskTilesHtml()}
-      ${createCardHtml({
-        title: simple
-          ? `Real electricity use vs. computer forecast (Meter ${escapeHtml(kpis.sample_household || "MAC000010")})`
-          : `Actual vs. calibrated LightGBM day-ahead forecast (${escapeHtml(kpis.sample_household || "MAC000010")})`,
-        subtitle: simple
-          ? `${overviewState.horizonHours}-hour sample window in December 2013`
-          : `Held-out December 2013 test window (${overviewState.horizonHours}-hour slice; shaded UK peak and top-3 forecast misses)`,
-        actionHtml: horizonControl,
-        bodyHtml: heroBody,
-        primary: true,
-      })}
-      ${
-        simple
-          ? `<details class="help-card" id="overview-more-details"><summary><span>More details: Extra numbers &amp; daily chart</span><span style="font-size:14px;font-weight:600;">Open / Close</span></summary>${moreDetailsContent}</details>`
-          : moreDetailsContent
-      }
+      ${moreDetailsContent}
       ${buildPageHelpDetailsHtml("index.html")}
       ${createProvenanceFooterHtml()}
     </div>`;
@@ -408,9 +404,9 @@ function buildDayAheadCardHtml(data) {
   return `
     <div class="col-span-3">
       ${createCardHtml({
-        title: isSimpleMode() ? "Next-day forecast (1 meter)" : "Day-ahead forecast",
-        subtitle: `Sample home ${escapeHtml(kpis.sample_household || "MAC000010")}`,
-        bodyHtml: `
+    title: isSimpleMode() ? "Next-day forecast (1 meter)" : "Day-ahead forecast",
+    subtitle: `Sample home ${escapeHtml(kpis.sample_household || "MAC000010")}`,
+    bodyHtml: `
           <div class="kpi-value-row" style="margin-top:0;">
             <span class="kpi-value tabular-nums">${Number(kpis.next_hour_forecast_kwh).toFixed(3)}</span>
             <span class="kpi-unit">kWh</span>
@@ -421,7 +417,7 @@ function buildDayAheadCardHtml(data) {
             <div style="display:flex;justify-content:space-between;padding:7px 0;"><span class="text-muted">Latest reading</span><strong class="tabular-nums">${Number(kpis.latest_actual_kwh).toFixed(3)} kWh</strong></div>
             <div style="display:flex;justify-content:space-between;padding:7px 0;"><span class="text-muted">Same hour yesterday</span><strong class="tabular-nums">${delta ? delta.yesterdayKwh.toFixed(3) + " kWh" : "N/A"}</strong></div>
           </div>`,
-      })}
+  })}
     </div>`;
 }
 
@@ -430,9 +426,9 @@ function buildWapeCardHtml(kpis) {
   return `
     <div class="col-span-5">
       ${createCardHtml({
-        title: simple ? `Average forecast error ${createGlossaryTip("WAPE")}` : `Peak-period WAPE ${createGlossaryTip("WAPE")}`,
-        subtitle: simple ? "180-home evening test average (Nov–Dec 2013)" : "Aggregate portfolio error during 17:00-19:00 across 180 homes (Nov-Dec test)",
-        bodyHtml: `
+    title: simple ? `Average forecast error ${createGlossaryTip("WAPE")}` : `Peak-period WAPE ${createGlossaryTip("WAPE")}`,
+    subtitle: simple ? "180-home evening test average (Nov–Dec 2013)" : "Aggregate portfolio error during 17:00-19:00 across 180 homes (Nov-Dec test)",
+    bodyHtml: `
           <div style="margin-bottom:10px;">
             <span class="kpi-value tabular-nums" style="font-size:32px;">5.74%</span>
             <div style="font-size:14px;color:var(--text-2);margin-top:4px;">Lower error means closer evening group forecasts (vs. <strong>6.26%</strong> Last Week naive baseline).</div>
@@ -444,7 +440,7 @@ function buildWapeCardHtml(kpis) {
             <div style="display:flex;justify-content:space-between;padding:7px 0;"><span class="text-muted">Hourly meter readings</span><strong class="tabular-nums">${Number(kpis.dataset_rows).toLocaleString()}</strong></div>
             <div style="display:flex;justify-content:space-between;padding:7px 0;"><span class="text-muted">Method</span><strong>${simple ? "Computer forecast" : "Calibrated LightGBM"}</strong></div>
           </div>`,
-      })}
+  })}
     </div>`;
 }
 
@@ -476,13 +472,13 @@ function buildHourlyCardHtml(dist) {
   return `
     <div class="col-span-4">
       ${createChartCardHtml({
-        title: "Average daily use by hour",
-        subtitle: "24-hour average across all 180 homes",
-        canvasId: "overview-hourly-chart",
-        chartBoxClass: "chart-box-sm",
-        legendHtml,
-        caption,
-      })}
+    title: "Average daily use by hour",
+    subtitle: "24-hour average across all 180 homes",
+    canvasId: "overview-hourly-chart",
+    chartBoxClass: "chart-box-sm",
+    legendHtml,
+    caption,
+  })}
     </div>`;
 }
 
@@ -496,16 +492,16 @@ function buildPortfolioStripHtml(portfolio, capacity) {
   return `
     <section class="page-stack" style="padding-top:12px;border-top:1px solid var(--border);">
       ${createCardHtml({
-        title: isSimpleMode() ? "Group capacity check" : `Capacity adequacy ${createGlossaryTip("headroom")}`,
-        subtitle: `${escapeHtml(cap.portfolio_name || portfolio.portfolio_name)} (${portfolio.monitored_households} of ${portfolio.total_available} homes)`,
-        actionHtml: createStatusBadge(st.status, badgeTxt),
-        bodyHtml: `
+    title: isSimpleMode() ? "Group capacity check" : `Capacity adequacy ${createGlossaryTip("headroom")}`,
+    subtitle: `${escapeHtml(cap.portfolio_name || portfolio.portfolio_name)} (${portfolio.monitored_households} of ${portfolio.total_available} homes)`,
+    actionHtml: createStatusBadge(st.status, badgeTxt),
+    bodyHtml: `
           <div style="display:flex;justify-content:space-between;font-size:15px;color:var(--text-2);margin-bottom:8px;">
             <span>How full your ${limitKw.toFixed(0)} kW limit is (OK under ${st.warnPct}%, Getting close ${st.warnPct}–${st.limitPct}%, Over limit over ${st.limitPct}%)</span>
             <strong class="tabular-nums">${st.pct.toFixed(1)}%</strong>
           </div>
           <div class="progress-track"><div class="progress-fill" style="width:${fillPct}%;background:${st.barVar};"></div></div>`,
-      })}
+  })}
     </section>`;
 }
 
@@ -555,10 +551,10 @@ function renderHeroChart(slice, misses) {
   const missItems = isSimpleMode()
     ? []
     : misses.map((m, idx) => ({
-        index: m.index,
-        valueY: m.actual,
-        label: `#${idx + 1} (${m.diff >= 0 ? "+" : ""}${m.diff.toFixed(2)})`,
-      }));
+      index: m.index,
+      valueY: m.actual,
+      label: `#${idx + 1} (${m.diff >= 0 ? "+" : ""}${m.diff.toFixed(2)})`,
+    }));
 
   const maxTicks = overviewState.horizonHours === 24 ? 8 : 6;
   overviewState.heroChart = new Chart(canvas.getContext("2d"), {

@@ -375,9 +375,7 @@ function renderExplorerPage() {
     bodyHtml: `<ul>${insightsListHtml || '<li class="text-muted" style="font-size:16px;">No slice insights available.</li>'}</ul>`,
   });
 
-  const insightsBlock = simple
-    ? `<details class="help-card" id="exp-insights-details"><summary><span>More details: Extra notes for these dates</span><span style="font-size:14px;font-weight:600;">Open / Close</span></summary><div style="margin-top:12px;">${insightsCard}</div></details>`
-    : insightsCard;
+  const insightsBlock = insightsCard;
 
   root.innerHTML = `
     <div class="page-stack">

@@ -14,6 +14,7 @@ const reportsState = {
   peakLoad: null,
   history: [],
   capacityReport: null,
+  showModelPerformance: new URLSearchParams(window.location.search).get("showModelPerf") === "1",
 };
 
 async function loadReportsPage(fromCreateAction = false) {
@@ -134,6 +135,112 @@ function computeReportInsightTiles() {
   );
 
   return tiles.join("");
+}
+
+function buildModelPerformanceCardHtml(insights) {
+  if (!insights) return "";
+  const testRows = insights.test_benchmark || [];
+  const valRows = insights.validation_leaderboard || [];
+  if (!testRows.length && !valRows.length) return "";
+
+  const bestTest =
+    testRows.find((r) => String(r.model || "").includes("Calibration")) ||
+    testRows.reduce((best, cur) => (Number(cur.peak_wape) < Number(best.peak_wape) ? cur : best), testRows[0]) ||
+    valRows[0];
+
+  const r2Val = Number(bestTest.house_r2 ?? bestTest.r2 ?? 0);
+  const rmseVal = Number(bestTest.house_rmse ?? bestTest.rmse ?? 0);
+  const maeVal = Number(bestTest.house_mae ?? bestTest.mae ?? 0);
+  const peakWapeVal = Number(bestTest.peak_wape ?? 0);
+  const groupWapeVal = Number(bestTest.group_wape ?? 0);
+
+  const statTilesHtml = `
+    <div class="grid-4" style="margin-bottom:16px;">
+      ${createInsightTileHtml({
+        label: "R² Score",
+        value: r2Val.toFixed(4),
+        detail: `${escapeHtml(bestTest.model || "Selected model")} (higher is better)`,
+      })}
+      ${createInsightTileHtml({
+        label: "RMSE",
+        value: `${rmseVal.toFixed(4)} kWh`,
+        detail: "Root Mean Squared Error",
+      })}
+      ${createInsightTileHtml({
+        label: "MAE",
+        value: `${maeVal.toFixed(4)} kWh`,
+        detail: "Mean Absolute Error",
+      })}
+      ${createInsightTileHtml({
+        label: "Peak / Group WAPE",
+        value: `${peakWapeVal.toFixed(2)}%`,
+        detail: `Evening peak WAPE · Group WAPE ${groupWapeVal.toFixed(2)}%`,
+      })}
+    </div>`;
+
+  const renderRows = (rows, highlightMatch) =>
+    (rows || [])
+      .map((r) => {
+        const win = highlightMatch && String(r.model || "").includes(highlightMatch);
+        const style = win ? "background:var(--tint);color:var(--actual);font-weight:700;" : "";
+        return `
+          <tr style="${style}">
+            <td>${escapeHtml(r.model)}</td>
+            <td class="num tabular-nums">${Number(r.house_r2 ?? r.r2 ?? 0).toFixed(4)}</td>
+            <td class="num tabular-nums">${Number(r.house_rmse ?? r.rmse ?? 0).toFixed(4)}</td>
+            <td class="num tabular-nums">${Number(r.house_mae ?? r.mae ?? 0).toFixed(4)}</td>
+            <td class="num tabular-nums">${Number(r.group_wape ?? 0).toFixed(2)}%</td>
+            <td class="num tabular-nums">${Number(r.peak_wape ?? 0).toFixed(2)}%</td>
+          </tr>`;
+      })
+      .join("");
+
+  const testTableHtml = testRows.length
+    ? `
+      <div class="table-wrap" style="margin-bottom:16px;">
+        <table class="data-table">
+          <caption>Held-out test benchmark (Nov–Dec 2013)</caption>
+          <thead>
+            <tr>
+              <th scope="col">Model</th>
+              <th scope="col" class="num">R&sup2; Score</th>
+              <th scope="col" class="num">RMSE (kWh)</th>
+              <th scope="col" class="num">MAE (kWh)</th>
+              <th scope="col" class="num">Group WAPE</th>
+              <th scope="col" class="num">Peak WAPE</th>
+            </tr>
+          </thead>
+          <tbody>${renderRows(testRows, "Calibration")}</tbody>
+        </table>
+      </div>`
+    : "";
+
+  const valTableHtml = valRows.length
+    ? `
+      <div class="table-wrap">
+        <table class="data-table">
+          <caption>Validation leaderboard (Oct 2013)</caption>
+          <thead>
+            <tr>
+              <th scope="col">Model</th>
+              <th scope="col" class="num">R&sup2; Score</th>
+              <th scope="col" class="num">RMSE (kWh)</th>
+              <th scope="col" class="num">MAE (kWh)</th>
+              <th scope="col" class="num">Group WAPE</th>
+              <th scope="col" class="num">Peak WAPE</th>
+            </tr>
+          </thead>
+          <tbody>${renderRows(valRows, insights.selected_model || "LightGBM")}</tbody>
+        </table>
+      </div>`
+    : "";
+
+  return createCardHtml({
+    title: "Model performance & statistics",
+    subtitle: `Evaluation metrics for ${escapeHtml(insights.selected_model || "LightGBM")} across validation (Oct 2013) and held-out test (Nov–Dec 2013)`,
+    icon: "shield",
+    bodyHtml: `${statTilesHtml}${testTableHtml}${valTableHtml}`,
+  });
 }
 
 function buildFallbackMeetingVerdictHtml() {
@@ -417,6 +524,8 @@ function renderReportsPage() {
 
   const extraInsightsHtml = `<div class="grid-4 print-card">${computeReportInsightTiles()}</div>`;
 
+  const modelPerfCardHtml = buildModelPerformanceCardHtml(insights);
+
   const kpis = (overview && overview.kpis) || {};
   const datasetText = kpis.dataset_households
     ? `UKPN / UCI London Smart Meter Trial (${Number(kpis.dataset_households).toLocaleString()} households, ${Number(kpis.dataset_rows).toLocaleString()} hourly readings)`
@@ -432,31 +541,11 @@ function renderReportsPage() {
 
       ${capacityReport ? buildCapacityBriefHtml(capacityReport) : buildFallbackMeetingVerdictHtml()}
 
-      ${
-        simple
-          ? `<details class="help-card no-print" id="reports-csv-details">
-              <summary>
-                <span>More details: Extra CSV spreadsheet downloads (${rows.length} files)</span>
-                <span style="font-size:14px;font-weight:600;">Open / Close</span>
-              </summary>
-              <div style="padding-top:12px;">${csvCardHtml}</div>
-            </details>
-            <details class="help-card print-card" id="reports-extra-metrics">
-              <summary>
-                <span>More details: Trial accuracy &amp; peak day summary</span>
-                <span style="font-size:14px;font-weight:600;">Open / Close</span>
-              </summary>
-              <div style="padding-top:12px;">${extraInsightsHtml}</div>
-            </details>`
-          : `${extraInsightsHtml}
-             <details class="help-card no-print" id="reports-csv-details" open>
-               <summary>
-                 <span>More details: Extra CSV spreadsheet downloads (${rows.length} files)</span>
-                 <span style="font-size:14px;font-weight:600;">Open / Close</span>
-               </summary>
-               <div style="padding-top:12px;">${csvCardHtml}</div>
-             </details>`
-      }
+      ${extraInsightsHtml}
+      <div id="reports-model-perf-wrap" class="${reportsState.showModelPerformance ? "" : "hidden"}">
+        ${modelPerfCardHtml}
+      </div>
+      ${csvCardHtml}
 
       ${buildPageHelpDetailsHtml("reports.html")}
 
@@ -469,8 +558,29 @@ function renderReportsPage() {
     </div>
   `;
   bindReportEvents();
+  syncModelPerfButtonState();
   applyRolePermissions();
 }
+
+function syncModelPerfButtonState() {
+  const btn = document.getElementById("subnav-model-perf-btn");
+  if (!btn) return;
+  const open = Boolean(reportsState.showModelPerformance);
+  btn.classList.toggle("active", open);
+  btn.setAttribute("aria-expanded", open ? "true" : "false");
+}
+
+window.toggleReportsModelPerformance = function toggleReportsModelPerformance() {
+  reportsState.showModelPerformance = !reportsState.showModelPerformance;
+  const wrap = document.getElementById("reports-model-perf-wrap");
+  if (wrap) {
+    wrap.classList.toggle("hidden", !reportsState.showModelPerformance);
+    if (reportsState.showModelPerformance) {
+      wrap.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+  syncModelPerfButtonState();
+};
 
 function bindReportEvents() {
   const createBtn = document.getElementById("create-report-btn");

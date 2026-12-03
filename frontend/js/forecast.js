@@ -108,11 +108,8 @@ function renderForecastPage() {
   root.innerHTML = `
     <div class="page-stack">
       ${buildPageHeaderHtml({ pageFile: "forecast.html" })}
-      ${buildPresetsCardHtml()}
-      <div class="grid-12">
-        <div class="col-span-7">${buildForecastFormCard()}</div>
-        <div class="col-span-5">${buildForecastResultCard()}</div>
-      </div>
+      ${buildForecastFormCard()}
+      ${buildForecastResultCard()}
       ${buildPageHelpDetailsHtml("forecast.html")}
       ${createProvenanceFooterHtml({
         dataset: "UKPN / UCI London Smart Meter Trial (180 homes, 1,576,800 hourly readings)",
@@ -189,58 +186,24 @@ function buildForecastFormCard() {
     ? `<div class="alert-banner alert-err" role="alert" style="margin-bottom:12px;">${getIconSvg("alert")}<span>${escapeHtml(forecastState.errorMsg)}</span></div>`
     : "";
 
-  const step1Html = createFormGroupHtml({
-    title: simple ? "Step 1: Which home?" : "Step 1: Household profile",
-    bodyHtml: `
-      <div class="grid-2" style="gap:12px;align-items:start;">
-        <div class="soft-tile" style="background:var(--card);">
-          <div style="font-size:13px;font-weight:700;color:var(--text-2);">Sample home benchmark</div>
-          <div style="margin-top:4px;font-size:15px;font-weight:700;color:var(--text);">
-            Meter <span class="mono-id">MAC000010</span>
+  const presetsHtml = forecastState.presets
+    .map((p, idx) => {
+      const isActive = Boolean(forecastState.activePreset && forecastState.activePreset.name === p.name);
+      const activeCls = isActive ? "preset-card active" : "preset-card";
+      const actualLabel = simple ? "Real use" : "Actual";
+      return `
+        <button type="button" class="${activeCls}" data-preset-idx="${idx}" aria-pressed="${isActive}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;">
+            <strong style="font-size:14px;color:var(--text);">${escapeHtml(p.name)}</strong>
+            <span style="color:var(--actual);">${getIconSvg("zap")}</span>
           </div>
-          <p class="field-helper" style="margin-top:4px;">
-            ${forecastState.activePreset
-              ? `Using December 2013 test hour: ${escapeHtml(forecastState.activePreset.name)}`
-              : "Use the sample test hours above or choose a household type."}
-          </p>
-        </div>
-        ${createFormFieldHtml({
-          labelHtml: `${simple ? "Household type" : "ACORN segment"} ${createGlossaryTip("ACORN")}`,
-          inputHtml: `<select name="acorn_group" class="select-control"><option value="Affluent" ${f.acorn_group === "Affluent" ? "selected" : ""}>Affluent (larger / higher use)</option><option value="Comfortable" ${f.acorn_group === "Comfortable" ? "selected" : ""}>Comfortable (typical family home)</option></select>`,
-          helper: simple ? "Pick the home group that best matches your household." : "UK ACORN demographic segment used by the model.",
-        })}
-      </div>`,
-  });
-
-  const weekendBadgeHtml = createStatusBadge(
-    derivedWeekend === 1 ? "Watch" : "Neutral",
-    derivedWeekend === 1
-      ? simple ? "Weekend" : "Weekend (1)"
-      : simple ? "Weekday" : "Weekday (0)"
-  );
-
-  const step2Html = createFormGroupHtml({
-    title: simple ? "Step 2: Which day and hour?" : "Step 2: Day, hour & derived weekend flag",
-    bodyHtml: `
-      <div class="grid-3" style="gap:12px;align-items:start;">
-        ${createFormFieldHtml({
-          labelHtml: "Day of week",
-          inputHtml: `<select name="dayofweek" class="select-control">${dayOpts}</select>`,
-        })}
-        ${createFormFieldHtml({
-          labelHtml: simple ? "Hour of the day" : "UK clock hour (0–23)",
-          inputHtml: `<select name="hour" class="select-control">${hourOpts}</select>`,
-          helper: "5 pm to 7 pm are the busiest UK evening hours.",
-        })}
-        ${createFormFieldHtml({
-          labelHtml: simple ? "Day type (automatic)" : "Weekend flag (auto-derived)",
-          inputHtml: `
-            <input type="hidden" id="is-weekend-input" name="is_weekend" value="${derivedWeekend}" />
-            <div id="is-weekend-display" class="input-control" style="display:flex;align-items:center;background:var(--bg);color:var(--text-2);" aria-live="polite">${weekendBadgeHtml}</div>`,
-          helper: "Updates automatically from day of week (Sat/Sun = Weekend).",
-        })}
-      </div>`,
-  });
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;margin-top:8px;padding-top:8px;border-top:1px solid var(--border-subtle);font-size:13px;">
+            <span class="mono-ts text-muted">${escapeHtml(p.timestamp)}</span>
+            <strong class="tabular-nums text-actual">${actualLabel}: ${Number(p.actual_kwh).toFixed(3)} kWh</strong>
+          </div>
+        </button>`;
+    })
+    .join("");
 
   const weatherCardsHtml = WEATHER_PRESETS.map((w) => {
     const active = forecastState.weatherPreset === w.id;
@@ -253,34 +216,14 @@ function buildForecastFormCard() {
     });
   }).join("");
 
-  const step3Html = createFormGroupHtml({
-    title: simple ? "Step 3: What is the weather like?" : "Step 3: Weather conditions",
-    bodyHtml: `
-      <div class="preset-grid" id="weather-presets-grid" style="margin-bottom:12px;">
-        ${weatherCardsHtml}
-      </div>
-      <div class="grid-2" style="gap:12px;">
-        ${createFormFieldHtml({
-          labelHtml: "Temperature (&deg;C)",
-          inputHtml: `<input name="temp" type="number" step="0.1" class="input-control tabular-nums" value="${f.temp}" />`,
-          helper: "Typical UK range: -10°C to 35°C.",
-        })}
-        ${createFormFieldHtml({
-          labelHtml: "Humidity (%)",
-          inputHtml: `<input name="humidity" type="number" step="1" min="0" max="100" class="input-control tabular-nums" value="${escapeHtml(humidityDisplayVal)}" />`,
-          helper: "Enter 0% to 100% (converted automatically for the forecast).",
-        })}
-      </div>`,
-  });
-
   const advancedPanelHtml = `
-    <details id="forecast-advanced-panel" class="help-card" ${simple ? "" : "open"}>
+    <details id="forecast-advanced-panel" class="help-card">
       <summary>
         <span>Advanced settings (yesterday's usage, time-based tariff &amp; flags)</span>
         <span style="font-size:14px;font-weight:600;">Open / Close</span>
       </summary>
       <div style="padding-top:12px;border-top:1px solid var(--border-subtle);margin-top:8px;display:flex;flex-direction:column;gap:12px;">
-        <div class="grid-2" style="gap:10px;">
+        <div class="grid-4" style="gap:10px;">
           ${createFormFieldHtml({
             labelHtml: `${simple ? "Yesterday same hour (kWh)" : "Lag 24h (yesterday, kWh)"} ${createGlossaryTip("lag")}`,
             inputHtml: `<input name="lag_24" type="number" step="0.001" min="0" class="input-control tabular-nums" value="${f.lag_24}" />`,
@@ -298,7 +241,7 @@ function buildForecastFormCard() {
             inputHtml: `<input name="rolling_mean_24" type="number" step="0.001" min="0" class="input-control tabular-nums" value="${f.rolling_mean_24}" />`,
           })}
         </div>
-        <div class="grid-2" style="gap:10px;">
+        <div class="grid-4" style="gap:10px;">
           ${createFormFieldHtml({
             labelHtml: simple ? "Feels-like temperature (&deg;C)" : "Apparent temp (&deg;C)",
             inputHtml: `<input name="apparent_temp" type="number" step="0.1" class="input-control tabular-nums" value="${f.apparent_temp}" />`,
@@ -322,20 +265,56 @@ function buildForecastFormCard() {
 
   const previewLabel = simple ? "Check expected use" : "Preview prediction";
   const saveLabel = simple ? "Save this forecast" : "Save to audit log";
+  const resetLabel = simple ? "Reset to normal" : "Reset to baseline";
 
   return createCardHtml({
-    title: simple ? "3-step demand check" : "Day-ahead demand inputs",
-    subtitle: simple
-      ? "Follow Steps 1 to 3, then press Check expected use."
-      : "Strictly causal meter lags (>= 24h), weather observations, and tariff contract",
+    title: "Check expected electricity use",
+    subtitle: "Pick a sample December 2013 test hour or adjust the home, day, and weather below.",
     icon: "zap",
-    primary: !forecastState.result,
+    primary: true,
+    actionHtml: `<button type="button" id="reset-forecast-btn" class="btn btn-secondary btn-sm">${resetLabel}</button>`,
     bodyHtml: `
       ${errHtml}
-      <form id="forecast-form" class="page-stack" style="gap:12px;" novalidate>
-        ${step1Html}
-        ${step2Html}
-        ${step3Html}
+      <div style="margin-bottom:16px;">
+        <div class="field-label" style="margin-bottom:8px;">Sample test hours (Meter <span class="mono-id">MAC000010</span>, Dec 2013)</div>
+        <div class="preset-grid" id="presets-grid">${presetsHtml || '<p class="text-muted" style="font-size:14px;">No December 2013 test presets loaded.</p>'}</div>
+      </div>
+      <form id="forecast-form" class="page-stack" style="gap:14px;" novalidate>
+        <div class="grid-3" style="gap:12px;align-items:start;">
+          ${createFormFieldHtml({
+            labelHtml: `Household type ${createGlossaryTip("ACORN")}`,
+            inputHtml: `<select name="acorn_group" class="select-control"><option value="Affluent" ${f.acorn_group === "Affluent" ? "selected" : ""}>Affluent (larger / higher use)</option><option value="Comfortable" ${f.acorn_group === "Comfortable" ? "selected" : ""}>Comfortable (typical family home)</option></select>`,
+          })}
+          ${createFormFieldHtml({
+            labelHtml: "Day of week",
+            inputHtml: `<select name="dayofweek" class="select-control">${dayOpts}</select>`,
+            helper: `Auto-detected: ${derivedWeekend === 1 ? "Weekend" : "Weekday"}`,
+          })}
+          ${createFormFieldHtml({
+            labelHtml: "Hour of the day",
+            inputHtml: `<select name="hour" class="select-control">${hourOpts}</select>`,
+            helper: "5 pm to 7 pm are the busiest UK evening hours.",
+          })}
+        </div>
+        <input type="hidden" id="is-weekend-input" name="is_weekend" value="${derivedWeekend}" />
+        <div>
+          <div class="field-label" style="margin-bottom:8px;">Weather conditions</div>
+          <div class="preset-grid" id="weather-presets-grid" style="margin-bottom:12px;">
+            ${weatherCardsHtml}
+          </div>
+          <div class="grid-2" style="gap:12px;">
+            ${createFormFieldHtml({
+              labelHtml: "Temperature (&deg;C)",
+              inputHtml: `<input name="temp" type="number" step="0.1" class="input-control tabular-nums" value="${f.temp}" />`,
+              helper: "Typical UK range: -10°C to 35°C.",
+            })}
+            ${createFormFieldHtml({
+              labelHtml: "Humidity (%)",
+              inputHtml: `<input name="humidity" type="number" step="1" min="0" max="100" class="input-control tabular-nums" value="${escapeHtml(humidityDisplayVal)}" />`,
+              helper: "Enter 0% to 100%.",
+            })}
+          </div>
+        </div>
         ${advancedPanelHtml}
         <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;align-items:center;">
           <button type="submit" id="predict-preview-btn" class="btn btn-primary">${getIconSvg("zap")} ${previewLabel}</button>

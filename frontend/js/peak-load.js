@@ -221,9 +221,7 @@ function renderPeakLoadPage() {
       ${buildAlertsTableCard()}
     </div>`;
 
-  const extraSection = simple
-    ? `<details class="help-card" id="peak-extra-details"><summary><span>More details: Top electricity-using homes &amp; high-use days</span><span style="font-size:14px;font-weight:600;">Open / Close</span></summary>${extraTablesHtml}</details>`
-    : extraTablesHtml;
+  const extraSection = extraTablesHtml;
 
   root.innerHTML = `
     <div class="page-stack">

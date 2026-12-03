@@ -289,7 +289,7 @@ function tView(simpleText, detailedText) {
 }
 
 function isPlannerRole() {
-  return (localStorage.getItem("peaksignal_role") || "planner") === "planner";
+  return true;
 }
 
 function applyRolePermissions() {
@@ -427,11 +427,8 @@ function buildPageHelpDetailsHtml(pageFile) {
   const cfg = PAGE_HELP_CONFIG[pageFile] || PAGE_HELP_CONFIG["index.html"];
   const bullets = cfg.bullets.map((b) => `<li style="margin-top:4px;">&#8226; ${escapeHtml(b)}</li>`).join("");
   return `
-    <details class="help-card no-print" id="page-help-panel">
-      <summary>
-        <span>Help &amp; quick guide: What can I do here?</span>
-        <span style="font-size:14px;font-weight:600;">Open / Close</span>
-      </summary>
+    <section class="help-card no-print" id="page-help-panel" aria-label="Help and quick guide">
+      <div style="font-weight:700;font-size:16px;color:var(--actual);">Help &amp; quick guide: What can I do here?</div>
       <div style="padding-top:10px;border-top:1px solid var(--border-subtle);margin-top:8px;">
         <p style="font-size:16px;color:var(--text);"><strong>What is this page for?</strong> ${escapeHtml(cfg.forWhat)}</p>
         <p style="font-size:16px;font-weight:700;color:var(--text);margin-top:10px;">What can you do here?</p>
@@ -442,7 +439,7 @@ function buildPageHelpDetailsHtml(pageFile) {
           <a href="about.html" class="btn btn-secondary btn-sm">Open full word guide</a>
         </div>
       </div>
-    </details>`;
+    </section>`;
 }
 
 function buildPageHeaderHtml({ pageFile, simpleTitle, detailedTitle, actionHtml = "" }) {
@@ -537,13 +534,22 @@ function initAppShell(onRoleChange, onRefreshClick) {
     return `<a class="${cls}" href="${t.href}" title="${escapeHtml(tipTitle)}">${escapeHtml(t.label)}</a>`;
   }).join("");
 
-  const subHtml = activeTab.subTabs
-    ? `<div class="subnav-wrap no-print"><div class="subnav" role="navigation" aria-label="Section pages">${activeTab.subTabs
+  const subItemsHtml = activeTab.subTabs
+    ? activeTab.subTabs
         .map((s) => {
           const text = viewMode === "simple" ? s.label : `${s.label} (${s.detailedLabel})`;
           return `<a class="subnav-link ${pageFile === s.href ? "active" : ""}" href="${s.href}">${escapeHtml(text)}</a>`;
         })
-        .join("")}</div></div>`
+        .join("")
+    : "";
+
+  const modelPerfSubBtn =
+    activeTab.id === "reports"
+      ? `<button type="button" id="subnav-model-perf-btn" class="subnav-link" aria-expanded="false">Model performance</button>`
+      : "";
+
+  const subHtml = activeTab.subTabs
+    ? `<div class="subnav-wrap no-print"><div class="subnav" role="navigation" aria-label="Section pages">${subItemsHtml}${modelPerfSubBtn}</div></div>`
     : "";
 
   const detailedSubBanner =
@@ -574,25 +580,9 @@ function initAppShell(onRoleChange, onRefreshClick) {
         </a>
         <nav class="topnav" aria-label="Primary navigation">${navHtml}</nav>
         <div class="topbar-actions">
-          <div id="view-mode-switch" class="segmented" role="group" aria-label="Simple or Detailed view mode">
-            <button type="button" class="segmented-btn ${viewMode === "simple" ? "active" : ""}" data-view-mode="simple" aria-pressed="${viewMode === "simple"}">Simple</button>
-            <button type="button" class="segmented-btn ${viewMode === "detailed" ? "active" : ""}" data-view-mode="detailed" aria-pressed="${viewMode === "detailed"}">Detailed</button>
-          </div>
           <button type="button" id="help-btn" class="icon-btn" aria-haspopup="dialog" aria-controls="help-modal">
             ${getIconSvg("help")}<span>Help</span>
           </button>
-          <div class="popover-wrap" id="colour-key-wrap">
-            <button type="button" id="colour-key-btn" class="icon-btn" aria-label="Colour key" title="Colour key" aria-expanded="false" aria-controls="colour-key-popover">
-              ${getIconSvg("palette")}<span class="colour-key-label">Colour key</span>
-            </button>
-            <div id="colour-key-popover" class="popover-panel hidden" style="width:340px;">
-              ${buildColourKeyPopoverHtml()}
-            </div>
-          </div>
-          <select id="role-switcher" aria-label="Viewing role" class="role-select ${role === "analyst" ? "is-analyst" : ""}">
-            <option value="planner" ${role === "planner" ? "selected" : ""}>Viewing as: Manager (can edit)</option>
-            <option value="analyst" ${role === "analyst" ? "selected" : ""}>Viewing as: Analyst (read-only)</option>
-          </select>
           <div class="popover-wrap" id="alerts-wrap">
             <button type="button" id="alerts-btn" class="icon-btn" aria-label="Busy evening alerts" aria-expanded="false" aria-controls="alerts-popover">
               ${getIconSvg("bell")}<span id="alerts-count" class="bell-count hidden">0</span>
@@ -663,6 +653,17 @@ function bindShellEvents(onRoleChange, onRefreshClick) {
   const helpCloseBtn = document.getElementById("help-modal-close");
   const helpTourBtn = document.getElementById("help-start-tour-btn");
   const viewSwitch = document.getElementById("view-mode-switch");
+  const modelPerfSubBtn = document.getElementById("subnav-model-perf-btn");
+
+  if (modelPerfSubBtn) {
+    modelPerfSubBtn.addEventListener("click", () => {
+      if (getCurrentPageFile() === "reports.html" && typeof window.toggleReportsModelPerformance === "function") {
+        window.toggleReportsModelPerformance();
+      } else {
+        window.location.href = "reports.html?showModelPerf=1";
+      }
+    });
+  }
 
   function closeAllPopovers() {
     [keyPop, alertsPop, profilePop].forEach((p) => p && p.classList.add("hidden"));
@@ -704,14 +705,16 @@ function bindShellEvents(onRoleChange, onRefreshClick) {
     });
   }
 
-  roleSelect.addEventListener("change", (e) => {
-    const newRole = e.target.value;
-    localStorage.setItem("peaksignal_role", newRole);
-    localStorage.setItem("peaksignal_user_id", newRole === "analyst" ? "2" : "1");
-    roleSelect.classList.toggle("is-analyst", newRole === "analyst");
-    applyRolePermissions();
-    if (typeof onRoleChange === "function") onRoleChange(newRole);
-  });
+  if (roleSelect) {
+    roleSelect.addEventListener("change", (e) => {
+      const newRole = e.target.value;
+      localStorage.setItem("peaksignal_role", newRole);
+      localStorage.setItem("peaksignal_user_id", newRole === "analyst" ? "2" : "1");
+      roleSelect.classList.toggle("is-analyst", newRole === "analyst");
+      applyRolePermissions();
+      if (typeof onRoleChange === "function") onRoleChange(newRole);
+    });
+  }
 
   [
     [keyBtn, keyPop],

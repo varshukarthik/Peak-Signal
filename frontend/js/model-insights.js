@@ -442,13 +442,7 @@ function renderModelInsightsPage() {
   const mainSection = simple
     ? `
       ${buildSimpleVerdictCardHtml(d)}
-      <details class="help-card" id="mi-technical-details" ${insightsState.detailsOpen ? "open" : ""}>
-        <summary>
-          <span>More details: Technical benchmarks &amp; error charts</span>
-          <span style="font-size:14px;font-weight:600;">Open / Close</span>
-        </summary>
-        ${technicalContentHtml}
-      </details>`
+      ${technicalContentHtml}`
     : technicalContentHtml;
 
   root.innerHTML = `
