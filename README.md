@@ -90,3 +90,21 @@ python -m http.server 5500
 | Exportable CSV & PDF Reports | `http://127.0.0.1:5500/reports.html` |
 | Prediction History Ledger | `http://127.0.0.1:5500/history.html` |
 | Architecture & Methodology | `http://127.0.0.1:5500/about.html` |
+
+---
+
+## Hardening Features & Database Migrations
+
+- **Idempotent Soft-Delete Migration:** On an existing MySQL database created before Phase 4, run:
+  ```powershell
+  cd Peak-Signal/backend-mysql
+  python migrations/001_soft_delete.py
+  ```
+  (Fresh installs running `schema.sql` already include `is_deleted`, `deleted_at`, and `delete_batch_id`.)
+- **Unified Capacity Thresholds:** `backend-mysql/db.py` defines `CAPACITY_WARN_PCT = 80.0`, `CAPACITY_LIMIT_PCT = 100.0`, and `classify_capacity()` (`< 80%` → `OK`, `80–100%` → `Getting close`, `> 100%` → `Over limit`), consumed across all API responses, UI pages, and CSV/print reports.
+- **24-Hour Portfolio Daily Curve:** `GET /api/portfolio/daily-curve` sums per-household 2013 `mean_kwh` across the active portfolio's members (`average historical profile across all days of 2013 (weekdays and weekends pooled)`), kept distinct from `/api/portfolio/capacity`'s 17:00–19:00 window average (`44.23 kW` for the default 60-home portfolio).
+- **Soft-Delete, Restore & 30-Day Purge:** Deleting predictions, bulk-cleared prediction batches (`delete_batch_id`), portfolios, or scenario runs marks rows `is_deleted = 1` with `deleted_at = UTC_TIMESTAMP()`. Planners can restore via Undo toasts, `GET /api/deleted` ("Recently deleted" panels), or `POST .../restore` endpoints. Permanently purge expired rows with:
+  ```powershell
+  cd Peak-Signal/backend-mysql
+  python purge_soft_deleted.py --days 30
+  ```

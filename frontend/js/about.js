@@ -139,7 +139,7 @@ function renderTechnicalDetailsHtml() {
           <div class="soft-tile">
             <span class="text-muted" style="font-size:13px;">Held-out test ${createGlossaryTip("held-out")}</span>
             <p class="font-display tabular-nums" style="font-size:22px;font-weight:800;margin-top:4px;color:var(--text);">Nov–Dec 2013</p>
-            <div class="text-muted" style="font-size:13px;margin-top:2px;">5.74% peak ${createGlossaryTip("WAPE", "WAPE")}</div>
+            <div class="text-muted" style="font-size:13px;margin-top:2px;">5.74% peak ${createGlossaryTip("WAPE", "WAPE")} (vs. 6.26% naive)</div>
           </div>
         </div>
         <p style="font-size:16px;line-height:1.65;color:var(--text);">
@@ -197,8 +197,8 @@ function renderTechnicalDetailsHtml() {
           </div>
           <div class="soft-tile">
             <div class="card-kicker">Database</div>
-            <strong style="font-size:14px;color:var(--text);">Normalized 3NF Relational Schema</strong>
-            <div class="text-muted" style="font-size:14px;margin-top:4px;line-height:1.5;">MySQL 8 / SQLite persistence with foreign keys, check constraints, and cascading deletes across portfolios and audit logs.</div>
+            <strong style="font-size:14px;color:var(--text);">MySQL 8 (3NF Normalized Schema)</strong>
+            <div class="text-muted" style="font-size:14px;margin-top:4px;line-height:1.5;">MySQL 8 persistence with foreign keys, unified 80/100 capacity thresholds, 24h portfolio daily curve, and 30-day soft-delete/restore.</div>
           </div>
         </div>`,
       })}

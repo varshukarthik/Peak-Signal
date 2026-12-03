@@ -435,7 +435,7 @@ function buildWapeCardHtml(kpis) {
         bodyHtml: `
           <div style="margin-bottom:10px;">
             <span class="kpi-value tabular-nums" style="font-size:32px;">5.74%</span>
-            <div style="font-size:14px;color:var(--text-2);margin-top:4px;">Lower error means closer evening group forecasts.</div>
+            <div style="font-size:14px;color:var(--text-2);margin-top:4px;">Lower error means closer evening group forecasts (vs. <strong>6.26%</strong> Last Week naive baseline).</div>
           </div>
           <div class="divider-list" style="font-size:14px;">
             <div style="display:flex;justify-content:space-between;padding:7px 0;"><span class="text-muted">Normal hourly average</span><strong class="tabular-nums" style="color:var(--baseline-text);">${Number(kpis.dataset_mean_kwh).toFixed(4)} kWh</strong></div>

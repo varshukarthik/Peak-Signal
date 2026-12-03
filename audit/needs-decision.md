@@ -6,7 +6,7 @@ Recorded per Rules & Section D during Phase 0. No backend, database, or model fi
 
 | Item | Spec Prompt State | Applied Fallback Behavior | Needed Decision |
 | :--- | :--- | :--- | :--- |
-| **Peak-period WAPE badge thresholds** | `good < [FILL IN]% ; watch [FILL IN]-[FILL IN]% ; poor > [FILL IN]%` | Render `5.74%` WAPE as a neutral primary number without a colored Good/Watch/Poor status pill until thresholds are chosen. | Confirm percentage thresholds for Good / Watch / Poor on Peak-Period WAPE. |
+| **Peak-period WAPE badge thresholds (PROPOSAL)** | `good < [FILL IN]% ; watch [FILL IN]-[FILL IN]% ; poor > [FILL IN]%` | Render `5.74%` WAPE (alongside `Last Week (Naive)` baseline `6.26%` peak WAPE) as a neutral primary number without a colored Good/Watch/Poor status pill until thresholds are approved. | **Proposed thresholds:** `Good <= 6.0%`, `Watch 6.0–8.0%`, `Poor > 8.0%` (justified against the `6.26%` naive lag-24/168 baseline and `7.00%` raw LightGBM). Confirm before enabling colored WAPE pills. |
 | **Forecast risk badge** | `[FILL IN, or reuse the existing app logic]` | Reused existing `classifyDemand(kwh, 0.65, 0.85)` thresholds (`Normal < 0.65 kWh`, `Elevated 0.65–0.85 kWh`, `Critical >= 0.85 kWh`), mapped to Clarity status tokens (`good` / `watch` / `poor`). | Confirm whether `0.65` / `0.85` kWh cutoffs remain the official lecturer thresholds. |
 
 ## 2. Observed Mismatches & Technical Questions (Do Not Alter Backend)

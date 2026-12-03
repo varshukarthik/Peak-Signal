@@ -80,3 +80,14 @@
    - **Validation & Calibration:** October 2013 (`133,759` rows) — selected LightGBM over Naive, 4-Week Average, Ridge, and Random Forest, and computed mean residuals per UK clock hour (`hour_correction`).
    - **Final Refit & Held-Out Test:** Refit on Jan – Oct, evaluated strictly out-of-sample on **Nov – Dec 2013** (`263,003` rows), lowering Peak WAPE from `7.00%` (raw) to **`5.74%`** (calibrated).
 4. **Inference (`best_model_pipeline.pkl` → `/predict`):** `main.py` loads the scikit-learn `ColumnTransformer` + `LightGBM` pipeline and `hour_correction` dictionary once at startup; `_predict_record()` outputs `max(raw_pred + hour_correction[hour], 0.0)`.
+
+---
+
+## 5. Unified Capacity Thresholds, 24h Daily Curve & Soft-Delete Lifecycle
+
+- **Single Source of Truth (`backend-mysql/db.py`):** `CAPACITY_WARN_PCT = 80.0`, `CAPACITY_LIMIT_PCT = 100.0`, and `classify_capacity(utilization_pct)` classify all portfolio, peak-load, scenario, and report responses into `OK` (`< 80%`), `Getting close` (`80%–100%` inclusive), or `Over limit` (`> 100%`).
+- **True 24h Portfolio Daily Curve (`GET /api/portfolio/daily-curve`):** Sums `household_hourly_profiles.mean_kwh` per clock hour (`0..23`) for the active portfolio's actual member households (`ROUND(SUM(mean_kwh), 3)`), returning `basis: "average historical profile across all days of 2013 (weekdays and weekends pooled)"`. The mean of hours `17..19` (`44.227 kW` → `44.23 kW` for the default 60-home portfolio) reconciles with `/api/portfolio/capacity`'s `17:00–19:00` average (`44.23 kW`), while the curve's peak hour (`18:00`, `45.79 kW`) is reported separately.
+- **Soft-Delete, Restore & 30-Day Purge:**
+  - `prediction_history`, `portfolios`, and `scenario_runs` use `is_deleted`, `deleted_at = UTC_TIMESTAMP()`, and `delete_batch_id` (on `prediction_history` for atomic bulk clear/restore).
+  - Run `python backend-mysql/migrations/001_soft_delete.py` (idempotent `information_schema` checks) to upgrade older schemas, and `python backend-mysql/purge_soft_deleted.py --days 30` (or `POST /api/admin/purge-deleted`) to purge expired rows.
+  - Deleting the last portfolio is permitted and returns `configured: false` across portfolio, capacity, insights, peak-contributors, reports, and daily-curve endpoints with no `"All Households"` fallback.
