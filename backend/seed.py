@@ -11,7 +11,6 @@ Usage:
 """
 
 import json
-import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
@@ -26,7 +25,9 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 
 CSV_CANDIDATES = [
     ROOT_DIR / "data" / "processed" / "hourly_2013_final.csv",
+    ROOT_DIR / "hourly_2013_final.csv",
     Path("data/processed/hourly_2013_final.csv"),
+    Path("hourly_2013_final.csv"),
 ]
 
 MODEL_CANDIDATES = [
@@ -251,40 +252,8 @@ def seed_default_portfolio(household_ids: List[str]) -> None:
         print(f"[seed] Created default portfolio with {len(initial_ids)} households.")
 
 
-def seed_from_sqlite() -> List[str]:
-    """Fallback seeder: migrate precomputed tables from Peak-Signal/peaksignal.db when CSV is absent."""
-    sqlite_path = ROOT_DIR / "peaksignal.db"
-    if not sqlite_path.exists():
-        raise FileNotFoundError(f"Neither hourly_2013_final.csv nor {sqlite_path} was found.")
-
-    print(f"[seed] hourly_2013_final.csv not found; falling back to precomputed tables in {sqlite_path.name}.")
-    sconn = sqlite3.connect(sqlite_path)
-    sconn.row_factory = sqlite3.Row
-    try:
-        hh_rows = [(str(r["household_id"]), str(r["acorn_group"] or "Unknown"), int(r["is_tou"] or 0)) for r in sconn.execute("SELECT household_id, acorn_group, is_tou FROM household_ids ORDER BY household_id")]
-        _batch_execute("INSERT INTO households (household_id, acorn_group, is_tou) VALUES (%s, %s, %s) ON DUPLICATE KEY UPDATE acorn_group=VALUES(acorn_group), is_tou=VALUES(is_tou)", hh_rows)
-
-        prof_rows = [(str(r["household_id"]), int(r["hour"]), round(float(r["mean_kwh"]), 4), round(float(r["max_kwh"]), 4)) for r in sconn.execute("SELECT household_id, hour, mean_kwh, max_kwh FROM household_hourly_profile")]
-        _batch_execute("INSERT INTO household_hourly_profiles (household_id, hour, mean_kwh, max_kwh) VALUES (%s, %s, %s, %s) ON DUPLICATE KEY UPDATE mean_kwh=VALUES(mean_kwh), max_kwh=VALUES(max_kwh)", prof_rows)
-
-        stats_rows = [(str(r["household_id"]), round(float(r["overall_mean_kwh"]), 4), round(float(r["peak_hour_mean_kwh"]), 4), round(float(r["max_kwh"]), 4)) for r in sconn.execute("SELECT household_id, overall_mean_kwh, peak_hour_mean_kwh, max_kwh FROM household_peak_stats")]
-        _batch_execute("INSERT INTO household_peak_stats (household_id, overall_mean_kwh, peak_hour_mean_kwh, max_kwh) VALUES (%s, %s, %s, %s) ON DUPLICATE KEY UPDATE overall_mean_kwh=VALUES(overall_mean_kwh), peak_hour_mean_kwh=VALUES(peak_hour_mean_kwh), max_kwh=VALUES(max_kwh)", stats_rows)
-
-        exp_rows = [(str(r["date"]), str(r["month"]), int(r["dayofweek"]), int(r["hour"]), int(r["is_weekend"]), int(r["is_peak"]), int(r["is_tou"]), str(r["acorn_group"]), round(float(r["sum_kwh"]), 4), round(float(r["max_kwh"]), 4), int(r["row_count"])) for r in sconn.execute("SELECT date, month, dayofweek, hour, is_weekend, is_peak, is_tou, acorn_group, sum_kwh, max_kwh, row_count FROM explorer_agg")]
-        db.execute_write("DELETE FROM explorer_daily_hourly_agg")
-        _batch_execute("INSERT INTO explorer_daily_hourly_agg (obs_date, month_label, dayofweek, hour, is_weekend, is_peak, is_tou, acorn_group, sum_kwh, max_kwh, row_count) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", exp_rows)
-
-        for r in sconn.execute("SELECT cache_key, payload_json FROM analytics_cache"):
-            _write_snapshot(str(r["cache_key"]), json.loads(r["payload_json"]))
-
-        print(f"[seed] Migrated {len(hh_rows)} households, {len(prof_rows)} profiles, {len(stats_rows)} stats, {len(exp_rows)} explorer rows from peaksignal.db.")
-        return [row[0] for row in hh_rows]
-    finally:
-        sconn.close()
-
-
 def main() -> None:
-    """Run the full MySQL seed pipeline (CSV primary, peaksignal.db fallback)."""
+    """Run the full MySQL 8 seed pipeline from hourly_2013_final.csv."""
     seed_users()
     try:
         df = load_dataset()
@@ -294,16 +263,13 @@ def main() -> None:
         bundle = joblib.load(model_path)
         sample_house, test_df = _score_test_window(df, bundle["pipeline"], bundle.get("hour_correction", {}))
         seed_snapshots(df, sample_house, test_df, bundle["pipeline"], bundle.get("hour_correction", {}))
-    except FileNotFoundError:
-        try:
-            household_ids = seed_from_sqlite()
-        except FileNotFoundError as exc:
-            print(
-                f"[seed] ERROR: {exc}\n"
-                "[seed] Place hourly_2013_final.csv at Peak-Signal/data/processed/hourly_2013_final.csv "
-                "or ensure Peak-Signal/peaksignal.db exists, then re-run python seed.py."
-            )
-            raise SystemExit(1)
+    except FileNotFoundError as exc:
+        print(
+            f"[seed] ERROR: {exc}\n"
+            "[seed] Place hourly_2013_final.csv at Peak-Signal/hourly_2013_final.csv "
+            "or Peak-Signal/data/processed/hourly_2013_final.csv, then re-run python seed.py."
+        )
+        raise SystemExit(1)
 
     seed_default_portfolio(household_ids)
     print("[seed] Complete.")

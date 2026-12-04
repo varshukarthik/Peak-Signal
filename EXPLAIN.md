@@ -7,7 +7,7 @@
 ### Backend (`Peak-Signal/backend/`)
 - **`schema.sql`**: Defines the normalized MySQL 8.0.16+ database (`peaksignal`) across 13 tables with `CHECK` constraints, `UNIQUE` keys, `FOREIGN KEY` relationships, `ON DELETE CASCADE/RESTRICT/SET NULL` rules, and default `planner`/`analyst` users.
 - **`db.py`**: Manages the `mysql-connector-python` connection pool and provides short, parameterized (`%s` only) SQL functions for user role checks, normalized prediction CRUD, portfolio capacity analytics, explorer/peak-load queries, and scenario persistence.
-- **`seed.py`**: One-time ETL script that loads `data/processed/hourly_2013_final.csv` (or falls back to `peaksignal.db` when CSV is absent), populates households, profiles, peak stats, explorer slices, analytics snapshots, and creates a default 60-home portfolio.
+- **`seed.py`**: One-time ETL script that loads `hourly_2013_final.csv` (`Peak-Signal/hourly_2013_final.csv` or `data/processed/hourly_2013_final.csv`), populates households, profiles, peak stats, explorer slices, analytics snapshots, and creates a default 60-home portfolio in MySQL 8.
 - **`main.py`**: FastAPI service loading `best_model_pipeline.pkl` once at startup, configuring CORS for port `5500`, enforcing `planner` vs `analyst` (`403`) authorization, validating inputs with Pydantic (including max `168` records in `/predict/batch`), and serving all 29 endpoints.
 - **`test_api.py`**: Automated HTTP verification script testing read endpoints, `422` validation errors, full Planner CRUD, and Analyst `403` write rejections across every write endpoint.
 - **`.env.example` / `requirements.txt`**: Template for MySQL credentials (`MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE`) and pinned Python runtime dependencies.

@@ -1,0 +1,16 @@
+# Task: Migrate Exclusively to MySQL 8 and Remove All SQLite Code
+- **Date:** 2026-12-04 21:26 IST
+- **Request:** Make sure PeakSignal uses MySQL everywhere, remove all SQLite functions/fallbacks, prevent data/credential/connection leaks, and preserve full behavioral parity.
+- **Status:** Partial (all code, config, dependency, and doc changes completed and verified statically; live MySQL integration tests pending `backend/.env` credentials)
+- **Files Changed:**
+  - `backend/seed.py` — removed `import sqlite3`, `seed_from_sqlite()`, and `peaksignal.db` fallback; added root `hourly_2013_final.csv` to `CSV_CANDIDATES`.
+  - `main.py`, `backend_analytics.py`, `peaksignal.db` — deleted legacy root SQLite stack.
+  - `frontend/js/common.js` — replaced `"Online (SQLite)"` fallback label with `"API Online (DB Offline)"` when `database_connected` is false.
+  - `render.yaml`, `requirements.txt`, `backend/main.py` — updated Render build/start to `backend/`, added `mysql-connector-python>=8.3.0` to root `requirements.txt`, and added `ALLOWED_ORIGINS` CORS env support in `backend/main.py`.
+  - `.gitignore` — added root `hourly_2013_final.csv` ignore rule.
+  - `README.md`, `EXPLAIN.md` — removed legacy SQLite notices and `peaksignal.db` fallback instructions.
+- **Verification:**
+  - `pip install -r backend/requirements.txt` — installed `mysql-connector-python-26.10.0`.
+  - `backend/db.py` audit — all 8 `get_connection()` calls properly wrapped in `try...finally` with `conn.close()`.
+  - `python -m compileall -q backend`, `node --check frontend/js/common.js`, `import db` threshold assertion, `git check-ignore -v hourly_2013_final.csv backend/.env`, and active-repo SQLite scan (`0` hits) — see terminal output.
+- **Notes / Follow-ups:** Once `backend/.env` is populated with the remote MySQL 8 host/credentials, run `backend/schema.sql`, `python backend/seed.py`, `backend/test_*.py`, and API parity diff vs `audit/before-api-snapshot.json`.

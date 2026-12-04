@@ -10,6 +10,7 @@ Run server:
     uvicorn main:app --host 127.0.0.1 --port 8000
 """
 
+import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -53,9 +54,13 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
+_raw_origins = os.getenv("ALLOWED_ORIGINS", "")
+_extra_origins = [o.strip() for o in _raw_origins.split(",") if o.strip()]
+_cors_origins = ["http://127.0.0.1:5500", "http://localhost:5500", *_extra_origins]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://127.0.0.1:5500", "http://localhost:5500"],
+    allow_origins=_cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

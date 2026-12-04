@@ -817,8 +817,8 @@ async function refreshShellTelemetry() {
       getPeakLoadAnalytics({ elevated_threshold: 0.65, critical_threshold: 0.85 }).catch(() => null),
     ]);
     if (statusEl) {
-      const ok = Boolean(health.database_connected || (health.status === "healthy" && health.model_loaded));
-      statusEl.textContent = health.database_connected ? "Online (MySQL)" : ok ? "Online (SQLite)" : "Degraded";
+      const ok = Boolean(health.database_connected);
+      statusEl.textContent = ok ? "Online (MySQL)" : health.status === "healthy" ? "API Online (DB Offline)" : "Degraded";
       statusEl.className = ok ? "text-green" : "text-red";
     }
     if (modelEl && info && info.model_name) modelEl.textContent = `Calibrated ${info.model_name}`;
