@@ -21,14 +21,15 @@ const WAPE_BADGE_THRESHOLDS = Object.freeze({
 });
 
 const TOP_TABS = [
-  { id: "overview", label: "Home", detailedName: "Overview", href: "index.html", pages: ["index.html"] },
-  { id: "portfolio", label: "My Homes", detailedName: "Portfolio", href: "portfolio.html", pages: ["portfolio.html"] },
-  { id: "forecast", label: "Predict Demand", detailedName: "Forecast", href: "forecast.html", pages: ["forecast.html"] },
-  { id: "simulator", label: "What If?", detailedName: "Simulator", href: "simulator.html", pages: ["simulator.html"] },
+  { id: "overview", label: "Home", detailedName: "Overview", icon: "home", href: "index.html", pages: ["index.html"] },
+  { id: "portfolio", label: "My Homes", detailedName: "Portfolio", icon: "home", href: "portfolio.html", pages: ["portfolio.html"] },
+  { id: "forecast", label: "Predict Demand", detailedName: "Forecast", icon: "chart", href: "forecast.html", pages: ["forecast.html"] },
+  { id: "simulator", label: "What If?", detailedName: "Simulator", icon: "sparkles", href: "simulator.html", pages: ["simulator.html"] },
   {
     id: "analysis",
     label: "Past Usage",
     detailedName: "Analysis",
+    icon: "history",
     href: "explorer.html",
     pages: ["explorer.html", "peak-load.html", "model-insights.html"],
     subTabs: [
@@ -41,6 +42,7 @@ const TOP_TABS = [
     id: "reports",
     label: "Reports",
     detailedName: "Reports",
+    icon: "file",
     href: "reports.html",
     pages: ["reports.html", "history.html", "about.html"],
     subTabs: [
@@ -226,7 +228,12 @@ const SVG_ICONS = {
   check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>',
   calendar: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>',
   history: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>',
-  file: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>',
+  file: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>',
+  sparkles: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>',
+  layers: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>',
+  target: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>',
+  grid: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>',
+  lightbulb: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>',
   info: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>',
 };
 
@@ -528,10 +535,12 @@ function initAppShell(onRoleChange, onRefreshClick) {
   document.documentElement.setAttribute("data-view-mode", viewMode);
 
   const role = localStorage.getItem("peaksignal_role") || "planner";
+  const isHomePage = pageFile === "index.html";
   const navHtml = TOP_TABS.map((t) => {
     const cls = t.id === activeTab.id ? "nav-link active" : "nav-link";
     const tipTitle = viewMode === "detailed" ? t.detailedName : t.label;
-    return `<a class="${cls}" href="${t.href}" title="${escapeHtml(tipTitle)}">${escapeHtml(t.label)}</a>`;
+    const iconHtml = t.icon ? `<span class="nav-link-icon">${getIconSvg(t.icon)}</span>` : "";
+    return `<a class="${cls}" href="${t.href}" title="${escapeHtml(tipTitle)}">${iconHtml}<span>${escapeHtml(t.label)}</span></a>`;
   }).join("");
 
   const subItemsHtml = activeTab.subTabs
@@ -557,9 +566,9 @@ function initAppShell(onRoleChange, onRefreshClick) {
       ? `<span class="text-muted" style="font-size:14px;">Detailed label: ${escapeHtml(activeTab.detailedName)}</span>`
       : "";
 
-  shell.innerHTML = `
-    <a href="#page-root" class="skip-link">Skip to main content</a>
-    <div class="ambient-wave no-print" aria-hidden="true">
+  const ambientWaveHtml = isHomePage
+    ? ""
+    : `<div class="ambient-wave no-print" aria-hidden="true">
       <svg viewBox="0 0 1440 440" fill="none" preserveAspectRatio="none">
         <defs>
           <linearGradient id="clarityWaveGrad" x1="1120" y1="0" x2="1120" y2="410" gradientUnits="userSpaceOnUse">
@@ -571,7 +580,20 @@ function initAppShell(onRoleChange, onRefreshClick) {
         <path d="M640 310 C850 310 960 90 1140 52 C1285 22 1375 95 1440 48 V440 H640 Z" fill="url(#clarityWaveGrad)"/>
         <path d="M640 310 C850 310 960 90 1140 52 C1285 22 1375 95 1440 48" fill="none" style="stroke:var(--load-low);stroke-opacity:0.55;" stroke-width="1.5"/>
       </svg>
-    </div>
+    </div>`;
+
+  const demoBannerHtml = isHomePage
+    ? ""
+    : `<div class="demo-banner-wrap no-print" id="demo-data-banner">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+        <span class="demo-banner">${getIconSvg("calendar")} <span>Demo data: December 2013 test period (historical trial)</span></span>
+        ${detailedSubBanner}
+      </div>
+    </div>`;
+
+  shell.innerHTML = `
+    <a href="#page-root" class="skip-link">Skip to main content</a>
+    ${ambientWaveHtml}
     <div class="topbar-wrap no-print">
       <header class="topbar">
         <a class="brand-link" href="index.html" aria-label="PeakSignal Home">
@@ -612,12 +634,7 @@ function initAppShell(onRoleChange, onRefreshClick) {
         </div>
       </header>
     </div>
-    <div class="demo-banner-wrap no-print" id="demo-data-banner">
-      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
-        <span class="demo-banner">${getIconSvg("calendar")} <span>Demo data: December 2013 test period (historical trial)</span></span>
-        ${detailedSubBanner}
-      </div>
-    </div>
+    ${demoBannerHtml}
     ${subHtml}
     <div class="subnav-wrap no-print ${role === "analyst" ? "" : "hidden"}" id="analyst-readonly-banner">
       <div class="alert-banner alert-warn">
