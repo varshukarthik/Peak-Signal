@@ -189,6 +189,13 @@ async function getAllPortfolios() {
   return apiRequest("/api/portfolios");
 }
 
+async function createHousehold(payload) {
+  return apiRequest("/api/portfolio/households", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 async function activatePortfolio(id) {
   return apiRequest(`/api/portfolios/${id}/activate`, { method: "POST" });
 }

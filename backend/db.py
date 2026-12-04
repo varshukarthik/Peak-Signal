@@ -547,9 +547,121 @@ def get_all_household_ids() -> List[str]:
 
 
 def get_available_households_metadata() -> List[Dict[str, Any]]:
-    """Return all households with ACORN segment and ToU tariff flag."""
-    rows = fetch_all("SELECT household_id, acorn_group, is_tou FROM households ORDER BY household_id")
-    return [{"household_id": str(r["household_id"]), "acorn_group": str(r["acorn_group"]), "is_tou": int(r["is_tou"])} for r in rows]
+    """Return all households with ACORN segment, ToU tariff flag, and summary load stats."""
+    rows = fetch_all(
+        """
+        SELECT
+            h.household_id,
+            h.acorn_group,
+            h.is_tou,
+            p.overall_mean_kwh,
+            p.peak_hour_mean_kwh,
+            p.max_kwh
+        FROM households h
+        LEFT JOIN household_peak_stats p ON h.household_id = p.household_id
+        ORDER BY h.household_id
+        """
+    )
+    return [
+        {
+            "household_id": str(r["household_id"]),
+            "acorn_group": str(r["acorn_group"]),
+            "is_tou": int(r["is_tou"]),
+            "overall_mean_kwh": round(_to_float(r["overall_mean_kwh"]), 3) if r["overall_mean_kwh"] is not None else None,
+            "peak_hour_mean_kwh": round(_to_float(r["peak_hour_mean_kwh"]), 3) if r["peak_hour_mean_kwh"] is not None else None,
+            "max_kwh": round(_to_float(r["max_kwh"]), 3) if r["max_kwh"] is not None else None,
+        }
+        for r in rows
+    ]
+
+
+def create_household(
+    household_id: str,
+    acorn_group: str,
+    is_tou: int,
+    overall_mean_kwh: float = 0.45,
+    peak_hour_mean_kwh: float = 0.75,
+    max_kwh: float = 2.5,
+    add_to_active_portfolio: bool = True,
+) -> Dict[str, Any]:
+    """Register a new community household, seed its stats & 24h profile, and optionally add to active portfolio."""
+    hid = household_id.strip().upper()
+    existing = fetch_one("SELECT household_id FROM households WHERE household_id = %s", (hid,))
+    if existing:
+        raise ValueError(f"Household '{hid}' already exists in the community.")
+
+    # Standard residential diurnal weights (hours 0..23) peaking at 17:00-19:00
+    diurnal_weights = [
+        0.55, 0.48, 0.44, 0.42, 0.45, 0.56,
+        0.78, 0.98, 0.96, 0.85, 0.78, 0.76,
+        0.78, 0.77, 0.80, 0.88, 1.05, 1.32,
+        1.42, 1.35, 1.18, 1.02, 0.84, 0.68,
+    ]
+    avg_w = sum(diurnal_weights) / 24.0
+    peak_w = (diurnal_weights[17] + diurnal_weights[18] + diurnal_weights[19]) / 3.0
+
+    conn = get_connection()
+    added_to_portfolio_id = None
+    try:
+        cur = conn.cursor(dictionary=True)
+        cur.execute(
+            "INSERT INTO households (household_id, acorn_group, is_tou) VALUES (%s, %s, %s)",
+            (hid, acorn_group.strip(), int(is_tou)),
+        )
+        cur.execute(
+            """
+            INSERT INTO household_peak_stats (household_id, overall_mean_kwh, peak_hour_mean_kwh, max_kwh)
+            VALUES (%s, %s, %s, %s)
+            """,
+            (hid, round(float(overall_mean_kwh), 4), round(float(peak_hour_mean_kwh), 4), round(float(max_kwh), 4)),
+        )
+
+        profile_rows = []
+        for h in range(24):
+            if 17 <= h <= 19:
+                mean_h = float(peak_hour_mean_kwh) * (diurnal_weights[h] / peak_w)
+            else:
+                mean_h = float(overall_mean_kwh) * (diurnal_weights[h] / avg_w)
+            mean_h = max(0.0, round(mean_h, 4))
+            max_h = max(mean_h, round(float(max_kwh) * (diurnal_weights[h] / max(diurnal_weights)), 4))
+            profile_rows.append((hid, h, mean_h, max_h))
+
+        cur.executemany(
+            """
+            INSERT INTO household_hourly_profiles (household_id, hour, mean_kwh, max_kwh)
+            VALUES (%s, %s, %s, %s)
+            """,
+            profile_rows,
+        )
+
+        if add_to_active_portfolio:
+            cur.execute("SELECT id FROM portfolios WHERE is_active = 1 AND is_deleted = 0 ORDER BY id DESC LIMIT 1")
+            active_row = cur.fetchone()
+            if active_row:
+                pid = int(active_row["id"])
+                cur.execute(
+                    "INSERT IGNORE INTO portfolio_households (portfolio_id, household_id) VALUES (%s, %s)",
+                    (pid, hid),
+                )
+                added_to_portfolio_id = pid
+
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+
+    return {
+        "household_id": hid,
+        "acorn_group": acorn_group.strip(),
+        "is_tou": int(is_tou),
+        "overall_mean_kwh": round(float(overall_mean_kwh), 3),
+        "peak_hour_mean_kwh": round(float(peak_hour_mean_kwh), 3),
+        "max_kwh": round(float(max_kwh), 3),
+        "added_to_portfolio_id": added_to_portfolio_id,
+    }
 
 
 def get_total_household_count() -> int:

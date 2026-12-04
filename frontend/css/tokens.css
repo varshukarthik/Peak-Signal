@@ -43,6 +43,14 @@
   --poor-tint: #FCE8E6;
   --poor-text: #8E1B12;
 
+  /* Home & Multi-page Accent Tokens */
+  --blue: #1D6FE8;
+  --blue-tint: #EDF5FD;
+  --blue-border: #C3DCF7;
+  --purple: #7C3AED;
+  --purple-tint: #F5F3FF;
+  --purple-border: #DDD6FE;
+
   /* Load-Intensity Scale (heatmaps, demand-by-hour, intensity bars) */
   --load-offpeak: #BFD9E6;
   --load-low: #7FB3CC;

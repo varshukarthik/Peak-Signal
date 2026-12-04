@@ -582,14 +582,14 @@ function initAppShell(onRoleChange, onRefreshClick) {
       </svg>
     </div>`;
 
-  const demoBannerHtml = isHomePage
-    ? ""
-    : `<div class="demo-banner-wrap no-print" id="demo-data-banner">
-      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
-        <span class="demo-banner">${getIconSvg("calendar")} <span>Demo data: December 2013 test period (historical trial)</span></span>
-        ${detailedSubBanner}
-      </div>
-    </div>`;
+  const demoBannerHtml =
+    !isHomePage && detailedSubBanner
+      ? `<div class="demo-banner-wrap no-print" id="demo-data-banner">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;">
+            ${detailedSubBanner}
+          </div>
+        </div>`
+      : "";
 
   shell.innerHTML = `
     <a href="#page-root" class="skip-link">Skip to main content</a>

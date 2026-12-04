@@ -28,6 +28,8 @@ const portfolioState = {
   statusMsg: null,
   errorMsg: null,
   deletedPortfolios: [],
+  showAddHome: false,
+  addHomeError: null,
 };
 
 async function loadPortfolioPage(opts = {}) {
@@ -122,11 +124,11 @@ function renderPortfolioPage() {
     <div class="page-stack">
       ${buildPageHeaderHtml({ pageFile: "portfolio.html", actionHtml: headerActions })}
       ${heroSectionHtml}
+      ${monitoredGridHtml}
       ${buildSavedGroupsCardHtml()}
       ${buildRecentlyDeletedPortfoliosHtml()}
       ${buildBuilderPanelHtml()}
       ${buildPeakContributorsSectionHtml(contributors)}
-      ${monitoredGridHtml}
       ${buildPageHelpDetailsHtml("portfolio.html")}
       ${createProvenanceFooterHtml({
         dataset: `UKPN / UCI London Smart Meter Trial (${insights.total_available} households, 1,576,800 hourly readings)`,
@@ -763,6 +765,73 @@ function getHouseholdDetailsMap() {
   return map;
 }
 
+function suggestNextHouseholdId() {
+  const existing = new Set((portfolioState.availableHouseholds || []).map((h) => String(h.household_id).toUpperCase()));
+  let num = 9001;
+  while (existing.has(`MAC00${num}`)) num += 1;
+  return `MAC00${num}`;
+}
+
+function buildAddHomePanelHtml() {
+  if (!portfolioState.showAddHome) return "";
+  const simple = isSimpleMode();
+  const errHtml = portfolioState.addHomeError
+    ? `<div class="alert-banner alert-err" role="alert" style="margin-bottom:10px;">${getIconSvg("alert")}<span>${escapeHtml(portfolioState.addHomeError)}</span></div>`
+    : "";
+
+  return `
+    <div id="add-home-panel" class="form-group" style="margin-bottom:14px;">
+      <div class="form-group-title">${simple ? "Add a new home to your community" : "Register new household smart meter"}</div>
+      ${errHtml}
+      <div class="grid-3" style="gap:10px;margin-bottom:10px;">
+        <div>
+          <label class="field-label" for="new-home-id-input">${simple ? "Meter ID" : "Household ID (MAC)"}</label>
+          <input id="new-home-id-input" class="input-control mono-id" value="${escapeHtml(suggestNextHouseholdId())}" placeholder="e.g. MAC009001" />
+        </div>
+        <div>
+          <label class="field-label" for="new-home-acorn-select">${simple ? "Household type" : "ACORN group"}</label>
+          <select id="new-home-acorn-select" class="select-control">
+            <option value="Comfortable" selected>Comfortable</option>
+            <option value="Affluent">Affluent</option>
+            <option value="Adversity">Adversity</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="new-home-tariff-select">${simple ? "Price plan" : "Tariff contract"}</label>
+          <select id="new-home-tariff-select" class="select-control">
+            <option value="0" selected>${simple ? "Fixed flat price" : "Standard Flat"}</option>
+            <option value="1">${simple ? "Time-based price" : "Dynamic ToU"}</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid-3" style="gap:10px;margin-bottom:12px;">
+        <div>
+          <label class="field-label" for="new-home-peak-input">${simple ? "Evening peak (5-7 pm kW)" : "Peak mean 17-19h (kW)"}</label>
+          <input id="new-home-peak-input" type="number" step="0.05" min="0" class="input-control tabular-nums" value="0.75" />
+        </div>
+        <div>
+          <label class="field-label" for="new-home-avg-input">${simple ? "24-hour avg (kW)" : "24h mean (kW)"}</label>
+          <input id="new-home-avg-input" type="number" step="0.05" min="0" class="input-control tabular-nums" value="0.45" />
+        </div>
+        <div>
+          <label class="field-label" for="new-home-max-input">${simple ? "Highest reading (kW)" : "Max observed (kW)"}</label>
+          <input id="new-home-max-input" type="number" step="0.1" min="0" class="input-control tabular-nums" value="2.50" />
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+        <label style="display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--text);cursor:pointer;">
+          <input id="new-home-add-active-cb" type="checkbox" checked style="width:18px;height:18px;" />
+          <span>${simple ? "Also add to current active group" : "Add immediately to active portfolio"}</span>
+        </label>
+        <div style="display:flex;gap:8px;">
+          <button type="button" id="cancel-add-home-btn" class="btn btn-secondary">Cancel</button>
+          <button type="button" id="submit-add-home-btn" class="btn btn-primary" data-write-action>${simple ? "Add home to community" : "Register household"}</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function buildMonitoredGridHtml(hhList) {
   const simple = isSimpleMode();
   const detailsMap = getHouseholdDetailsMap();
@@ -782,7 +851,7 @@ function buildMonitoredGridHtml(hhList) {
     })
     .join("");
 
-  const bodyHtml = pills
+  const gridHtml = pills
     ? `<div id="monitored-meter-grid" class="meter-grid">${pills}</div>`
     : createEmptyStateHtml({
         title: simple ? "No homes in group yet" : "No households monitored",
@@ -791,13 +860,16 @@ function buildMonitoredGridHtml(hhList) {
           : "Select households in the configuration table above and save the portfolio to monitor coincident demand.",
       });
 
+  const actionHtml = `<button type="button" id="toggle-add-home-btn" class="btn btn-tint" data-write-action>${portfolioState.showAddHome ? "Close form" : "+ Add new home"}</button>`;
+
   return createCardHtml({
     title: simple ? `Active Meter IDs (${hhList.length})` : `Active monitored household IDs (${hhList.length})`,
     subtitle: simple
       ? "These homes add up to make your group's evening peak. Hover any Meter ID for details."
       : "Simultaneous measurements from these meters drive portfolio coincident peak and capacity headroom. Hover any ID for telemetry.",
     icon: "home",
-    bodyHtml,
+    actionHtml,
+    bodyHtml: `${buildAddHomePanelHtml()}${gridHtml}`,
   });
 }
 
@@ -1120,6 +1192,76 @@ function bindPortfolioEvents() {
 
   attachMeterHover(document.getElementById("monitored-meter-grid"));
   attachMeterHover(document.getElementById("hh-selector-tbody"));
+
+  const toggleAddHomeBtn = document.getElementById("toggle-add-home-btn");
+  if (toggleAddHomeBtn) {
+    toggleAddHomeBtn.addEventListener("click", () => {
+      portfolioState.showAddHome = !portfolioState.showAddHome;
+      portfolioState.addHomeError = null;
+      renderPortfolioPage();
+      if (portfolioState.showAddHome) {
+        document.getElementById("new-home-id-input")?.focus();
+      }
+    });
+  }
+
+  const cancelAddHomeBtn = document.getElementById("cancel-add-home-btn");
+  if (cancelAddHomeBtn) {
+    cancelAddHomeBtn.addEventListener("click", () => {
+      portfolioState.showAddHome = false;
+      portfolioState.addHomeError = null;
+      renderPortfolioPage();
+    });
+  }
+
+  const submitAddHomeBtn = document.getElementById("submit-add-home-btn");
+  if (submitAddHomeBtn) {
+    submitAddHomeBtn.addEventListener("click", handleAddNewHome);
+  }
+}
+
+async function handleAddNewHome() {
+  const idRaw = (document.getElementById("new-home-id-input")?.value || "").trim().toUpperCase();
+  const acorn = document.getElementById("new-home-acorn-select")?.value || "Comfortable";
+  const isTou = Number(document.getElementById("new-home-tariff-select")?.value || 0);
+  const peakKw = Number(document.getElementById("new-home-peak-input")?.value);
+  const avgKw = Number(document.getElementById("new-home-avg-input")?.value);
+  const maxKw = Number(document.getElementById("new-home-max-input")?.value);
+  const addToActive = Boolean(document.getElementById("new-home-add-active-cb")?.checked);
+
+  if (!idRaw || idRaw.length < 3) {
+    portfolioState.addHomeError = "Please enter a Meter ID (at least 3 characters, e.g. MAC009001).";
+    renderPortfolioPage();
+    return;
+  }
+  if (!Number.isFinite(peakKw) || peakKw < 0 || !Number.isFinite(avgKw) || avgKw < 0 || !Number.isFinite(maxKw) || maxKw < 0) {
+    portfolioState.addHomeError = "Please enter valid non-negative kilowatt (kW) numbers.";
+    renderPortfolioPage();
+    return;
+  }
+
+  try {
+    await createHousehold({
+      household_id: idRaw,
+      acorn_group: acorn,
+      is_tou: isTou,
+      overall_mean_kwh: avgKw,
+      peak_hour_mean_kwh: peakKw,
+      max_kwh: Math.max(maxKw, peakKw, avgKw),
+      add_to_active_portfolio: addToActive,
+    });
+    portfolioState.showAddHome = false;
+    portfolioState.addHomeError = null;
+    await loadPortfolioPage();
+    showActionConfirmation({
+      message: addToActive
+        ? `Added "${idRaw}" to the community and your active group.`
+        : `Added "${idRaw}" to the community.`,
+    });
+  } catch (err) {
+    portfolioState.addHomeError = formatFriendlyError(err);
+    renderPortfolioPage();
+  }
 }
 
 async function handleOpenGroupById(id) {

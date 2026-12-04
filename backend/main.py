@@ -506,10 +506,44 @@ def restore_portfolio_endpoint(
     return {"status": "restored", "portfolio": restored}
 
 
+class HouseholdCreateRequest(BaseModel):
+    household_id: str = Field(..., min_length=3, max_length=32, description="Unique Meter ID (e.g. MAC009901)")
+    acorn_group: str = Field(default="Comfortable", min_length=2, max_length=32)
+    is_tou: int = Field(default=0, ge=0, le=1)
+    overall_mean_kwh: float = Field(default=0.45, ge=0.0, le=50.0)
+    peak_hour_mean_kwh: float = Field(default=0.75, ge=0.0, le=50.0)
+    max_kwh: float = Field(default=2.5, ge=0.0, le=100.0)
+    add_to_active_portfolio: bool = Field(default=True)
+
+
 @app.get("/api/portfolio/available-households")
 def list_available_households() -> List[Dict[str, Any]]:
-    """List all 180 dataset households with ACORN and tariff flags."""
+    """List all community households with ACORN, tariff flags, and summary load stats."""
     return db.get_available_households_metadata()
+
+
+@app.post("/api/portfolio/households", status_code=201)
+def create_household_endpoint(
+    body: HouseholdCreateRequest,
+    _user_id: int = Depends(require_planner),
+) -> Dict[str, Any]:
+    """Add a new house/smart meter to the community (planner only)."""
+    hid = body.household_id.strip().upper()
+    if not hid.replace("_", "").replace("-", "").isalnum():
+        raise HTTPException(status_code=422, detail="Meter ID must contain only letters, numbers, '-' or '_'.")
+    try:
+        created = db.create_household(
+            household_id=hid,
+            acorn_group=body.acorn_group,
+            is_tou=body.is_tou,
+            overall_mean_kwh=body.overall_mean_kwh,
+            peak_hour_mean_kwh=body.peak_hour_mean_kwh,
+            max_kwh=max(body.max_kwh, body.peak_hour_mean_kwh, body.overall_mean_kwh),
+            add_to_active_portfolio=body.add_to_active_portfolio,
+        )
+        return {"status": "created", "total_available": db.get_total_household_count(), **created}
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
 
 
 @app.post("/api/portfolio", status_code=201)
