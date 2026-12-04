@@ -7,8 +7,12 @@ normalized CRUD operations, and analytical queries using mysql-connector-python.
 No ORM is used so every SQL query is explicit and easy to inspect.
 """
 
+import copy
+import functools
 import json
 import os
+import threading
+import time
 import uuid
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -56,6 +60,33 @@ def _load_env_file() -> None:
 
 _load_env_file()
 _POOL: Optional[pooling.MySQLConnectionPool] = None
+_CACHE_LOCK = threading.RLock()
+_READ_CACHE: Dict[Tuple[Any, ...], Tuple[float, Any]] = {}
+
+
+def invalidate_read_cache() -> None:
+    """Clear all cached read results immediately after any database mutation."""
+    with _CACHE_LOCK:
+        _READ_CACHE.clear()
+
+
+def cached_read(ttl_sec: int = 300):
+    """Thread-safe TTL cache for read-only DB queries, invalidated on every write."""
+    def decorator(func):
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            key = (func.__name__, args, tuple(sorted(kwargs.items())))
+            now = time.monotonic()
+            with _CACHE_LOCK:
+                entry = _READ_CACHE.get(key)
+                if entry is not None and now < entry[0]:
+                    return copy.deepcopy(entry[1])
+            result = func(*args, **kwargs)
+            with _CACHE_LOCK:
+                _READ_CACHE[key] = (time.monotonic() + ttl_sec, copy.deepcopy(result))
+            return result
+        return wrapper
+    return decorator
 
 
 def _get_pool() -> pooling.MySQLConnectionPool:
@@ -129,6 +160,7 @@ def execute_write(sql: str, params: Tuple[Any, ...] = ()) -> Tuple[int, int]:
         cur = conn.cursor()
         cur.execute(sql, params)
         conn.commit()
+        invalidate_read_cache()
         return cur.rowcount, cur.lastrowid
     finally:
         cur.close()
@@ -218,6 +250,7 @@ def save_prediction_record(
             ),
         )
         conn.commit()
+        invalidate_read_cache()
         return prediction_id
     except Exception:
         conn.rollback()
@@ -357,6 +390,7 @@ def restore_prediction_batch(batch_id: str) -> int:
 # ---------------------------------------------------------------------------
 # Precomputed Analytics Snapshots, Explorer & Peak Load Queries
 # ---------------------------------------------------------------------------
+@cached_read(ttl_sec=3600)
 def get_analytics_snapshot(cache_key: str) -> Optional[Dict[str, Any]]:
     """Fetch a precomputed JSON snapshot populated by seed.py."""
     row = fetch_one("SELECT payload_json FROM analytics_snapshots WHERE cache_key = %s", (cache_key,))
@@ -389,6 +423,7 @@ def _build_explorer_where(
     return where_sql, tuple(params)
 
 
+@cached_read(ttl_sec=300)
 def get_explorer_analytics(
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
@@ -474,6 +509,7 @@ def get_explorer_analytics(
     return {"rows_matched": rows_matched, "hourly": hourly, "daily": daily, "monthly": monthly, "weekday_vs_weekend": weekday_vs_weekend, "heatmap": heatmap, "insights": insights}
 
 
+@cached_read(ttl_sec=300)
 def get_peak_load_analytics(elevated_threshold: float = 0.65, critical_threshold: float = 0.85) -> Dict[str, Any]:
     """Classify 24-hour diurnal risk and recent 30-day evening peaks against thresholds."""
     hourly_rows = fetch_all("SELECT hour, SUM(sum_kwh)/SUM(row_count) AS mean_kwh FROM explorer_daily_hourly_agg GROUP BY hour ORDER BY hour")
@@ -546,6 +582,7 @@ def get_all_household_ids() -> List[str]:
     return [str(r["household_id"]) for r in fetch_all("SELECT household_id FROM households ORDER BY household_id")]
 
 
+@cached_read(ttl_sec=300)
 def get_available_households_metadata() -> List[Dict[str, Any]]:
     """Return all households with ACORN segment, ToU tariff flag, and summary load stats."""
     rows = fetch_all(
@@ -646,6 +683,7 @@ def create_household(
                 added_to_portfolio_id = pid
 
         conn.commit()
+        invalidate_read_cache()
     except Exception:
         conn.rollback()
         raise
@@ -664,6 +702,7 @@ def create_household(
     }
 
 
+@cached_read(ttl_sec=300)
 def get_total_household_count() -> int:
     """Count total reference households."""
     row = fetch_one("SELECT COUNT(*) AS cnt FROM households")
@@ -688,6 +727,7 @@ def _hydrate_portfolio(row: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+@cached_read(ttl_sec=300)
 def get_all_portfolios() -> List[Dict[str, Any]]:
     """Return all non-deleted portfolios with live member counts via LEFT JOIN."""
     rows = fetch_all(
@@ -723,6 +763,7 @@ def get_portfolio_by_id(portfolio_id: int) -> Optional[Dict[str, Any]]:
     return _hydrate_portfolio(row) if row else None
 
 
+@cached_read(ttl_sec=300)
 def get_active_portfolio() -> Optional[Dict[str, Any]]:
     """Return the active non-deleted portfolio (or most recently updated non-deleted fallback)."""
     row = fetch_one("SELECT * FROM portfolios WHERE is_active = 1 AND is_deleted = 0 ORDER BY updated_at DESC LIMIT 1")
@@ -741,6 +782,7 @@ def set_active_portfolio(portfolio_id: int) -> bool:
         cur.execute("UPDATE portfolios SET is_active = 0 WHERE is_deleted = 0")
         cur.execute("UPDATE portfolios SET is_active = 1 WHERE id = %s AND is_deleted = 0", (portfolio_id,))
         conn.commit()
+        invalidate_read_cache()
         return True
     except Exception:
         conn.rollback()
@@ -806,6 +848,7 @@ def create_portfolio(
             [(portfolio_id, hid, now) for hid in household_ids],
         )
         conn.commit()
+        invalidate_read_cache()
         return get_portfolio_by_id(portfolio_id) or {}
     except Exception:
         conn.rollback()
@@ -837,6 +880,7 @@ def update_portfolio(
             [(portfolio_id, hid, now) for hid in household_ids],
         )
         conn.commit()
+        invalidate_read_cache()
         return get_portfolio_by_id(portfolio_id)
     except Exception:
         conn.rollback()
@@ -857,6 +901,7 @@ def _resolve_portfolio_scope(portfolio_id: Optional[int]) -> Tuple[Optional[Dict
     return port, list(port.get("household_ids") or [])
 
 
+@cached_read(ttl_sec=300)
 def get_portfolio_capacity_adequacy(portfolio_id: Optional[int] = None) -> Dict[str, Any]:
     """Compute coincident peak (kW), headroom (H = C - P), utilization %, and alert status."""
     port, h_ids = _resolve_portfolio_scope(portfolio_id)
@@ -921,6 +966,7 @@ def get_portfolio_capacity_adequacy(portfolio_id: Optional[int] = None) -> Dict[
     }
 
 
+@cached_read(ttl_sec=300)
 def get_portfolio_daily_curve(portfolio_id: Optional[int] = None) -> Dict[str, Any]:
     """
     Compute the 24-hour historical-average kW profile for the active (or specified) portfolio.
@@ -1003,6 +1049,7 @@ def get_portfolio_daily_curve(portfolio_id: Optional[int] = None) -> Dict[str, A
     }
 
 
+@cached_read(ttl_sec=300)
 def get_portfolio_peak_contributors(portfolio_id: Optional[int] = None, limit: int = 15) -> Dict[str, Any]:
     """Rank monitored households by evening peak (17:00-19:00) draw via JOIN with households."""
     port, h_ids = _resolve_portfolio_scope(portfolio_id)
@@ -1148,6 +1195,7 @@ def get_household_demand_profile(household_id: str, portfolio_id: Optional[int] 
     }
 
 
+@cached_read(ttl_sec=300)
 def get_portfolio_insights(portfolio_id: Optional[int] = None) -> Dict[str, Any]:
     """Compute portfolio coverage and scaled evening peak estimate."""
     total_avail = get_total_household_count() or 180
@@ -1291,6 +1339,7 @@ def save_scenario_run(
             ),
         )
         conn.commit()
+        invalidate_read_cache()
         return run_id
     except Exception:
         conn.rollback()

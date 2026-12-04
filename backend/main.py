@@ -11,6 +11,7 @@ Run server:
 """
 
 import os
+import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -18,6 +19,7 @@ import joblib
 import pandas as pd
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
 import db
@@ -58,6 +60,7 @@ _raw_origins = os.getenv("ALLOWED_ORIGINS", "")
 _extra_origins = [o.strip() for o in _raw_origins.split(",") if o.strip()]
 _cors_origins = ["http://127.0.0.1:5500", "http://localhost:5500", *_extra_origins]
 
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_cors_origins,
@@ -65,6 +68,27 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+def _warm_cache() -> None:
+    """Pre-populate read cache in the background on startup so first page loads are instant."""
+    for fn in (
+        lambda: db.get_analytics_snapshot("overview"),
+        lambda: db.get_analytics_snapshot("model_insights"),
+        lambda: db.get_portfolio_insights(),
+        lambda: db.get_portfolio_capacity_adequacy(),
+        lambda: db.get_available_households_metadata(),
+        lambda: db.get_peak_load_analytics(),
+    ):
+        try:
+            fn()
+        except Exception:
+            pass
+
+
+@app.on_event("startup")
+def _on_startup() -> None:
+    threading.Thread(target=_warm_cache, daemon=True).start()
 
 
 # ---------------------------------------------------------------------------

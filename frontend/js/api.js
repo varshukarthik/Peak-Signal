@@ -53,46 +53,101 @@ function buildApiUrl(path, params) {
   return url.toString();
 }
 
+const _inFlightGets = new Map();
+const _API_CACHE_PREFIX = "ps_api_cache:";
+const _API_CACHE_TTL_MS = 60000;
+
+function _clearApiGetCache() {
+  try {
+    for (let i = sessionStorage.length - 1; i >= 0; i--) {
+      const k = sessionStorage.key(i);
+      if (k && k.startsWith(_API_CACHE_PREFIX)) sessionStorage.removeItem(k);
+    }
+  } catch (_) {}
+}
+
+function _readApiGetCache(cacheKey) {
+  try {
+    const raw = sessionStorage.getItem(cacheKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (Date.now() < parsed.expiresAt) return parsed.data;
+    sessionStorage.removeItem(cacheKey);
+  } catch (_) {}
+  return null;
+}
+
+function _writeApiGetCache(cacheKey, data) {
+  try {
+    sessionStorage.setItem(cacheKey, JSON.stringify({ expiresAt: Date.now() + _API_CACHE_TTL_MS, data }));
+  } catch (_) {}
+}
+
 /**
- * Execute a fetch() request with AbortController timeout and JSON error handling.
+ * Execute a fetch() request with AbortController timeout, GET caching/dedup, and JSON error handling.
  */
 async function apiRequest(path, options = {}) {
-  const { method = "GET", params = null, body = null, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
-  const controller = new AbortController();
-  const timerId = setTimeout(() => controller.abort(), timeoutMs);
-  const actor = getActiveActor();
+  const { method = "GET", params = null, body = null, timeoutMs = DEFAULT_TIMEOUT_MS, noCache = false } = options;
+  const upperMethod = String(method).toUpperCase();
+  const fullUrl = buildApiUrl(path, params);
 
-  const headers = {
-    "Content-Type": "application/json",
-    "X-User-Id": actor.userId,
-    "X-User-Role": actor.role,
+  if (upperMethod !== "GET") {
+    _clearApiGetCache();
+  } else if (!noCache) {
+    const cacheKey = `${_API_CACHE_PREFIX}${fullUrl}`;
+    const cached = _readApiGetCache(cacheKey);
+    if (cached !== null) return cached;
+    if (_inFlightGets.has(cacheKey)) return _inFlightGets.get(cacheKey);
+  }
+
+  const execFetch = async () => {
+    const controller = new AbortController();
+    const timerId = setTimeout(() => controller.abort(), timeoutMs);
+    const actor = getActiveActor();
+
+    const headers = {
+      "Content-Type": "application/json",
+      "X-User-Id": actor.userId,
+      "X-User-Role": actor.role,
+    };
+
+    try {
+      const response = await fetch(fullUrl, {
+        method: upperMethod,
+        headers,
+        body: body !== null ? JSON.stringify(body) : undefined,
+        signal: controller.signal,
+      });
+      const text = await response.text();
+      const data = text ? JSON.parse(text) : null;
+
+      if (!response.ok) {
+        let detail = `API error (${response.status}): ${response.statusText}`;
+        if (data && typeof data.detail === "string") {
+          detail = data.detail;
+        } else if (data && Array.isArray(data.detail)) {
+          detail = data.detail.map((d) => `${(d.loc || []).join(".")}: ${d.msg}`).join("; ");
+        }
+        const err = new Error(detail);
+        err.status = response.status;
+        throw err;
+      }
+      if (upperMethod === "GET" && !noCache) {
+        _writeApiGetCache(`${_API_CACHE_PREFIX}${fullUrl}`, data);
+      }
+      return data;
+    } finally {
+      clearTimeout(timerId);
+    }
   };
 
-  try {
-    const response = await fetch(buildApiUrl(path, params), {
-      method,
-      headers,
-      body: body !== null ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
-    });
-    const text = await response.text();
-    const data = text ? JSON.parse(text) : null;
-
-    if (!response.ok) {
-      let detail = `API error (${response.status}): ${response.statusText}`;
-      if (data && typeof data.detail === "string") {
-        detail = data.detail;
-      } else if (data && Array.isArray(data.detail)) {
-        detail = data.detail.map((d) => `${(d.loc || []).join(".")}: ${d.msg}`).join("; ");
-      }
-      const err = new Error(detail);
-      err.status = response.status;
-      throw err;
-    }
-    return data;
-  } finally {
-    clearTimeout(timerId);
+  if (upperMethod === "GET" && !noCache) {
+    const cacheKey = `${_API_CACHE_PREFIX}${fullUrl}`;
+    const promise = execFetch().finally(() => _inFlightGets.delete(cacheKey));
+    _inFlightGets.set(cacheKey, promise);
+    return promise;
   }
+  return execFetch();
 }
 
 /* ---------------- Health, Users & Model Info ---------------- */
