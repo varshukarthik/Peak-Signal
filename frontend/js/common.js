@@ -798,8 +798,13 @@ function bindShellEvents(onRoleChange, onRefreshClick) {
     });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
+        const helpModalEl = document.getElementById("help-modal");
+        const helpWasOpen = helpModalEl && !helpModalEl.classList.contains("hidden");
         document.querySelectorAll(".popover-panel, .glossary-tip, #help-modal").forEach((el) => el.classList.add("hidden"));
         document.querySelectorAll("[aria-expanded='true']").forEach((el) => el.setAttribute("aria-expanded", "false"));
+        if (helpWasOpen) {
+          document.getElementById("help-btn")?.focus();
+        }
       }
     });
   }

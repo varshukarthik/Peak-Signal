@@ -192,7 +192,7 @@ async function getAllPortfolios() {
 async function createHousehold(payload) {
   return apiRequest("/api/portfolio/households", {
     method: "POST",
-    body: JSON.stringify(payload),
+    body: payload,
   });
 }
 
