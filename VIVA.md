@@ -31,7 +31,7 @@
 
 ### HTTP, CORS, REST & FastAPI
 
-14. **What is CORS and how is it configured in `backend-mysql/main.py`?**
+14. **What is CORS and how is it configured in `backend/main.py`?**
     Cross-Origin Resource Sharing controls whether browser JS on `:5500` can read responses from `:8000`. `CORSMiddleware` explicitly allows `http://127.0.0.1:5500` and `http://localhost:5500`.
 15. **Why does changing `X-User-Id` / `X-User-Role` headers trigger a CORS preflight `OPTIONS` request?**
     Custom headers (`X-User-Id`, `X-User-Role`) and `Content-Type: application/json` make the request non-simple, so the browser sends an `OPTIONS` preflight check before the actual `POST`/`PATCH`/`DELETE`.
@@ -92,10 +92,10 @@
 40. **Why are Festival / Rainy / Hot / Weekend presets labeled "Manual planner adjustment (not ML)"?**
     LightGBM was not trained on festival holidays or manual demand-response curtailments; those presets apply transparent planner-defined percentage assumptions alongside the ML baseline rather than pretending to be ML outputs.
 41. **How are capacity status thresholds kept consistent between backend, UI, and exports?**
-    `backend-mysql/db.py` defines `CAPACITY_WARN_PCT = 80.0`, `CAPACITY_LIMIT_PCT = 100.0`, and `classify_capacity()` (`< 80%` `OK`, `80–100%` `Getting close`, `> 100%` `Over limit`). Every capacity, scenario, daily-curve, and report endpoint returns `status` and `thresholds`, and the Vanilla JS frontend consumes those values directly.
+    `backend/db.py` defines `CAPACITY_WARN_PCT = 80.0`, `CAPACITY_LIMIT_PCT = 100.0`, and `classify_capacity()` (`< 80%` `OK`, `80–100%` `Getting close`, `> 100%` `Over limit`). Every capacity, scenario, daily-curve, and report endpoint returns `status` and `thresholds`, and the Vanilla JS frontend consumes those values directly.
 42. **How does `GET /api/portfolio/daily-curve` differ from `/api/portfolio/capacity`?**
     `/api/portfolio/daily-curve` sums `household_hourly_profiles.mean_kwh` across the active portfolio's members for each clock hour (`0..23`) over all 2013 days pooled (peaking at `45.79 kW` at `18:00` for 60 homes), whereas `/api/portfolio/capacity` reports the `17:00–19:00` window average (`44.23 kW`, `88.5%` → `Getting close`).
 43. **How do soft-delete, real Undo, and 30-day purge work in MySQL 8?**
     Deletes set `is_deleted = 1` and `deleted_at = UTC_TIMESTAMP()` (plus a shared `delete_batch_id` for bulk clear-all), preserving `portfolio_households` and `prediction_inputs`. Planners can restore via Undo toasts, `GET /api/deleted` ("Recently deleted" panels), or `POST .../restore` endpoints; `purge_soft_deleted.py --days 30` permanently deletes rows older than 30 days.
 44. **How do you upgrade an existing MySQL schema to support soft-delete?**
-    Run `python backend-mysql/migrations/001_soft_delete.py`, which uses `information_schema` checks (since MySQL 8 lacks `ADD COLUMN IF NOT EXISTS`) to add the soft-delete columns and indexes idempotently.
+    Run `python backend/migrations/001_soft_delete.py`, which uses `information_schema` checks (since MySQL 8 lacks `ADD COLUMN IF NOT EXISTS`) to add the soft-delete columns and indexes idempotently.

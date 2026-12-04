@@ -4,7 +4,7 @@
 
 ## 1. File-by-File Inventory
 
-### Backend (`Peak-Signal/backend-mysql/`)
+### Backend (`Peak-Signal/backend/`)
 - **`schema.sql`**: Defines the normalized MySQL 8.0.16+ database (`peaksignal`) across 13 tables with `CHECK` constraints, `UNIQUE` keys, `FOREIGN KEY` relationships, `ON DELETE CASCADE/RESTRICT/SET NULL` rules, and default `planner`/`analyst` users.
 - **`db.py`**: Manages the `mysql-connector-python` connection pool and provides short, parameterized (`%s` only) SQL functions for user role checks, normalized prediction CRUD, portfolio capacity analytics, explorer/peak-load queries, and scenario persistence.
 - **`seed.py`**: One-time ETL script that loads `data/processed/hourly_2013_final.csv` (or falls back to `peaksignal.db` when CSV is absent), populates households, profiles, peak stats, explorer slices, analytics snapshots, and creates a default 60-home portfolio.
@@ -35,8 +35,8 @@
 1. **User Action (`forecast.html`):** User selects a preset and clicks **"Predict & Save to MySQL"**.
 2. **Page JS (`js/forecast.js`):** The click handler invokes `executeForecast(true)`, calls `readFormInputs()` to validate `lag_24..168 >= 0`, `0 <= humidity <= 1`, and `0 <= hour <= 23`, disables the button, and calls `predictDemand(payload, { saveHistory: true })`.
 3. **API Layer (`js/api.js`):** `predictDemand()` calls `apiRequest('/predict', { method: 'POST', params: { save_history: true, source: 'live_forecast' }, body: payload, timeoutMs: 60000 })`. It creates an `AbortController` (`60s` timer), attaches `X-User-Id` & `X-User-Role` from `localStorage`, and awaits `fetch()`.
-4. **FastAPI Endpoint (`backend-mysql/main.py`):** `predict_single()` resolves the actor via `resolve_actor()`, checks `if save_history and actor["role"] != "planner"` (returning `403` for `analyst`), validates the JSON body with `DemandPredictionInput` (returning `422` if invalid), runs `_predict_record(data)` through LightGBM + `hour_correction`, and calls `db.save_prediction_record(...)`.
-5. **Database Layer (`backend-mysql/db.py`):** `save_prediction_record()` borrows a pooled MySQL connection, opens a transaction, inserts the header row into `prediction_history` using `%s` placeholders, captures `cur.lastrowid`, inserts the 14 typed input features into `prediction_inputs`, and commits.
+4. **FastAPI Endpoint (`backend/main.py`):** `predict_single()` resolves the actor via `resolve_actor()`, checks `if save_history and actor["role"] != "planner"` (returning `403` for `analyst`), validates the JSON body with `DemandPredictionInput` (returning `422` if invalid), runs `_predict_record(data)` through LightGBM + `hour_correction`, and calls `db.save_prediction_record(...)`.
+5. **Database Layer (`backend/db.py`):** `save_prediction_record()` borrows a pooled MySQL connection, opens a transaction, inserts the header row into `prediction_history` using `%s` placeholders, captures `cur.lastrowid`, inserts the 14 typed input features into `prediction_inputs`, and commits.
 6. **MySQL 8:** Enforces `CHECK` constraints (`humidity BETWEEN 0 AND 1`, `hour BETWEEN 0 AND 23`, `lag >= 0`) and `FOREIGN KEY (created_by) REFERENCES users(id)`, persisting both rows atomically.
 7. **JSON Response:** FastAPI serializes `DemandPredictionResponse` (including `predicted_kwh`, `raw_model_prediction`, `hour_correction_applied`, `prediction_id`) and sends HTTP `200` with CORS headers for `http://127.0.0.1:5500`.
 8. **DOM Update (`js/forecast.js`):** `renderForecastPage()` updates `#page-root` with the calibrated kWh output, status badge, saved MySQL ID banner, and draws the Chart.js bar comparison chart on `#forecast-compare-chart`.
@@ -85,9 +85,9 @@
 
 ## 5. Unified Capacity Thresholds, 24h Daily Curve & Soft-Delete Lifecycle
 
-- **Single Source of Truth (`backend-mysql/db.py`):** `CAPACITY_WARN_PCT = 80.0`, `CAPACITY_LIMIT_PCT = 100.0`, and `classify_capacity(utilization_pct)` classify all portfolio, peak-load, scenario, and report responses into `OK` (`< 80%`), `Getting close` (`80%–100%` inclusive), or `Over limit` (`> 100%`).
+- **Single Source of Truth (`backend/db.py`):** `CAPACITY_WARN_PCT = 80.0`, `CAPACITY_LIMIT_PCT = 100.0`, and `classify_capacity(utilization_pct)` classify all portfolio, peak-load, scenario, and report responses into `OK` (`< 80%`), `Getting close` (`80%–100%` inclusive), or `Over limit` (`> 100%`).
 - **True 24h Portfolio Daily Curve (`GET /api/portfolio/daily-curve`):** Sums `household_hourly_profiles.mean_kwh` per clock hour (`0..23`) for the active portfolio's actual member households (`ROUND(SUM(mean_kwh), 3)`), returning `basis: "average historical profile across all days of 2013 (weekdays and weekends pooled)"`. The mean of hours `17..19` (`44.227 kW` → `44.23 kW` for the default 60-home portfolio) reconciles with `/api/portfolio/capacity`'s `17:00–19:00` average (`44.23 kW`), while the curve's peak hour (`18:00`, `45.79 kW`) is reported separately.
 - **Soft-Delete, Restore & 30-Day Purge:**
   - `prediction_history`, `portfolios`, and `scenario_runs` use `is_deleted`, `deleted_at = UTC_TIMESTAMP()`, and `delete_batch_id` (on `prediction_history` for atomic bulk clear/restore).
-  - Run `python backend-mysql/migrations/001_soft_delete.py` (idempotent `information_schema` checks) to upgrade older schemas, and `python backend-mysql/purge_soft_deleted.py --days 30` (or `POST /api/admin/purge-deleted`) to purge expired rows.
+  - Run `python backend/migrations/001_soft_delete.py` (idempotent `information_schema` checks) to upgrade older schemas, and `python backend/purge_soft_deleted.py --days 30` (or `POST /api/admin/purge-deleted`) to purge expired rows.
   - Deleting the last portfolio is permitted and returns `configured: false` across portfolio, capacity, insights, peak-contributors, reports, and daily-curve endpoints with no `"All Households"` fallback.

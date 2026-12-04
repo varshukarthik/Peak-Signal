@@ -2,7 +2,7 @@
 
 PeakSignal is a multi-page web platform for **day-ahead** residential electricity demand forecasting (`LightGBM` + October hourly calibration) and microgrid capacity planning, built with **vanilla HTML5/CSS3/ES6+ JavaScript**, **Chart.js**, **FastAPI**, and **MySQL 8**.
 
-> **Legacy Stack Notice:** The root files `main.py`, `backend_analytics.py`, and `peaksignal.db` are the **legacy SQLite stack** (kept temporarily for reference/parity comparison; do not use for active development). The active stack lives in `backend-mysql/` and `frontend/`.
+> **Legacy Stack Notice:** The root files `main.py`, `backend_analytics.py`, and `peaksignal.db` are the **legacy SQLite stack** (kept temporarily for reference/parity comparison; do not use for active development). The active stack lives in `backend/` and `frontend/`.
 
 ---
 
@@ -19,18 +19,18 @@ PeakSignal is a multi-page web platform for **day-ahead** residential electricit
     ```sql
     SELECT VERSION();
     ```
-- **Python Dependencies:** Install via `pip install -r backend-mysql/requirements.txt`
+- **Python Dependencies:** Install via `pip install -r backend/requirements.txt`
 
 ---
 
 ## Setup & Running Locally
 
 ### 1. Configure MySQL Environment
-1. Copy `backend-mysql/.env.example` to `backend-mysql/.env`:
+1. Copy `backend/.env.example` to `backend/.env`:
    ```powershell
-   Copy-Item backend-mysql/.env.example backend-mysql/.env
+   Copy-Item backend/.env.example backend/.env
    ```
-2. Edit `backend-mysql/.env` and configure:
+2. Edit `backend/.env` and configure:
    - `MYSQL_HOST` (default `127.0.0.1`)
    - `MYSQL_PORT` (default `3306`)
    - `MYSQL_USER` (default `root`)
@@ -40,7 +40,7 @@ PeakSignal is a multi-page web platform for **day-ahead** residential electricit
 
 ### 2. Create Normalized MySQL Schema
 ```powershell
-cd Peak-Signal/backend-mysql
+cd Peak-Signal/backend
 mysql -u root -p < schema.sql
 ```
 *(In PowerShell if `<` redirection is unavailable, run: `Get-Content schema.sql -Raw | mysql -u root -p`)*
@@ -58,11 +58,11 @@ To seed directly from raw data instead of `peaksignal.db`, place the dataset fil
 ```text
 Peak-Signal/data/processed/hourly_2013_final.csv
 ```
-Then re-run `python seed.py` inside `Peak-Signal/backend-mysql/`. Existing user portfolios, prediction history, and scenario runs are preserved while reference households, hourly profiles, `explorer_daily_hourly_agg`, and `analytics_snapshots` are refreshed cleanly.
+Then re-run `python seed.py` inside `Peak-Signal/backend/`. Existing user portfolios, prediction history, and scenario runs are preserved while reference households, hourly profiles, `explorer_daily_hourly_agg`, and `analytics_snapshots` are refreshed cleanly.
 
 ### 4. Start Terminal 1 — FastAPI Backend (Port `8000`)
 ```powershell
-cd Peak-Signal/backend-mysql
+cd Peak-Signal/backend
 uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 - Swagger API Docs: `http://127.0.0.1:8000/docs`
@@ -97,14 +97,14 @@ python -m http.server 5500
 
 - **Idempotent Soft-Delete Migration:** On an existing MySQL database created before Phase 4, run:
   ```powershell
-  cd Peak-Signal/backend-mysql
+  cd Peak-Signal/backend
   python migrations/001_soft_delete.py
   ```
   (Fresh installs running `schema.sql` already include `is_deleted`, `deleted_at`, and `delete_batch_id`.)
-- **Unified Capacity Thresholds:** `backend-mysql/db.py` defines `CAPACITY_WARN_PCT = 80.0`, `CAPACITY_LIMIT_PCT = 100.0`, and `classify_capacity()` (`< 80%` → `OK`, `80–100%` → `Getting close`, `> 100%` → `Over limit`), consumed across all API responses, UI pages, and CSV/print reports.
+- **Unified Capacity Thresholds:** `backend/db.py` defines `CAPACITY_WARN_PCT = 80.0`, `CAPACITY_LIMIT_PCT = 100.0`, and `classify_capacity()` (`< 80%` → `OK`, `80–100%` → `Getting close`, `> 100%` → `Over limit`), consumed across all API responses, UI pages, and CSV/print reports.
 - **24-Hour Portfolio Daily Curve:** `GET /api/portfolio/daily-curve` sums per-household 2013 `mean_kwh` across the active portfolio's members (`average historical profile across all days of 2013 (weekdays and weekends pooled)`), kept distinct from `/api/portfolio/capacity`'s 17:00–19:00 window average (`44.23 kW` for the default 60-home portfolio).
 - **Soft-Delete, Restore & 30-Day Purge:** Deleting predictions, bulk-cleared prediction batches (`delete_batch_id`), portfolios, or scenario runs marks rows `is_deleted = 1` with `deleted_at = UTC_TIMESTAMP()`. Planners can restore via Undo toasts, `GET /api/deleted` ("Recently deleted" panels), or `POST .../restore` endpoints. Permanently purge expired rows with:
   ```powershell
-  cd Peak-Signal/backend-mysql
+  cd Peak-Signal/backend
   python purge_soft_deleted.py --days 30
   ```
