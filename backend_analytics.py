@@ -1020,17 +1020,31 @@ def get_all_household_ids() -> List[str]:
 
 
 def get_available_households_metadata() -> List[Dict[str, Any]]:
-    """Returns all available households with demographic segment and tariff type."""
+    """Returns all available households with demographic segment, tariff type, and summary load stats."""
     conn = _get_conn()
     try:
         rows = conn.execute(
-            "SELECT household_id, acorn_group, is_tou FROM household_ids ORDER BY household_id"
+            """
+            SELECT
+                h.household_id,
+                h.acorn_group,
+                h.is_tou,
+                p.overall_mean_kwh,
+                p.peak_hour_mean_kwh,
+                p.max_kwh
+            FROM household_ids h
+            LEFT JOIN household_peak_stats p ON h.household_id = p.household_id
+            ORDER BY h.household_id
+            """
         ).fetchall()
         return [
             {
                 "household_id": str(r["household_id"]),
                 "acorn_group": str(r["acorn_group"]) if r["acorn_group"] else "Unknown",
                 "is_tou": int(r["is_tou"]) if r["is_tou"] is not None else 0,
+                "overall_mean_kwh": round(float(r["overall_mean_kwh"]), 3) if r["overall_mean_kwh"] is not None else None,
+                "peak_hour_mean_kwh": round(float(r["peak_hour_mean_kwh"]), 3) if r["peak_hour_mean_kwh"] is not None else None,
+                "max_kwh": round(float(r["max_kwh"]), 3) if r["max_kwh"] is not None else None,
             }
             for r in rows
         ]

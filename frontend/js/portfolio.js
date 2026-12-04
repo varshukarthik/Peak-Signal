@@ -111,11 +111,17 @@ function renderPortfolioPage() {
   const secondaryKpisHtml = buildSecondaryKpisHtml(insights, capacity, monitored);
   const monitoredGridHtml = buildMonitoredGridHtml(hhList);
 
+  const heroSectionHtml = capacity
+    ? `<div class="portfolio-hero-split">
+         ${buildCapacityBanner(capacity)}
+         ${secondaryKpisHtml}
+       </div>`
+    : secondaryKpisHtml;
+
   root.innerHTML = `
     <div class="page-stack">
       ${buildPageHeaderHtml({ pageFile: "portfolio.html", actionHtml: headerActions })}
-      ${capacity ? buildCapacityBanner(capacity) : ""}
-      ${secondaryKpisHtml}
+      ${heroSectionHtml}
       ${buildSavedGroupsCardHtml()}
       ${buildRecentlyDeletedPortfoliosHtml()}
       ${buildBuilderPanelHtml()}
@@ -144,53 +150,114 @@ function buildSecondaryKpisHtml(insights, capacity, monitored) {
   const capBreakdownHtml =
     capacity && simple
       ? `
-        <div class="grid-4" style="gap:12px;margin-bottom:14px;">
+        <div class="portfolio-params-grid">
           <div class="soft-tile">
             <span class="text-muted" style="font-size:13px;font-weight:600;">Group limit</span>
-            <p class="kpi-value tabular-nums" style="font-size:22px;margin-top:4px;">${formatKwNumber(capacity.allocated_capacity_kw)} kW</p>
+            <p class="kpi-value tabular-nums" style="font-size:20px;margin-top:4px;">${formatKwNumber(capacity.allocated_capacity_kw)} kW</p>
           </div>
           <div class="soft-tile">
             <span class="text-muted" style="font-size:13px;font-weight:600;">Highest total use</span>
-            <p class="kpi-value tabular-nums" style="font-size:22px;margin-top:4px;">${Number(capacity.coincident_peak_kw).toFixed(2)} kW</p>
+            <p class="kpi-value tabular-nums" style="font-size:20px;margin-top:4px;">${Number(capacity.coincident_peak_kw).toFixed(2)} kW</p>
           </div>
           <div class="soft-tile">
             <span class="text-muted" style="font-size:13px;font-weight:600;">Spare capacity</span>
-            <p class="kpi-value tabular-nums" style="font-size:22px;margin-top:4px;">${Number(capacity.headroom_kw) >= 0 ? "+" : ""}${Number(capacity.headroom_kw).toFixed(2)} kW</p>
+            <p class="kpi-value tabular-nums" style="font-size:20px;margin-top:4px;">${Number(capacity.headroom_kw) >= 0 ? "+" : ""}${Number(capacity.headroom_kw).toFixed(2)} kW</p>
           </div>
           <div class="soft-tile">
             <span class="text-muted" style="font-size:13px;font-weight:600;">Limit used</span>
-            <p class="kpi-value tabular-nums" style="font-size:22px;margin-top:4px;">${Number(capacity.utilization_pct).toFixed(1)}%</p>
+            <p class="kpi-value tabular-nums" style="font-size:20px;margin-top:4px;">${Number(capacity.utilization_pct).toFixed(1)}%</p>
           </div>
         </div>`
       : "";
 
   return `
-    ${capBreakdownHtml}
-    <div class="grid-4">
-      ${createKpiCardHtml({
-        title: simple ? "Homes in group" : "Monitored households",
-        value: String(monitored),
-        unit: `/ ${insights.total_available}`,
-        subtitle: simple ? `${Number(insights.coverage_pct).toFixed(1)}% of trial homes` : `${Number(insights.coverage_pct).toFixed(1)}% active coverage`,
-      })}
-      ${createKpiCardHtml({
-        title: simple ? "Expected evening peak" : "Est. aggregate peak (kWh in hour)",
-        value: Number(insights.est_aggregate_peak_kwh).toFixed(1),
-        unit: simple ? "kilowatt-hours (kWh)" : "kWh",
-        subtitle: simple ? "Total group use between 5 and 7 pm" : "Expected 17:00-19:00 draw (1 kWh/h = 1 kW)",
-      })}
-      ${createKpiCardHtml({
-        title: simple ? "Evening average per home" : "Per-household peak avg",
-        value: Number(insights.per_hh_peak_avg_kwh).toFixed(3),
-        unit: "kWh",
-        subtitle: simple ? "Typical 5-7 pm use per home" : "Mean 17:00-19:00 meter load",
-      })}
-      ${createKpiCardHtml({
-        title: simple ? "24-hour average per home" : "Per-household overall avg",
-        value: Number(insights.per_hh_daily_avg_kwh).toFixed(3),
-        unit: "kWh",
-        subtitle: simple ? "Full-day average per home" : "24-hour mean per household",
-      })}
+    <div class="portfolio-params-col">
+      ${capBreakdownHtml}
+      <div class="portfolio-params-grid">
+        ${createKpiCardHtml({
+          title: simple ? "Homes in group" : "Monitored households",
+          value: String(monitored),
+          unit: `/ ${insights.total_available}`,
+          subtitle: simple ? `${Number(insights.coverage_pct).toFixed(1)}% of trial homes` : `${Number(insights.coverage_pct).toFixed(1)}% active coverage`,
+        })}
+        ${createKpiCardHtml({
+          title: simple ? "Expected evening peak" : "Est. aggregate peak (kWh in hour)",
+          value: Number(insights.est_aggregate_peak_kwh).toFixed(1),
+          unit: simple ? "kWh" : "kWh",
+          subtitle: simple ? "Total group use between 5 and 7 pm" : "Expected 17:00-19:00 draw (1 kWh/h = 1 kW)",
+        })}
+        ${createKpiCardHtml({
+          title: simple ? "Evening average per home" : "Per-household peak avg",
+          value: Number(insights.per_hh_peak_avg_kwh).toFixed(3),
+          unit: "kWh",
+          subtitle: simple ? "Typical 5-7 pm use per home" : "Mean 17:00-19:00 meter load",
+        })}
+        ${createKpiCardHtml({
+          title: simple ? "24-hour average per home" : "Per-household overall avg",
+          value: Number(insights.per_hh_daily_avg_kwh).toFixed(3),
+          unit: "kWh",
+          subtitle: simple ? "Full-day average per home" : "24-hour mean per household",
+        })}
+      </div>
+    </div>
+  `;
+}
+
+function buildOdometerGaugeHtml(pctStr, fillPct, peakKw, limitStr, statusInfo) {
+  const cx = 110;
+  const cy = 104;
+  const r = 78;
+  const arcLen = 2 * Math.PI * r * (240 / 360);
+  const clamped = Math.min(100, Math.max(0, fillPct));
+  const dashOffset = arcLen * (1 - clamped / 100);
+  const needleDeg = -120 + (clamped / 100) * 240;
+
+  const ticksHtml = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+    .map((t) => {
+      const angleRad = ((150 + (t / 100) * 240) * Math.PI) / 180;
+      const isMajor = t % 20 === 0;
+      const innerR = isMajor ? 62 : 66;
+      const outerR = 70;
+      const x1 = (cx + innerR * Math.cos(angleRad)).toFixed(1);
+      const y1 = (cy + innerR * Math.sin(angleRad)).toFixed(1);
+      const x2 = (cx + outerR * Math.cos(angleRad)).toFixed(1);
+      const y2 = (cy + outerR * Math.sin(angleRad)).toFixed(1);
+      const stroke = t === 80 ? "var(--watch)" : t === 100 ? "var(--poor)" : "var(--border)";
+      const sw = isMajor ? "2" : "1.2";
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" />`;
+    })
+    .join("");
+
+  return `
+    <div class="odometer-box" role="img" aria-label="Group limit odometer: ${pctStr}% used, ${peakKw.toFixed(1)} of ${limitStr} kW">
+      <svg class="odometer-svg" viewBox="0 0 220 165">
+        <path
+          d="M 42.45 143 A 78 78 0 1 1 177.55 143"
+          fill="none"
+          stroke="var(--tint)"
+          stroke-width="14"
+          stroke-linecap="round"
+        />
+        <path
+          class="odometer-fill-arc"
+          d="M 42.45 143 A 78 78 0 1 1 177.55 143"
+          fill="none"
+          stroke="${statusInfo.barVar}"
+          stroke-width="14"
+          stroke-linecap="round"
+          stroke-dasharray="${arcLen.toFixed(2)}"
+          stroke-dashoffset="${dashOffset.toFixed(2)}"
+        />
+        ${ticksHtml}
+        <g class="odometer-needle" style="transform:rotate(${needleDeg.toFixed(1)}deg);">
+          <polygon points="106.5,42 113.5,42 110,27" fill="${statusInfo.barVar}" />
+        </g>
+        <text x="110" y="102" text-anchor="middle" class="odometer-pct-text tabular-nums">${pctStr}%</text>
+        <text x="110" y="120" text-anchor="middle" class="odometer-sub-text">limit used</text>
+        <text x="36" y="158" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text-2)">0%</text>
+        <text x="184" y="158" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text-2)">100%</text>
+      </svg>
+      <div class="odometer-kw-pill tabular-nums">${peakKw.toFixed(1)} / ${limitStr} kW</div>
     </div>
   `;
 }
@@ -255,6 +322,8 @@ function buildCapacityBanner(cap) {
       </div>`
     : "";
 
+  const odometerHtml = buildOdometerGaugeHtml(pctStr, fillPct, peakKw, limitStr, statusInfo);
+
   return createCardHtml({
     primary: true,
     title: simple ? "Group limit check" : `Capacity utilisation ${createGlossaryTip("headroom")}`,
@@ -264,14 +333,19 @@ function buildCapacityBanner(cap) {
     icon: "activity",
     actionHtml: createStatusBadge(statusInfo.status, simple ? statusInfo.simpleBadge : statusInfo.detailedBadge),
     bodyHtml: `
-      <p class="verdict-sentence" style="margin-bottom:${simple ? "14px" : "4px"};">${escapeHtml(verdictSentence)}</p>
-      ${detailedTilesHtml}
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:13px;color:var(--text-2);margin-bottom:6px;">
-        <span>OK &lt;${statusInfo.warnPct}% &middot; Getting close ${statusInfo.warnPct}-${statusInfo.limitPct}% &middot; Over limit &gt;${statusInfo.limitPct}%</span>
-        <span class="tabular-nums" style="color:var(--text);font-weight:600;">${pctStr}% used</span>
+      <div class="capacity-odometer-layout">
+        ${odometerHtml}
+        <div class="capacity-odometer-details">
+          <p class="verdict-sentence" style="margin-bottom:${simple ? "10px" : "4px"};">${escapeHtml(verdictSentence)}</p>
+          ${detailedTilesHtml}
+          <div class="capacity-zone-legend">
+            <span class="capacity-zone-item"><span class="capacity-zone-dot" style="background:var(--good);"></span>OK &lt;80%</span>
+            <span class="capacity-zone-item"><span class="capacity-zone-dot" style="background:var(--watch);"></span>Getting close 80-100%</span>
+            <span class="capacity-zone-item"><span class="capacity-zone-dot" style="background:var(--poor);"></span>Over limit &gt;100%</span>
+          </div>
+          ${alertsHtml}
+        </div>
       </div>
-      <div class="progress-track"><div class="progress-fill" style="width:${fillPct}%;background:${statusInfo.barVar};"></div></div>
-      ${alertsHtml}
     `,
   });
 }
@@ -665,11 +739,51 @@ function renderPeakContributorsChart(contributorsData) {
   });
 }
 
+function getHouseholdDetailsMap() {
+  const map = new Map();
+  (portfolioState.availableHouseholds || []).forEach((h) => {
+    map.set(h.household_id, { ...h });
+  });
+  const contribList = portfolioState.contributors && Array.isArray(portfolioState.contributors.contributors)
+    ? portfolioState.contributors.contributors
+    : [];
+  contribList.forEach((c) => {
+    const existing = map.get(c.household_id) || { household_id: c.household_id };
+    map.set(c.household_id, {
+      ...existing,
+      acorn_group: existing.acorn_group || c.acorn_group,
+      is_tou: existing.is_tou !== undefined ? existing.is_tou : c.tariff === "Dynamic ToU" ? 1 : 0,
+      peak_hour_mean_kwh: c.peak_draw_kw ?? existing.peak_hour_mean_kwh,
+      overall_mean_kwh: c.overall_mean_kwh ?? existing.overall_mean_kwh,
+      max_kwh: c.max_observed_kw ?? existing.max_kwh,
+      rank: c.rank,
+      portfolio_peak_share_pct: c.portfolio_peak_share_pct,
+    });
+  });
+  return map;
+}
+
 function buildMonitoredGridHtml(hhList) {
   const simple = isSimpleMode();
-  const chips = hhList.map((id) => `<span class="chip mono-id">${escapeHtml(id)}</span>`).join("");
-  const bodyHtml = chips
-    ? `<div class="chip-list">${chips}</div>`
+  const detailsMap = getHouseholdDetailsMap();
+  const pills = hhList
+    .map((id) => {
+      const info = detailsMap.get(id);
+      const isTou = info && info.is_tou === 1;
+      const tagText = isTou ? "ToU" : "Flat";
+      return `
+        <button type="button" class="meter-pill" data-meter-id="${escapeHtml(id)}" aria-label="Meter ${escapeHtml(id)} details">
+          <span class="meter-pill-left">
+            <span class="meter-pill-dot ${isTou ? "is-tou" : ""}"></span>
+            <span class="meter-pill-id">${escapeHtml(id)}</span>
+          </span>
+          <span class="meter-pill-tag ${isTou ? "is-tou" : ""}">${tagText}</span>
+        </button>`;
+    })
+    .join("");
+
+  const bodyHtml = pills
+    ? `<div id="monitored-meter-grid" class="meter-grid">${pills}</div>`
     : createEmptyStateHtml({
         title: simple ? "No homes in group yet" : "No households monitored",
         message: simple
@@ -680,11 +794,80 @@ function buildMonitoredGridHtml(hhList) {
   return createCardHtml({
     title: simple ? `Active Meter IDs (${hhList.length})` : `Active monitored household IDs (${hhList.length})`,
     subtitle: simple
-      ? "These homes add up to make your group's evening peak."
-      : "Simultaneous measurements from these meters drive portfolio coincident peak and capacity headroom",
+      ? "These homes add up to make your group's evening peak. Hover any Meter ID for details."
+      : "Simultaneous measurements from these meters drive portfolio coincident peak and capacity headroom. Hover any ID for telemetry.",
     icon: "home",
     bodyHtml,
   });
+}
+
+function ensureMeterHoverCard() {
+  let card = document.getElementById("meter-hover-card");
+  if (!card) {
+    card = document.createElement("div");
+    card.id = "meter-hover-card";
+    card.className = "meter-hover-card";
+    card.setAttribute("role", "tooltip");
+    document.body.appendChild(card);
+  }
+  return card;
+}
+
+function showMeterHoverCard(id, anchorEl) {
+  if (!id || !anchorEl) return;
+  const card = ensureMeterHoverCard();
+  const simple = isSimpleMode();
+  const info = getHouseholdDetailsMap().get(id) || { household_id: id, acorn_group: "Unknown", is_tou: 0 };
+  const isTou = info.is_tou === 1;
+  const tariffLabel = simple
+    ? isTou
+      ? "Time-based price"
+      : "Fixed flat price"
+    : isTou
+    ? "Dynamic ToU"
+    : "Standard Flat";
+  const peakStr = info.peak_hour_mean_kwh != null ? `${Number(info.peak_hour_mean_kwh).toFixed(3)} kW` : "N/A";
+  const avgStr = info.overall_mean_kwh != null ? `${Number(info.overall_mean_kwh).toFixed(3)} kW` : "N/A";
+  const maxStr = info.max_kwh != null ? `${Number(info.max_kwh).toFixed(2)} kW` : "N/A";
+  const rankRow = info.rank
+    ? `<span class="meter-hover-label">${simple ? "Peak rank" : "Contributor rank"}</span><span class="meter-hover-val tabular-nums">#${info.rank} (${Number(info.portfolio_peak_share_pct || 0).toFixed(1)}%)</span>`
+    : "";
+
+  card.innerHTML = `
+    <div class="meter-hover-head">
+      <span class="meter-hover-id">${escapeHtml(id)}</span>
+      <span class="meter-hover-badge">${escapeHtml(info.acorn_group || "Unknown")}</span>
+    </div>
+    <div class="meter-hover-rows">
+      <span class="meter-hover-label">${simple ? "Price plan" : "Tariff"}</span>
+      <span class="meter-hover-val">${escapeHtml(tariffLabel)}</span>
+      <span class="meter-hover-label">${simple ? "Evening peak (5-7 pm)" : "Peak mean (17-19h)"}</span>
+      <span class="meter-hover-val tabular-nums">${peakStr}</span>
+      <span class="meter-hover-label">${simple ? "24-hour avg" : "24h mean"}</span>
+      <span class="meter-hover-val tabular-nums">${avgStr}</span>
+      <span class="meter-hover-label">${simple ? "Highest reading" : "Max observed"}</span>
+      <span class="meter-hover-val tabular-nums">${maxStr}</span>
+      ${rankRow}
+    </div>
+  `;
+
+  card.classList.add("is-visible");
+  const rect = anchorEl.getBoundingClientRect();
+  const cardRect = card.getBoundingClientRect();
+  const pad = 10;
+  let left = rect.left + rect.width / 2 - cardRect.width / 2;
+  left = Math.max(pad, Math.min(window.innerWidth - cardRect.width - pad, left));
+  let top = rect.top - cardRect.height - 8;
+  if (top < pad) {
+    top = rect.bottom + 8;
+  }
+  card.style.left = `${Math.round(left)}px`;
+  card.style.top = `${Math.round(top)}px`;
+}
+
+function hideMeterHoverCard() {
+  const card = document.getElementById("meter-hover-card");
+  if (card) card.classList.remove("is-visible");
 }
 
 function getFilteredHouseholds() {
@@ -742,7 +925,7 @@ function renderFilteredTableRows() {
           : "Standard Flat";
         return `<tr>
           <td><input type="checkbox" data-hh-id="${escapeHtml(h.household_id)}" aria-label="Select ${escapeHtml(h.household_id)}" style="width:20px;height:20px;cursor:pointer;" ${checked} /></td>
-          <td class="mono-id" style="font-weight:600;">${escapeHtml(h.household_id)}</td>
+          <td class="mono-id" data-meter-id="${escapeHtml(h.household_id)}" style="font-weight:600;cursor:help;">${escapeHtml(h.household_id)}</td>
           <td>${escapeHtml(h.acorn_group)}</td>
           <td>${tariff}</td>
         </tr>`;
@@ -913,6 +1096,30 @@ function bindPortfolioEvents() {
     const countEl = document.getElementById("selected-count-label");
     if (countEl) countEl.textContent = String(portfolioState.selectedIds.size);
   });
+
+  const attachMeterHover = (container) => {
+    if (!container) return;
+    container.addEventListener("mouseover", (e) => {
+      const target = e.target.closest("[data-meter-id]");
+      if (!target) return;
+      showMeterHoverCard(target.getAttribute("data-meter-id"), target);
+    });
+    container.addEventListener("mouseout", (e) => {
+      const target = e.target.closest("[data-meter-id]");
+      if (!target) return;
+      const related = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest("[data-meter-id]") : null;
+      if (related !== target) hideMeterHoverCard();
+    });
+    container.addEventListener("focusin", (e) => {
+      const target = e.target.closest("[data-meter-id]");
+      if (target) showMeterHoverCard(target.getAttribute("data-meter-id"), target);
+    });
+    container.addEventListener("focusout", () => hideMeterHoverCard());
+    container.addEventListener("scroll", () => hideMeterHoverCard(), { passive: true });
+  };
+
+  attachMeterHover(document.getElementById("monitored-meter-grid"));
+  attachMeterHover(document.getElementById("hh-selector-tbody"));
 }
 
 async function handleOpenGroupById(id) {
