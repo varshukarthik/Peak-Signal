@@ -1,0 +1,12 @@
+# Task: Remove Unused Frontend Files & Dead JS Hooks
+- **Date:** 2026-12-05 20:25 IST
+- **Request:** Audit all frontend files and remove anything unused in the current website.
+- **Status:** Completed
+- **Files Changed:**
+  - `frontend/styleguide.html`, `frontend/js/styleguide.js` — deleted unlinked developer styleguide page and script.
+  - `frontend/js/api.js` — removed unused `getUsers()` and `getPortfolioDailyCurve()` functions.
+  - `frontend/js/common.js` — removed unused `WAPE_BADGE_THRESHOLDS`, `computeHourlyQuartileCutoffs()`, `buildColourKeyPopoverHtml()`, `syncViewToggleUi()`, and orphaned DOM event listeners for removed header controls (`#role-switcher`, `#colour-key-btn`, `#colour-key-popover`, `#colour-key-wrap`, `#view-mode-switch`).
+- **Verification:**
+  - `Test-Path` confirmed `styleguide.html` and `styleguide.js` deleted (`False`).
+  - `node --check` passed on every remaining file in `frontend/js/*.js` (`ALL_FRONTEND_JS_OK`).
+- **Notes / Follow-ups:** Keep `isSimpleMode()` / `tView()` / `applyRolePermissions()` while page modules still reference them (or simplify across all 10 page scripts if Detailed mode is permanently retired).

@@ -150,13 +150,9 @@ async function apiRequest(path, options = {}) {
   return execFetch();
 }
 
-/* ---------------- Health, Users & Model Info ---------------- */
+/* ---------------- Health & Model Info ---------------- */
 async function getHealth() {
   return apiRequest("/api/status");
-}
-
-async function getUsers() {
-  return apiRequest("/api/users");
 }
 
 async function getModelInfo() {
@@ -294,12 +290,6 @@ async function getPortfolioInsights() {
 
 async function getCapacityAdequacy(portfolioId) {
   return apiRequest("/api/portfolio/capacity", {
-    params: portfolioId ? { portfolio_id: portfolioId } : null,
-  });
-}
-
-async function getPortfolioDailyCurve(portfolioId) {
-  return apiRequest("/api/portfolio/daily-curve", {
     params: portfolioId ? { portfolio_id: portfolioId } : null,
   });
 }

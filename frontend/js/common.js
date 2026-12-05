@@ -13,13 +13,6 @@
  * Zero hardcoded hex literals permitted in this file.
  */
 
-const WAPE_BADGE_THRESHOLDS = Object.freeze({
-  status: "proposed",
-  goodMaxPct: 6.0,
-  watchMaxPct: 8.0,
-  baselineNaiveLastWeekPct: 6.26,
-});
-
 const TOP_TABS = [
   { id: "overview", label: "Home", detailedName: "Overview", icon: "home", href: "index.html", pages: ["index.html"] },
   { id: "portfolio", label: "My Homes", detailedName: "Portfolio", icon: "home", href: "portfolio.html", pages: ["portfolio.html"] },
@@ -277,18 +270,7 @@ function setViewMode(mode, onViewChange) {
   const normalized = mode === "detailed" ? "detailed" : "simple";
   sessionStorage.setItem("peaksignal_view_mode", normalized);
   document.documentElement.setAttribute("data-view-mode", normalized);
-  syncViewToggleUi(normalized);
   if (typeof onViewChange === "function") onViewChange(normalized);
-}
-
-function syncViewToggleUi(mode) {
-  const wrap = document.getElementById("view-mode-switch");
-  if (!wrap) return;
-  wrap.querySelectorAll("button[data-view-mode]").forEach((btn) => {
-    const active = btn.getAttribute("data-view-mode") === mode;
-    btn.classList.toggle("active", active);
-    btn.setAttribute("aria-pressed", active ? "true" : "false");
-  });
 }
 
 function tView(simpleText, detailedText) {
@@ -379,16 +361,6 @@ function formatCapacityDisplay(data) {
   };
 }
 
-/**
- * Compute quartiles from loaded hourly values and label hours Quiet / Normal / Busy / Very busy.
- */
-function computeHourlyQuartileCutoffs(values) {
-  const sorted = (values || []).map(Number).filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
-  if (!sorted.length) return { min: 0, q1: 0.35, q2: 0.5, q3: 0.65, max: 1 };
-  const at = (p) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor((sorted.length - 1) * p)))];
-  return { min: sorted[0], q1: at(0.25), q2: at(0.5), q3: at(0.75), max: sorted[sorted.length - 1] };
-}
-
 function classifyHourlyBand(value, cutoffs) {
   const v = Number(value) || 0;
   const span = Math.max(0.001, (cutoffs.max || 1) - (cutoffs.min || 0));
@@ -462,35 +434,6 @@ function buildPageHeaderHtml({ pageFile, simpleTitle, detailedTitle, actionHtml 
         <p class="hero-sub">${escapeHtml(sub)}</p>
       </div>
       ${actionHtml ? `<div style="display:flex;flex-wrap:wrap;gap:10px;">${actionHtml}</div>` : ""}
-    </div>`;
-}
-
-function buildColourKeyPopoverHtml() {
-  return `
-    <div style="border-bottom:1px solid var(--border-subtle);padding-bottom:8px;margin-bottom:10px;">
-      <strong style="font-size:15px;">Colour key</strong>
-      <p class="text-muted" style="font-size:14px;margin-top:2px;">Every color means the same thing on every page</p>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:8px;font-size:14px;">
-      <div class="legend-item"><span class="swatch-solid"></span><span><strong>Blue (solid):</strong> Measured power &amp; buttons</span></div>
-      <div class="legend-item"><span class="swatch-dashed"></span><span><strong>Orange (dashed):</strong> Computer forecast only</span></div>
-      <div class="legend-item"><span class="swatch-dotted"></span><span><strong>Teal (dotted):</strong> Comparison group (e.g. weekend)</span></div>
-      <div class="legend-item"><span class="swatch-baseline"></span><span><strong>Grey:</strong> Normal baseline reference</span></div>
-      <div style="border-top:1px solid var(--border-subtle);padding-top:8px;display:flex;flex-wrap:wrap;gap:6px;">
-        ${createStatusBadge("Good", "OK (<80%)")}
-        ${createStatusBadge("Watch", "Getting close (80-100%)")}
-        ${createStatusBadge("Poor", "Over limit (>100%)")}
-      </div>
-      <div style="border-top:1px solid var(--border-subtle);padding-top:8px;">
-        <div style="font-weight:600;margin-bottom:4px;">How busy is each hour? (Darker = busier)</div>
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <span class="swatch-box" style="background:var(--load-offpeak);" title="Quiet"></span><span>Quiet</span>
-          <span class="swatch-box" style="background:var(--load-low);" title="Normal"></span><span>Normal</span>
-          <span class="swatch-box" style="background:var(--load-mid);" title="Mid"></span><span>Moderate</span>
-          <span class="swatch-box" style="background:var(--load-high);" title="Busy"></span><span>Busy</span>
-          <span class="swatch-box" style="background:var(--load-peak);" title="Very busy"></span><span>Very busy</span>
-        </div>
-      </div>
     </div>`;
 }
 
@@ -657,9 +600,6 @@ function initAppShell(onRoleChange, onRefreshClick) {
 }
 
 function bindShellEvents(onRoleChange, onRefreshClick) {
-  const roleSelect = document.getElementById("role-switcher");
-  const keyBtn = document.getElementById("colour-key-btn");
-  const keyPop = document.getElementById("colour-key-popover");
   const alertsBtn = document.getElementById("alerts-btn");
   const alertsPop = document.getElementById("alerts-popover");
   const profileBtn = document.getElementById("profile-btn");
@@ -669,7 +609,6 @@ function bindShellEvents(onRoleChange, onRefreshClick) {
   const helpModal = document.getElementById("help-modal");
   const helpCloseBtn = document.getElementById("help-modal-close");
   const helpTourBtn = document.getElementById("help-start-tour-btn");
-  const viewSwitch = document.getElementById("view-mode-switch");
   const modelPerfSubBtn = document.getElementById("subnav-model-perf-btn");
 
   if (modelPerfSubBtn) {
@@ -683,21 +622,8 @@ function bindShellEvents(onRoleChange, onRefreshClick) {
   }
 
   function closeAllPopovers() {
-    [keyPop, alertsPop, profilePop].forEach((p) => p && p.classList.add("hidden"));
-    [keyBtn, alertsBtn, profileBtn].forEach((b) => b && b.setAttribute("aria-expanded", "false"));
-  }
-
-  if (viewSwitch) {
-    viewSwitch.addEventListener("click", (e) => {
-      const btn = e.target.closest("button[data-view-mode]");
-      if (!btn) return;
-      const newMode = btn.getAttribute("data-view-mode");
-      if (newMode === getViewMode()) return;
-      setViewMode(newMode, () => {
-        initAppShell(onRoleChange, onRefreshClick);
-        if (typeof onRefreshClick === "function") onRefreshClick();
-      });
-    });
+    [alertsPop, profilePop].forEach((p) => p && p.classList.add("hidden"));
+    [alertsBtn, profileBtn].forEach((b) => b && b.setAttribute("aria-expanded", "false"));
   }
 
   if (helpBtn && helpModal) {
@@ -722,19 +648,7 @@ function bindShellEvents(onRoleChange, onRefreshClick) {
     });
   }
 
-  if (roleSelect) {
-    roleSelect.addEventListener("change", (e) => {
-      const newRole = e.target.value;
-      localStorage.setItem("peaksignal_role", newRole);
-      localStorage.setItem("peaksignal_user_id", newRole === "analyst" ? "2" : "1");
-      roleSelect.classList.toggle("is-analyst", newRole === "analyst");
-      applyRolePermissions();
-      if (typeof onRoleChange === "function") onRoleChange(newRole);
-    });
-  }
-
   [
-    [keyBtn, keyPop],
     [alertsBtn, alertsPop],
     [profileBtn, profilePop],
   ].forEach(([btn, pop]) => {
@@ -761,13 +675,10 @@ function bindShellEvents(onRoleChange, onRefreshClick) {
   if (!window.__peaksignalGlobalListenersBound) {
     window.__peaksignalGlobalListenersBound = true;
     document.addEventListener("click", (e) => {
-      const kWrap = document.getElementById("colour-key-wrap");
       const aWrap = document.getElementById("alerts-wrap");
       const pWrap = document.getElementById("profile-wrap");
-      const kPopEl = document.getElementById("colour-key-popover");
       const aPopEl = document.getElementById("alerts-popover");
       const pPopEl = document.getElementById("profile-popover");
-      if (kWrap && !kWrap.contains(e.target) && kPopEl) kPopEl.classList.add("hidden");
       if (aWrap && !aWrap.contains(e.target) && aPopEl) aPopEl.classList.add("hidden");
       if (pWrap && !pWrap.contains(e.target) && pPopEl) pPopEl.classList.add("hidden");
 
