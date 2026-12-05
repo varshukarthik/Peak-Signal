@@ -231,7 +231,7 @@ async function clearPredictionHistory() {
 async function restorePredictionBatch(batchId) {
   return apiRequest("/predictions/history/restore-batch", {
     method: "POST",
-    body: JSON.stringify({ batch_id: batchId }),
+    body: { batch_id: batchId },
   });
 }
 
