@@ -508,13 +508,6 @@ function buildScenarioResultHtml(r) {
   const diff = Number(r.absolute_difference_kwh);
   const pct = Number(r.percentage_difference);
   const sign = diff >= 0 ? "+" : "";
-  const methodBadge = createStatusBadge(r.is_festival_adjustment ? "Manual" : "Forecast", getModelTypeLabel(Boolean(r.is_festival_adjustment)));
-
-  const manualNotice = !simple && r.festival_note
-    ? `<div class="alert-banner ${r.is_festival_adjustment ? "alert-warn" : "alert-info"}" style="margin-top:12px;">${getIconSvg(r.is_festival_adjustment ? "alert" : "info")}<span>${r.is_festival_adjustment ? "<strong>Manual planner adjustment (not ML):</strong> " : ""}${escapeHtml(r.festival_note)}</span></div>`
-    : (simple && r.is_festival_adjustment
-      ? `<div class="alert-banner alert-warn" style="margin-top:12px;">${getIconSvg("alert")}<span><strong>Rule-of-thumb estimate:</strong> This result applies a simple percentage or group rule rather than the full computer forecast.</span></div>`
-      : "");
 
   const baseSeries = simState.scenBaselineHourly.length ? simState.scenBaselineHourly : [baseVal];
   const scenSeries = simState.scenOutcomeHourly.length ? simState.scenOutcomeHourly : [scenVal];
@@ -554,16 +547,14 @@ function buildScenarioResultHtml(r) {
     : `<div class="chart-box chart-box-md"><canvas id="scen-result-chart" role="img" aria-label="24-hour baseline versus what-if electricity use"></canvas></div>${legendHtml}`;
 
   return `
-    <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border-subtle);">
+    <div id="scen-result-section" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border-subtle);">
       <div class="verdict-card" style="padding:16px 18px;margin-bottom:14px;">
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px;">
           ${createStatusBadge(verdict.directionStatus, verdict.directionLabel)}
           ${capBadge}
-          ${methodBadge}
         </div>
         <p class="verdict-sentence" style="font-size:20px;">${escapeHtml(verdict.sentence)}</p>
       </div>
-      ${manualNotice}
       <div class="grid-4" style="gap:12px;margin-top:12px;margin-bottom:14px;">
         <div class="soft-tile">
           <span class="text-muted" style="font-size:13px;">${simple ? `Normal (${formatHourShortAmPm(r.hour)})` : `ML baseline (${targetHourLabel})`}</span>
@@ -983,8 +974,8 @@ function bindSimulatorEvents() {
 
   const previewBtn = document.getElementById("run-scen-preview-btn");
   const saveBtn = document.getElementById("run-scen-save-btn");
-  if (previewBtn) previewBtn.addEventListener("click", () => executeNamedScenario(false));
-  if (saveBtn) saveBtn.addEventListener("click", () => executeNamedScenario(true));
+  if (previewBtn) previewBtn.addEventListener("click", () => executeNamedScenario(false, true, true));
+  if (saveBtn) saveBtn.addEventListener("click", () => executeNamedScenario(true, true, true));
 
   const scenTableToggle = document.getElementById("scen-table-toggle");
   if (scenTableToggle) {
@@ -1080,7 +1071,7 @@ function bindSimulatorEvents() {
   }
 }
 
-async function executeNamedScenario(saveToHistory, shouldRender = true) {
+async function executeNamedScenario(saveToHistory, shouldRender = true, scrollToResult = false) {
   syncScenarioInputsToState();
   const t = simState.selectedType;
   const presetMeta = getPresetMeta(t);
@@ -1158,7 +1149,13 @@ async function executeNamedScenario(saveToHistory, shouldRender = true) {
       simState.historyPage = 0;
       await loadScenarioHistoryData(0, false);
     }
-    if (shouldRender) renderSimulatorPage();
+    if (shouldRender) {
+      renderSimulatorPage();
+      if (scrollToResult) {
+        const resEl = document.getElementById("scen-result-section");
+        if (resEl) resEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
     if (saveToHistory) {
       showActionConfirmation({
         message: `Saved plan "${scenRes.scenario_name || finalName}".`,
@@ -1168,7 +1165,13 @@ async function executeNamedScenario(saveToHistory, shouldRender = true) {
     }
   } catch (err) {
     simState.scenarioError = formatFriendlyError(err);
-    if (shouldRender) renderSimulatorPage();
+    if (shouldRender) {
+      renderSimulatorPage();
+      if (scrollToResult) {
+        const resEl = document.getElementById("scen-result-section");
+        if (resEl) resEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
   }
 }
 
