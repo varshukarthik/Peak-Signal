@@ -10,3 +10,10 @@ hourly_2013_final.csv
 .env
 **/.env
 node_modules/
+
+# Local agent, planning, and audit scaffolding
+.agent/
+.agents/
+.planning/
+agent-tasks/
+audit/
