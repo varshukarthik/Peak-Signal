@@ -804,10 +804,21 @@ def run_scenario(
     abs_diff = round(out["scenario_kwh"] - baseline_kwh, 4)
     pct_diff = round((abs_diff / baseline_kwh * 100), 2) if baseline_kwh != 0 else 0.0
     eff_cap = out["eff_cap"]
-    util = round((out["scenario_kwh"] * out["hh_count"] / eff_cap * 100), 1) if eff_cap > 0 else 100.0
-    headroom = round(eff_cap - (out["scenario_kwh"] * out["hh_count"]), 2)
+    hh_count = out["hh_count"]
+    scen_hh_count = (
+        out["params"].get("total_households", hh_count)
+        if body.scenario_type == "scaling"
+        else hh_count
+    )
+    baseline_group_kw = round(baseline_kwh * hh_count, 2)
+    scenario_group_kw = round(out["scenario_kwh"] * hh_count, 2)
+    group_diff_kw = round(scenario_group_kw - baseline_group_kw, 2)
+    baseline_headroom = round(eff_cap - baseline_group_kw, 2)
+
+    util = round((out["scenario_kwh"] * hh_count / eff_cap * 100), 1) if eff_cap > 0 else 100.0
+    headroom = round(eff_cap - (out["scenario_kwh"] * hh_count), 2)
     status = db.classify_capacity(util)
-    baseline_util = round((baseline_kwh * out["hh_count"] / eff_cap * 100), 1) if eff_cap > 0 else 100.0
+    baseline_util = round((baseline_kwh * hh_count / eff_cap * 100), 1) if eff_cap > 0 else 100.0
     baseline_status = db.classify_capacity(baseline_util)
     is_peak = body.hour in (17, 18, 19)
     meta = {
@@ -832,6 +843,9 @@ def run_scenario(
         "run_id": run_id, "scenario_name": body.scenario_name, "scenario_type": body.scenario_type,
         "baseline_prediction_kwh": baseline_kwh, "scenario_prediction_kwh": out["scenario_kwh"],
         "absolute_difference_kwh": abs_diff, "percentage_difference": pct_diff,
+        "household_count": hh_count, "scenario_household_count": scen_hh_count,
+        "baseline_group_kw": baseline_group_kw, "scenario_group_kw": scenario_group_kw,
+        "group_difference_kw": group_diff_kw, "baseline_headroom_kw": baseline_headroom,
         "is_peak_period": is_peak, "is_festival_adjustment": out["is_manual"],
         "festival_note": out["note"], "effective_capacity_kw": eff_cap,
         "scenario_utilization_pct": util, "scenario_headroom_kw": headroom,

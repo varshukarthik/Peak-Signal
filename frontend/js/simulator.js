@@ -165,6 +165,20 @@ function getPresetMeta(type) {
   return SCENARIO_PRESETS.find((p) => p.type === type) || SCENARIO_PRESETS[0];
 }
 
+function getActiveGroupHouseholdCount() {
+  const hh = Number(simState.activePortfolio?.household_count);
+  return Number.isFinite(hh) && hh > 0 ? hh : 60;
+}
+
+function getActiveGroupCapacityKw() {
+  const cap = Number(simState.activePortfolio?.allocated_capacity_kw);
+  return Number.isFinite(cap) && cap > 0 ? cap : 50;
+}
+
+function scaleSeriesToGroupKw(series, hhCount) {
+  return (series || []).map((v) => Number((Number(v) * hhCount).toFixed(2)));
+}
+
 function getModelTypeLabel(isManual) {
   if (isSimpleMode()) {
     return isManual ? "Rule-of-thumb estimate" : "Computer forecast";
@@ -191,10 +205,18 @@ function getSituationPhrase(r) {
 }
 
 function buildScenarioVerdict(r, capEval) {
-  const baseVal = Number(r.baseline_prediction_kwh);
-  const scenVal = Number(r.scenario_prediction_kwh);
-  const diff = Number(r.absolute_difference_kwh);
-  const absDiff = Math.abs(diff);
+  const hh = Number(r.household_count || getActiveGroupHouseholdCount());
+  const scenHh = Number(r.scenario_household_count || hh);
+  const baseKw = r.baseline_group_kw !== undefined
+    ? Number(r.baseline_group_kw)
+    : Number((Number(r.baseline_prediction_kwh) * hh).toFixed(2));
+  const scenKw = r.scenario_group_kw !== undefined
+    ? Number(r.scenario_group_kw)
+    : Number((Number(r.scenario_prediction_kwh) * hh).toFixed(2));
+  const diffKw = r.group_difference_kw !== undefined
+    ? Number(r.group_difference_kw)
+    : Number((scenKw - baseKw).toFixed(2));
+  const absDiffKw = Math.abs(diffKw);
   const hour = Number(r.hour);
   const simple = isSimpleMode();
 
@@ -203,6 +225,9 @@ function buildScenarioVerdict(r, capEval) {
     : `use at ${simple ? formatHourShortAmPm(hour) : (HOURS_24_LABELS[hour] || `${hour}:00`)}`;
 
   const sitPhrase = getSituationPhrase(r);
+  const groupPhrase = r.scenario_type === "scaling" && scenHh !== hh
+    ? `for your group (${hh} to ${scenHh} homes)`
+    : `for your ${hh} homes`;
 
   let arrow = "";
   let directionWord = "Same";
@@ -210,19 +235,19 @@ function buildScenarioVerdict(r, capEval) {
   let sentence = "";
 
   if (r.scenario_type === "capacity") {
-    sentence = `${sitPhrase}, ${timePhrase} stays at ${scenVal.toFixed(2)} kWh per home, using ${capEval.pct.toFixed(0)}% of your limit (${capEval.label}).`;
-  } else if (absDiff < 0.0005) {
-    sentence = `${sitPhrase}, ${timePhrase} stays the same at ${scenVal.toFixed(2)} kWh per home.`;
-  } else if (diff > 0) {
+    sentence = `${sitPhrase}, ${timePhrase} ${groupPhrase} stays at ${scenKw.toFixed(1)} kW, using ${capEval.pct.toFixed(0)}% of your limit (${capEval.label}).`;
+  } else if (absDiffKw < 0.05) {
+    sentence = `${sitPhrase}, ${timePhrase} ${groupPhrase} stays the same at ${scenKw.toFixed(1)} kW.`;
+  } else if (diffKw > 0) {
     arrow = "\u2191";
     directionWord = "Up";
     directionStatus = "Watch";
-    sentence = `${sitPhrase}, ${timePhrase} goes up by ${absDiff.toFixed(2)} kWh (from ${baseVal.toFixed(2)} kWh to ${scenVal.toFixed(2)} kWh).`;
+    sentence = `${sitPhrase}, ${timePhrase} ${groupPhrase} goes up by ${absDiffKw.toFixed(1)} kW (from ${baseKw.toFixed(1)} kW to ${scenKw.toFixed(1)} kW).`;
   } else {
     arrow = "\u2193";
     directionWord = "Down";
     directionStatus = "Good";
-    sentence = `${sitPhrase}, ${timePhrase} goes down by ${absDiff.toFixed(2)} kWh (from ${baseVal.toFixed(2)} kWh to ${scenVal.toFixed(2)} kWh).`;
+    sentence = `${sitPhrase}, ${timePhrase} ${groupPhrase} goes down by ${absDiffKw.toFixed(1)} kW (from ${baseKw.toFixed(1)} kW to ${scenKw.toFixed(1)} kW).`;
   }
 
   return {
@@ -234,7 +259,7 @@ function buildScenarioVerdict(r, capEval) {
   };
 }
 
-function compute24hPeakCaption(baseVals, scenVals, scenName = "Scenario", extraNote = "") {
+function compute24hPeakCaption(baseVals, scenVals, scenName = "Scenario", extraNote = "", hhCount = getActiveGroupHouseholdCount()) {
   if (!baseVals || !baseVals.length || !scenVals || !scenVals.length) {
     return "Test a situation to see the 24-hour comparison.";
   }
@@ -257,12 +282,12 @@ function compute24hPeakCaption(baseVals, scenVals, scenName = "Scenario", extraN
 
   if (isSimpleMode()) {
     const peakHourWord = formatHourShortAmPm(scenPeakIdx);
-    const dirWord = Math.abs(ukDiff) < 0.001
+    const dirWord = Math.abs(ukDiff) < 0.05
       ? "stays about the same"
       : ukDiff > 0
-      ? `is ${Math.abs(ukDiff).toFixed(2)} kWh higher`
-      : `is ${Math.abs(ukDiff).toFixed(2)} kWh lower`;
-    const main = `Busiest hour in ${scenName} is ${peakHourWord} (${scenPeakVal.toFixed(2)} kWh per home). Busy evening use (5–7 pm) ${dirWord} than normal.`;
+      ? `is ${Math.abs(ukDiff).toFixed(1)} kW higher`
+      : `is ${Math.abs(ukDiff).toFixed(1)} kW lower`;
+    const main = `Busiest hour in ${scenName} is ${peakHourWord} (${scenPeakVal.toFixed(1)} kW across ${hhCount} homes). Busy evening use (5–7 pm) ${dirWord} than normal.`;
     return extraNote ? `${main} ${extraNote}` : main;
   }
 
@@ -271,12 +296,12 @@ function compute24hPeakCaption(baseVals, scenVals, scenName = "Scenario", extraN
   const peakLabel = HOURS_24_LABELS[scenPeakIdx] || `${scenPeakIdx}:00`;
   const basePeakLabel = HOURS_24_LABELS[basePeakIdx] || `${basePeakIdx}:00`;
 
-  const mainText = `${scenName} peaks at ${peakLabel} (${scenPeakVal.toFixed(3)} kWh vs. ${baseAtPeakVal.toFixed(3)} kWh baseline at ${peakLabel}; ${sign}${peakDelta.toFixed(3)} kWh, ${sign}${peakPct.toFixed(1)}%).`;
-  const ukText = ` UK peak (17:00-19:00) mean changes by ${ukSign}${ukDiff.toFixed(3)} kWh (${ukSign}${ukPct.toFixed(1)}%); baseline peaks at ${basePeakLabel}.`;
+  const mainText = `${scenName} (${hhCount} homes) peaks at ${peakLabel} (${scenPeakVal.toFixed(2)} kW vs. ${baseAtPeakVal.toFixed(2)} kW baseline at ${peakLabel}; ${sign}${peakDelta.toFixed(2)} kW, ${sign}${peakPct.toFixed(1)}%).`;
+  const ukText = ` UK peak (17:00-19:00) mean changes by ${ukSign}${ukDiff.toFixed(2)} kW (${ukSign}${ukPct.toFixed(1)}%); baseline peaks at ${basePeakLabel}.`;
   return `${mainText}${ukText}${extraNote ? ` ${extraNote}` : ""}`;
 }
 
-function render24hComparisonTableHtml({ caption, baseLabel, scenLabel, baseSeries, scenSeries, labels }) {
+function render24hComparisonTableHtml({ caption, baseLabel, scenLabel, baseSeries, scenSeries, labels, unit = "kW", decimals = 2 }) {
   const rowsHtml = (labels || [])
     .map((lbl, idx) => {
       const b = Number(baseSeries[idx] ?? 0);
@@ -286,9 +311,9 @@ function render24hComparisonTableHtml({ caption, baseLabel, scenLabel, baseSerie
       return `
         <tr>
           <td class="mono-ts">${escapeHtml(lbl)}</td>
-          <td class="num tabular-nums">${b.toFixed(3)} kWh</td>
-          <td class="num tabular-nums">${s.toFixed(3)} kWh</td>
-          <td class="num tabular-nums">${sign}${d.toFixed(3)} kWh</td>
+          <td class="num tabular-nums">${b.toFixed(decimals)} ${escapeHtml(unit)}</td>
+          <td class="num tabular-nums">${s.toFixed(decimals)} ${escapeHtml(unit)}</td>
+          <td class="num tabular-nums">${sign}${d.toFixed(decimals)} ${escapeHtml(unit)}</td>
         </tr>`;
     })
     .join("");
@@ -496,26 +521,36 @@ function buildScenarioInputsHtml() {
 
 function buildScenarioResultHtml(r) {
   const simple = isSimpleMode();
-  const limitKw = Number(r.effective_capacity_kw || 50);
+  const hh = Number(r.household_count || getActiveGroupHouseholdCount());
+  const scenHh = Number(r.scenario_household_count || hh);
+  const limitKw = Number(r.effective_capacity_kw || getActiveGroupCapacityKw());
   const capEval = formatCapacityDisplay(r);
   const capBadgeText = simple ? capEval.simpleBadge : capEval.detailedBadge;
   const capBadge = createStatusBadge(capEval.status, capBadgeText);
 
   const verdict = buildScenarioVerdict(r, capEval);
   const targetHourLabel = HOURS_24_LABELS[Number(r.hour)] || `${r.hour}:00`;
-  const baseVal = Number(r.baseline_prediction_kwh);
-  const scenVal = Number(r.scenario_prediction_kwh);
-  const diff = Number(r.absolute_difference_kwh);
+  const baseKw = r.baseline_group_kw !== undefined
+    ? Number(r.baseline_group_kw)
+    : Number((Number(r.baseline_prediction_kwh) * hh).toFixed(2));
+  const scenKw = r.scenario_group_kw !== undefined
+    ? Number(r.scenario_group_kw)
+    : Number((Number(r.scenario_prediction_kwh) * hh).toFixed(2));
+  const diffKw = r.group_difference_kw !== undefined
+    ? Number(r.group_difference_kw)
+    : Number((scenKw - baseKw).toFixed(2));
   const pct = Number(r.percentage_difference);
-  const sign = diff >= 0 ? "+" : "";
+  const sign = diffKw >= 0 ? "+" : "";
 
-  const baseSeries = simState.scenBaselineHourly.length ? simState.scenBaselineHourly : [baseVal];
-  const scenSeries = simState.scenOutcomeHourly.length ? simState.scenOutcomeHourly : [scenVal];
-  const chartLabels = baseSeries.length === 24 ? HOURS_24_LABELS : [targetHourLabel];
-  const baseLegendLabel = simple ? "Normal (kWh)" : "Baseline ML (kWh)";
-  const scenLegendLabel = r.is_festival_adjustment
-    ? (simple ? "What-if rule-of-thumb (kWh)" : "Scenario adjustment (kWh)")
-    : (simple ? "What-if forecast (kWh)" : "Scenario ML forecast (kWh)");
+  const baseSeriesKw = simState.scenBaselineHourly.length
+    ? scaleSeriesToGroupKw(simState.scenBaselineHourly, hh)
+    : [baseKw];
+  const scenSeriesKw = simState.scenOutcomeHourly.length
+    ? scaleSeriesToGroupKw(simState.scenOutcomeHourly, hh)
+    : [scenKw];
+  const chartLabels = baseSeriesKw.length === 24 ? HOURS_24_LABELS : [targetHourLabel];
+  const baseLegendLabel = simple ? `Normal (${hh} homes, kW)` : `Baseline (${hh} homes, kW)`;
+  const scenLegendLabel = simple ? `What-if (${scenHh} homes, kW)` : `Scenario (${scenHh} homes, kW)`;
 
   const legendHtml = createChartLegendHtml([
     { kind: "baseline", label: baseLegendLabel },
@@ -529,22 +564,25 @@ function buildScenarioResultHtml(r) {
 
   const presetMeta = getPresetMeta(r.scenario_type);
   const caption = compute24hPeakCaption(
-    simState.scenBaselineHourly,
-    simState.scenOutcomeHourly,
+    baseSeriesKw,
+    scenSeriesKw,
     simple ? presetMeta.simpleLabel : (r.scenario_name || presetMeta.label),
-    extraCapNote
+    extraCapNote,
+    scenHh
   );
 
   const chartAreaHtml = simState.scenShowAsTable
     ? render24hComparisonTableHtml({
-        caption: `24-hour baseline versus ${r.scenario_name || presetMeta.simpleLabel} electricity use`,
+        caption: `24-hour group baseline versus ${r.scenario_name || presetMeta.simpleLabel} demand (kW)`,
         baseLabel: baseLegendLabel,
         scenLabel: scenLegendLabel,
-        baseSeries,
-        scenSeries,
+        baseSeries: baseSeriesKw,
+        scenSeries: scenSeriesKw,
         labels: chartLabels,
+        unit: "kW",
+        decimals: 2,
       })
-    : `<div class="chart-box chart-box-md"><canvas id="scen-result-chart" role="img" aria-label="24-hour baseline versus what-if electricity use"></canvas></div>${legendHtml}`;
+    : `<div class="chart-box chart-box-md"><canvas id="scen-result-chart" role="img" aria-label="24-hour group baseline versus what-if electricity demand in kW"></canvas></div>${legendHtml}`;
 
   return `
     <div id="scen-result-section" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border-subtle);">
@@ -557,16 +595,16 @@ function buildScenarioResultHtml(r) {
       </div>
       <div class="grid-4" style="gap:12px;margin-top:12px;margin-bottom:14px;">
         <div class="soft-tile">
-          <span class="text-muted" style="font-size:13px;">${simple ? `Normal (${formatHourShortAmPm(r.hour)})` : `ML baseline (${targetHourLabel})`}</span>
-          <p class="tabular-nums text-baseline" style="font-size:18px;font-weight:800;margin-top:4px;">${baseVal.toFixed(simple ? 2 : 3)} kWh</p>
+          <span class="text-muted" style="font-size:13px;">${simple ? `Normal (${formatHourShortAmPm(r.hour)} · ${hh} homes)` : `Baseline (${targetHourLabel} · ${hh} homes)`}</span>
+          <p class="tabular-nums text-baseline" style="font-size:18px;font-weight:800;margin-top:4px;">${baseKw.toFixed(1)} kW</p>
         </div>
         <div class="soft-tile">
-          <span class="text-muted" style="font-size:13px;">${simple ? "What-if use" : (r.is_festival_adjustment ? "Adjusted value (manual)" : "Scenario ML prediction")}</span>
-          <p class="tabular-nums text-forecast" style="font-size:18px;font-weight:800;margin-top:4px;">${scenVal.toFixed(simple ? 2 : 3)} kWh</p>
+          <span class="text-muted" style="font-size:13px;">${simple ? `What-if use (${scenHh} homes)` : `Scenario (${scenHh} homes)`}</span>
+          <p class="tabular-nums text-forecast" style="font-size:18px;font-weight:800;margin-top:4px;">${scenKw.toFixed(1)} kW</p>
         </div>
         <div class="soft-tile">
-          <span class="text-muted" style="font-size:13px;">${simple ? "Change per home" : `Difference (${targetHourLabel})`}</span>
-          <p class="tabular-nums" style="font-size:18px;font-weight:800;margin-top:4px;color:var(--text);">${escapeHtml(verdict.directionLabel)} (${sign}${diff.toFixed(simple ? 2 : 3)} kWh${simple ? "" : `, ${sign}${pct.toFixed(1)}%`})</p>
+          <span class="text-muted" style="font-size:13px;">${simple ? "Group change" : `Group delta (${targetHourLabel})`}</span>
+          <p class="tabular-nums" style="font-size:18px;font-weight:800;margin-top:4px;color:var(--text);">${escapeHtml(verdict.directionLabel)} (${sign}${diffKw.toFixed(1)} kW${simple ? "" : `, ${sign}${pct.toFixed(1)}%`})</p>
         </div>
         <div class="soft-tile">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
@@ -577,7 +615,7 @@ function buildScenarioResultHtml(r) {
         </div>
       </div>
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
-        <h3 style="font-size:16px;font-weight:700;color:var(--text);">${simple ? "24-hour normal vs. what-if use" : "24-hour baseline vs. scenario curve"}</h3>
+        <h3 style="font-size:16px;font-weight:700;color:var(--text);">${simple ? `24-hour group normal vs. what-if (${scenHh} homes)` : `24-hour group baseline vs. scenario (${scenHh} homes)`}</h3>
         <button type="button" id="scen-table-toggle" class="btn btn-secondary btn-sm">${simState.scenShowAsTable ? "Show as chart" : "Show as table"}</button>
       </div>
       ${chartAreaHtml}
@@ -612,11 +650,12 @@ function buildSlidersCard() {
       </div>
       <input id="sim-temp-range" type="range" min="-5" max="28" step="0.5" value="${m.temp}" />
     </div>`;
+  const hh = getActiveGroupHouseholdCount();
   const lagField = `
     <div>
       <div class="field-label" style="justify-content:space-between;">
-        <span style="display:inline-flex;align-items:center;gap:6px;">${simple ? "Yesterday's same-hour use" : "Prior 24h consumption lag"} ${createGlossaryTip("lag")}</span>
-        <strong id="sim-lag-val" class="tabular-nums text-actual">${Number(m.lag_24).toFixed(2)} kWh</strong>
+        <span style="display:inline-flex;align-items:center;gap:6px;">${simple ? "Yesterday's same-hour use (per home)" : "Prior 24h consumption lag (per home)"} ${createGlossaryTip("lag")}</span>
+        <strong id="sim-lag-val" class="tabular-nums text-actual">${Number(m.lag_24).toFixed(2)} kWh/home</strong>
       </div>
       <input id="sim-lag-range" type="range" min="0.05" max="2.00" step="0.05" value="${m.lag_24}" />
     </div>`;
@@ -643,14 +682,14 @@ function buildSlidersCard() {
   return createCardHtml({
     title: simple ? "Custom weather &amp; tariff sliders" : "Counterfactual sensitivity sliders",
     subtitle: simple
-      ? "Move sliders to see how temperature, yesterday's load, or pricing change the 24-hour curve"
-      : "Perturb ambient temperature, 24h lag, or tariff inputs (ML counterfactual)",
+      ? `Adjust per-home inputs to see how total demand for your ${hh} homes changes in kW`
+      : `Perturb per-home temperature, 24h lag, or tariff inputs (scaled to ${hh}-home group kW)`,
     icon: "sliders",
     actionHtml: `<button type="button" id="match-baseline-btn" class="btn btn-secondary btn-sm">${resetLabel}</button>`,
     bodyHtml: `
       <div class="page-stack" style="gap:14px;">
         ${createFormGroupHtml({
-          title: simple ? "Weather & yesterday's use" : "Weather & prior-day load",
+          title: simple ? "Weather & yesterday's per-home use" : "Weather & prior-day per-home load",
           bodyHtml: `<div class="page-stack" style="gap:12px;">${tempField}${lagField}</div>`,
         })}
         ${createFormGroupHtml({
@@ -664,16 +703,27 @@ function buildSlidersCard() {
 
 function buildSliderOutcomeCard() {
   const simple = isSimpleMode();
-  const o = simState.origPred ? Number(simState.origPred.predicted_kwh) : 0;
-  const m = simState.modPred ? Number(simState.modPred.predicted_kwh) : 0;
-  const diff = m - o;
-  const pct = o > 0 ? (diff / o) * 100 : 0;
+  const hh = getActiveGroupHouseholdCount();
+  const limitKw = getActiveGroupCapacityKw();
+  const oKw = simState.origPred ? Number((Number(simState.origPred.predicted_kwh) * hh).toFixed(2)) : 0;
+  const mKw = simState.modPred ? Number((Number(simState.modPred.predicted_kwh) * hh).toFixed(2)) : 0;
+  const diffKw = mKw - oKw;
+  const pct = oKw > 0 ? (diffKw / oKw) * 100 : 0;
+  const utilPct = limitKw > 0 ? (mKw / limitKw) * 100 : 100;
+  const spareKw = limitKw - mKw;
+  const capStatus = utilPct > 100 ? "Over limit" : utilPct >= 80 ? "Getting close" : "OK";
+  const capNote = simple
+    ? `At 6 pm, your ${hh} homes use ${utilPct.toFixed(0)}% of the ${limitKw.toFixed(0)} kW limit (${capStatus}; ${Math.abs(spareKw).toFixed(1)} kW ${spareKw >= 0 ? "spare" : "over"}).`
+    : `At 18:00, group utilization is ${utilPct.toFixed(1)}% (${capStatus}) against ${limitKw.toFixed(0)} kW capacity (${spareKw.toFixed(1)} kW headroom).`;
+
   const errHtml = simState.sliderError
     ? `<div class="alert-banner alert-err" style="margin-bottom:10px;">${getIconSvg("alert")}<span>${escapeHtml(simState.sliderError)}</span></div>`
     : "";
 
-  const baseLegendLabel = simple ? "Normal forecast (kWh)" : "Baseline ML (kWh)";
-  const modLegendLabel = simple ? "Custom what-if (kWh)" : "Modified counterfactual (kWh)";
+  const origSeriesKw = scaleSeriesToGroupKw(simState.origHourly, hh);
+  const modSeriesKw = scaleSeriesToGroupKw(simState.modHourly, hh);
+  const baseLegendLabel = simple ? `Normal (${hh} homes, kW)` : `Baseline (${hh} homes, kW)`;
+  const modLegendLabel = simple ? `Custom (${hh} homes, kW)` : `Modified (${hh} homes, kW)`;
 
   const legendHtml = createChartLegendHtml([
     { kind: "baseline", label: baseLegendLabel },
@@ -682,41 +732,45 @@ function buildSliderOutcomeCard() {
   ]);
 
   const caption = compute24hPeakCaption(
-    simState.origHourly,
-    simState.modHourly,
-    simple ? "Custom settings" : "Modified counterfactual"
+    origSeriesKw,
+    modSeriesKw,
+    simple ? "Custom settings" : "Modified counterfactual",
+    capNote,
+    hh
   );
 
   const sliderVisualHtml = simState.sliderShowAsTable
     ? render24hComparisonTableHtml({
-        caption: "24-hour normal versus custom counterfactual hourly electricity use",
+        caption: `24-hour group normal versus custom counterfactual demand (${hh} homes, kW)`,
         baseLabel: baseLegendLabel,
         scenLabel: modLegendLabel,
-        baseSeries: simState.origHourly,
-        scenSeries: simState.modHourly,
+        baseSeries: origSeriesKw,
+        scenSeries: modSeriesKw,
         labels: HOURS_24_LABELS,
+        unit: "kW",
+        decimals: 2,
       })
-    : `<div class="chart-box chart-box-md"><canvas id="sim-slider-chart" role="img" aria-label="24-hour normal versus custom counterfactual demand"></canvas></div>${legendHtml}`;
+    : `<div class="chart-box chart-box-md"><canvas id="sim-slider-chart" role="img" aria-label="24-hour group normal versus custom counterfactual demand in kW"></canvas></div>${legendHtml}`;
 
   return createCardHtml({
-    title: simple ? "24-hour normal vs. custom settings" : "24-hour baseline vs. modified counterfactual",
-    subtitle: `Calibrated ${createGlossaryTip("calibration")} LightGBM day-ahead curve across hours 00:00-23:00 (read-only preview)`,
+    title: simple ? `24-hour group normal vs. custom (${hh} homes)` : `24-hour group baseline vs. modified (${hh} homes)`,
+    subtitle: `Scaled from calibrated ${createGlossaryTip("calibration")} LightGBM day-ahead predictions to ${hh}-home group kW (limit: ${limitKw.toFixed(0)} kW)`,
     icon: "trend",
     actionHtml: `<button type="button" id="slider-table-toggle" class="btn btn-secondary btn-sm">${simState.sliderShowAsTable ? "Show as chart" : "Show as table"}</button>`,
     bodyHtml: `
       ${errHtml}
       <div class="grid-3" style="gap:10px;margin-bottom:12px;">
         <div class="soft-tile">
-          <span class="text-muted" style="font-size:13px;">${simple ? "Normal (6 pm)" : "Baseline ML (18:00)"}</span>
-          <p class="tabular-nums text-baseline" style="font-size:18px;font-weight:800;margin-top:2px;">${o.toFixed(3)} kWh</p>
+          <span class="text-muted" style="font-size:13px;">${simple ? `Normal (6 pm · ${hh} homes)` : `Baseline (18:00 · ${hh} homes)`}</span>
+          <p class="tabular-nums text-baseline" style="font-size:18px;font-weight:800;margin-top:2px;">${oKw.toFixed(1)} kW</p>
         </div>
         <div class="soft-tile">
-          <span class="text-muted" style="font-size:13px;">${simple ? "Custom (6 pm)" : "Modified ML (18:00)"}</span>
-          <p class="tabular-nums text-forecast" style="font-size:18px;font-weight:800;margin-top:2px;">${m.toFixed(3)} kWh</p>
+          <span class="text-muted" style="font-size:13px;">${simple ? `Custom (6 pm · ${hh} homes)` : `Modified (18:00 · ${hh} homes)`}</span>
+          <p class="tabular-nums text-forecast" style="font-size:18px;font-weight:800;margin-top:2px;">${mKw.toFixed(1)} kW</p>
         </div>
         <div class="soft-tile">
-          <span class="text-muted" style="font-size:13px;">${simple ? "Evening difference (6 pm)" : "Peak-hour delta (18:00)"}</span>
-          <p class="tabular-nums" style="font-size:18px;font-weight:800;margin-top:2px;color:var(--text);">${diff >= 0 ? "+" : ""}${diff.toFixed(3)} kWh (${diff >= 0 ? "+" : ""}${pct.toFixed(1)}%)</p>
+          <span class="text-muted" style="font-size:13px;">${simple ? "Group difference (6 pm)" : "Group delta (18:00)"}</span>
+          <p class="tabular-nums" style="font-size:18px;font-weight:800;margin-top:2px;color:var(--text);">${diffKw >= 0 ? "+" : ""}${diffKw.toFixed(1)} kW (${diffKw >= 0 ? "+" : ""}${pct.toFixed(1)}%)</p>
         </div>
       </div>
       ${sliderVisualHtml}
@@ -749,16 +803,19 @@ function buildScenarioHistoryCard() {
   const simple = isSimpleMode();
   const rowsHtml = simState.historyRuns.map((run) => {
     const isExp = simState.expandedRunIds.has(run.id);
-    const manualTag = createStatusBadge(
-      run.is_festival_adjustment ? "Manual" : "Forecast",
-      getModelTypeLabel(Boolean(run.is_festival_adjustment))
-    );
-    const baseVal = Number(run.baseline_prediction);
-    const scenVal = Number(run.scenario_prediction);
-    const diff = run.absolute_difference !== undefined ? Number(run.absolute_difference) : scenVal - baseVal;
+    const hh = Number(run.household_count || getActiveGroupHouseholdCount());
+    const baseKw = run.baseline_group_kw !== undefined
+      ? Number(run.baseline_group_kw)
+      : Number((Number(run.baseline_prediction) * hh).toFixed(2));
+    const scenKw = run.scenario_group_kw !== undefined
+      ? Number(run.scenario_group_kw)
+      : Number((Number(run.scenario_prediction) * hh).toFixed(2));
+    const diffKw = run.group_difference_kw !== undefined
+      ? Number(run.group_difference_kw)
+      : Number((scenKw - baseKw).toFixed(2));
     const pct = run.percentage_difference !== undefined
       ? Number(run.percentage_difference)
-      : (baseVal > 0 ? (diff / baseVal) * 100 : 0);
+      : (baseKw > 0 ? (diffKw / baseKw) * 100 : 0);
 
     const meta = run.result_metadata || {};
     let utilCell = `<span class="text-muted">Not recorded</span>`;
@@ -794,13 +851,12 @@ function buildScenarioHistoryCard() {
           <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
             <strong style="font-size:13px;color:var(--text);">${escapeHtml(run.scenario_name)}</strong>
             <span class="badge badge-neutral">${escapeHtml(run.scenario_type)}</span>
-            ${manualTag}
           </div>
         </td>
         <td class="tabular-nums">${escapeHtml(scopeText)}</td>
-        <td class="num tabular-nums">${baseVal.toFixed(3)}</td>
-        <td class="num tabular-nums">${scenVal.toFixed(3)}</td>
-        <td class="num tabular-nums">${diff >= 0 ? "+" : ""}${diff.toFixed(3)} (${diff >= 0 ? "+" : ""}${pct.toFixed(1)}%)</td>
+        <td class="num tabular-nums">${baseKw.toFixed(1)}</td>
+        <td class="num tabular-nums">${scenKw.toFixed(1)}</td>
+        <td class="num tabular-nums">${diffKw >= 0 ? "+" : ""}${diffKw.toFixed(1)} kW (${diffKw >= 0 ? "+" : ""}${pct.toFixed(1)}%)</td>
         <td>${utilCell}</td>
         <td>
           <div style="display:flex;justify-content:flex-end;gap:8px;">
@@ -821,9 +877,9 @@ function buildScenarioHistoryCard() {
                <th scope="col">${simple ? "Saved" : "Timestamp"}</th>
                <th scope="col">${simple ? "Plan" : "Scenario"}</th>
                <th scope="col">${simple ? "Tested limit & scope" : "Capacity limit & scope"}</th>
-               <th scope="col" class="num">${simple ? "Normal (kWh)" : "Baseline (kWh)"}</th>
-               <th scope="col" class="num">${simple ? "What-if (kWh)" : "Scenario (kWh)"}</th>
-               <th scope="col" class="num">${simple ? "Change" : "Delta"}</th>
+               <th scope="col" class="num">${simple ? "Normal (kW)" : "Baseline (kW)"}</th>
+               <th scope="col" class="num">${simple ? "What-if (kW)" : "Scenario (kW)"}</th>
+               <th scope="col" class="num">${simple ? "Group change" : "Group delta"}</th>
                <th scope="col">${simple ? "Limit check" : "Capacity status (&lt;80 / 80-100 / &gt;100%)"}</th>
                <th scope="col" style="text-align:right;">Actions</th>
              </tr>
@@ -917,7 +973,7 @@ function bindSimulatorEvents() {
     lagRange.addEventListener("input", (e) => {
       simState.modified.lag_24 = Number(e.target.value);
       const valEl = document.getElementById("sim-lag-val");
-      if (valEl) valEl.textContent = `${simState.modified.lag_24.toFixed(2)} kWh`;
+      if (valEl) valEl.textContent = `${simState.modified.lag_24.toFixed(2)} kWh/home`;
     });
   }
 
@@ -1180,6 +1236,10 @@ function renderSliderChart() {
   if (!canvas || !simState.origHourly.length || !simState.modHourly.length) return;
   if (simState.sliderChart) simState.sliderChart.destroy();
   const simple = isSimpleMode();
+  const hh = getActiveGroupHouseholdCount();
+  const origSeriesKw = scaleSeriesToGroupKw(simState.origHourly, hh);
+  const modSeriesKw = scaleSeriesToGroupKw(simState.modHourly, hh);
+  const maxVal = Math.max(...origSeriesKw, ...modSeriesKw, 1);
 
   simState.sliderChart = new Chart(canvas.getContext("2d"), {
     type: "line",
@@ -1187,21 +1247,21 @@ function renderSliderChart() {
       labels: HOURS_24_LABELS,
       datasets: [
         {
-          label: simple ? "Normal forecast (kWh)" : "Baseline ML (kWh)",
+          label: simple ? `Normal (${hh} homes, kW)` : `Baseline (${hh} homes, kW)`,
           shortLabel: simple ? "Normal" : "Baseline",
-          data: simState.origHourly,
+          data: origSeriesKw,
           ...getDatasetStyle("baseline"),
         },
         {
-          label: simple ? "Custom what-if (kWh)" : "Modified counterfactual (kWh)",
+          label: simple ? `Custom (${hh} homes, kW)` : `Modified (${hh} homes, kW)`,
           shortLabel: simple ? "Custom" : "Modified",
-          data: simState.modHourly,
+          data: modSeriesKw,
           ...getDatasetStyle("forecast"),
         },
       ],
     },
     options: getBaseChartOptions({
-      yTitle: "Demand (kWh)",
+      yTitle: "Group Demand (kW)",
       xMaxTicks: 8,
       showLegend: false,
       topPad: 28,
@@ -1209,7 +1269,7 @@ function renderSliderChart() {
       ukPeakBand: { enabled: true, label: "UK peak" },
       directLabels: { enabled: true, lineLabels: true },
       extraScales: {
-        y: { suggestedMax: Math.ceil((Math.max(...simState.origHourly, ...simState.modHourly) + 0.16) * 10) / 10 },
+        y: { suggestedMax: Math.ceil(maxVal * 1.12) },
       },
     }),
   });
@@ -1222,9 +1282,22 @@ function renderScenarioChart() {
 
   const simple = isSimpleMode();
   const r = simState.scenarioResult;
-  const baseSeries = simState.scenBaselineHourly.length ? simState.scenBaselineHourly : [Number(r.baseline_prediction_kwh)];
-  const scenSeries = simState.scenOutcomeHourly.length ? simState.scenOutcomeHourly : [Number(r.scenario_prediction_kwh)];
+  const hh = Number(r.household_count || getActiveGroupHouseholdCount());
+  const scenHh = Number(r.scenario_household_count || hh);
+  const baseKw = r.baseline_group_kw !== undefined
+    ? Number(r.baseline_group_kw)
+    : Number((Number(r.baseline_prediction_kwh) * hh).toFixed(2));
+  const scenKw = r.scenario_group_kw !== undefined
+    ? Number(r.scenario_group_kw)
+    : Number((Number(r.scenario_prediction_kwh) * hh).toFixed(2));
+  const baseSeries = simState.scenBaselineHourly.length
+    ? scaleSeriesToGroupKw(simState.scenBaselineHourly, hh)
+    : [baseKw];
+  const scenSeries = simState.scenOutcomeHourly.length
+    ? scaleSeriesToGroupKw(simState.scenOutcomeHourly, hh)
+    : [scenKw];
   const labels = baseSeries.length === 24 ? HOURS_24_LABELS : [HOURS_24_LABELS[Number(r.hour)] || `${r.hour}:00`];
+  const maxVal = Math.max(...baseSeries, ...scenSeries, 1);
 
   simState.scenarioChart = new Chart(canvas.getContext("2d"), {
     type: "line",
@@ -1232,15 +1305,13 @@ function renderScenarioChart() {
       labels,
       datasets: [
         {
-          label: simple ? "Normal (kWh)" : "Baseline ML (kWh)",
+          label: simple ? `Normal (${hh} homes, kW)` : `Baseline (${hh} homes, kW)`,
           shortLabel: simple ? "Normal" : "Baseline",
           data: baseSeries,
           ...getDatasetStyle("baseline"),
         },
         {
-          label: r.is_festival_adjustment
-            ? (simple ? "What-if rule-of-thumb (kWh)" : "Scenario adjustment (kWh)")
-            : (simple ? "What-if forecast (kWh)" : "Scenario ML forecast (kWh)"),
+          label: simple ? `What-if (${scenHh} homes, kW)` : `Scenario (${scenHh} homes, kW)`,
           shortLabel: simple ? "What-if" : "Scenario",
           data: scenSeries,
           ...getDatasetStyle("forecast"),
@@ -1248,7 +1319,7 @@ function renderScenarioChart() {
       ],
     },
     options: getBaseChartOptions({
-      yTitle: "Demand (kWh)",
+      yTitle: "Group Demand (kW)",
       xMaxTicks: 8,
       showLegend: false,
       topPad: 28,
@@ -1256,7 +1327,7 @@ function renderScenarioChart() {
       ukPeakBand: { enabled: true, label: "UK peak" },
       directLabels: { enabled: true, lineLabels: true },
       extraScales: {
-        y: { suggestedMax: Math.ceil((Math.max(...baseSeries, ...scenSeries) + 0.16) * 10) / 10 },
+        y: { suggestedMax: Math.ceil(maxVal * 1.12) },
       },
     }),
   });

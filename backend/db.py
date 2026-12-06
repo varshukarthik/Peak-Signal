@@ -1503,6 +1503,7 @@ def get_scenario_history(limit: int = 50, offset: int = 0) -> Dict[str, Any]:
         SELECT sr.*,
                p.portfolio_name AS joined_portfolio_name,
                p.is_deleted AS portfolio_is_deleted,
+               (SELECT COUNT(*) FROM portfolio_households ph WHERE ph.portfolio_id = sr.portfolio_id) AS portfolio_hh_count,
                sp.temp, sp.apparent_temp, sp.humidity, sp.is_weekend, sp.holiday,
                sp.festival_name, sp.festival_adjustment_pct, sp.baseline_kwh,
                sp.current_capacity_kw, sp.alternative_capacity_kw, sp.demand_reduction_pct,
@@ -1529,6 +1530,16 @@ def get_scenario_history(limit: int = 50, offset: int = 0) -> Dict[str, Any]:
             port_label = "Portfolio deleted (restorable)"
         else:
             port_label = r["joined_portfolio_name"]
+        base_pred = round(_to_float(r["baseline_prediction"]), 4)
+        scen_pred = round(_to_float(r["scenario_prediction"]), 4)
+        hh_count = (
+            int(r["current_households"])
+            if r["current_households"] is not None
+            else (int(r["portfolio_hh_count"]) if r["portfolio_hh_count"] else 60)
+        )
+        base_group_kw = round(base_pred * hh_count, 2)
+        scen_group_kw = round(scen_pred * hh_count, 2)
+        group_diff_kw = round(scen_group_kw - base_group_kw, 2)
         records.append({
             "id": int(r["id"]),
             "portfolio_id": r["portfolio_id"],
@@ -1536,10 +1547,14 @@ def get_scenario_history(limit: int = 50, offset: int = 0) -> Dict[str, Any]:
             "created_by": int(r["created_by"]),
             "scenario_name": r["scenario_name"],
             "scenario_type": r["scenario_type"],
-            "baseline_prediction": round(_to_float(r["baseline_prediction"]), 4),
-            "scenario_prediction": round(_to_float(r["scenario_prediction"]), 4),
+            "baseline_prediction": base_pred,
+            "scenario_prediction": scen_pred,
             "absolute_difference": round(_to_float(r["absolute_difference"]), 4),
             "percentage_difference": round(_to_float(r["percentage_difference"]), 2),
+            "household_count": hh_count,
+            "baseline_group_kw": base_group_kw,
+            "scenario_group_kw": scen_group_kw,
+            "group_difference_kw": group_diff_kw,
             "is_peak_period": bool(r["is_peak_period"]),
             "is_festival_adjustment": bool(r["is_festival_adjustment"]),
             "festival_note": r["festival_note"],
