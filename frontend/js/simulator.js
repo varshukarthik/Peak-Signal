@@ -385,16 +385,13 @@ function buildScenarioCardItemHtml(p) {
   const simple = isSimpleMode();
   const title = simple ? p.simpleLabel : p.label;
   const desc = simple ? p.simpleDesc : p.desc;
-  const badgeKind = p.manual ? "Manual" : "Forecast";
-  const badgeText = getModelTypeLabel(p.manual);
-  const tag = createStatusBadge(badgeKind, badgeText);
   return createScenarioCardHtml({
     title,
     desc,
     attrName: "data-scen-type",
     attrVal: p.type,
     active: simState.selectedType === p.type,
-    tag,
+    tag: "",
   });
 }
 
