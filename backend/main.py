@@ -10,19 +10,24 @@ Run server:
     uvicorn main:app --host 127.0.0.1 --port 8000
 """
 
+import logging
 import os
 import threading
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import joblib
 import pandas as pd
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
 import db
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+perf_logger = logging.getLogger("peaksignal.perf")
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 MODEL_CANDIDATES = [
@@ -67,7 +72,37 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Process-Time-Ms", "Server-Timing"],
 )
+
+
+@app.middleware("http")
+async def performance_monitoring_middleware(request: Request, call_next):
+    """Measure API processing time and DB query time without exposing credentials."""
+    token = db.reset_request_db_metrics()
+    t0 = time.perf_counter()
+    try:
+        response = await call_next(request)
+    finally:
+        total_ms = (time.perf_counter() - t0) * 1000.0
+        db_metrics = db.get_request_db_metrics()
+        db._DB_METRICS_VAR.reset(token)
+
+    db_ms = db_metrics["db_ms"]
+    queries = int(db_metrics["queries"])
+    response.headers["X-Process-Time-Ms"] = f"{total_ms:.2f}"
+    response.headers["Server-Timing"] = f'app;dur={total_ms:.2f}, db;dur={db_ms:.2f};desc="queries={queries}"'
+    if request.url.path not in ("/favicon.ico",):
+        perf_logger.info(
+            "%s %s -> %s | total=%.2fms db=%.2fms queries=%d",
+            request.method,
+            request.url.path,
+            response.status_code,
+            total_ms,
+            db_ms,
+            queries,
+        )
+    return response
 
 
 def _warm_cache() -> None:
@@ -77,6 +112,7 @@ def _warm_cache() -> None:
         lambda: db.get_analytics_snapshot("model_insights"),
         lambda: db.get_portfolio_insights(),
         lambda: db.get_portfolio_capacity_adequacy(),
+        lambda: db.get_dashboard_summary(),
         lambda: db.get_available_households_metadata(),
         lambda: db.get_peak_load_analytics(),
     ):
@@ -349,10 +385,34 @@ def predict_single(
 
 @app.post("/predict/batch", response_model=BatchPredictionResponse)
 def predict_batch(payload: BatchPredictionInput) -> BatchPredictionResponse:
-    """Run batch inference for up to 168 hourly feature vectors."""
-    results = [_predict_record(item) for item in payload.records]
-    total_kwh = sum(r.predicted_kwh for r in results)
-    peak_kwh = sum(r.predicted_kwh for r in results if r.is_peak_period)
+    """Run vectorized batch inference for up to 168 hourly feature vectors in one pipeline call."""
+    records = payload.records
+    batch_df = pd.DataFrame([item.model_dump() for item in records])
+    raw_preds = pipeline.predict(batch_df)
+    results: List[DemandPredictionResponse] = []
+    total_kwh = 0.0
+    peak_kwh = 0.0
+    for item, raw_val in zip(records, raw_preds):
+        raw_pred = float(raw_val)
+        correction = float(hour_correction.get(item.hour, hour_correction.get(str(item.hour), 0.0)))
+        final_pred = round(max(raw_pred + correction, 0.0), 4)
+        is_peak = item.hour in (17, 18, 19)
+        total_kwh += final_pred
+        if is_peak:
+            peak_kwh += final_pred
+        results.append(
+            DemandPredictionResponse(
+                predicted_kwh=final_pred,
+                raw_model_prediction=round(raw_pred, 4),
+                hour_correction_applied=round(correction, 4),
+                is_peak_period=is_peak,
+                tariff_type="Time-of-Use" if item.is_tou == 1 else "Standard Flat",
+                hour=item.hour,
+                price_band=item.price_band,
+                acorn_group=item.acorn_group,
+                model_used=model_name,
+            )
+        )
     return BatchPredictionResponse(
         total_records=len(results),
         total_predicted_kwh=round(total_kwh, 4),
@@ -364,6 +424,12 @@ def predict_batch(payload: BatchPredictionInput) -> BatchPredictionResponse:
 # ---------------------------------------------------------------------------
 # Analytics & Presets Endpoints
 # ---------------------------------------------------------------------------
+@app.get("/api/dashboard/summary")
+def dashboard_summary(portfolio_id: Optional[int] = None) -> Dict[str, Any]:
+    """Consolidated dashboard summary: houses, consumption, coincident peak, accuracy, and overview series."""
+    return db.get_dashboard_summary(portfolio_id=portfolio_id)
+
+
 @app.get("/analytics/overview")
 def analytics_overview() -> Dict[str, Any]:
     """Return precomputed overview KPIs, test series, and distributions."""

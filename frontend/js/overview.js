@@ -11,42 +11,130 @@ const overviewState = {
   data: null,
   portfolio: null,
   capacity: null,
-  modelInsights: null,
+  forecastAccuracy: null,
   horizonHours: [24, 48, 72].includes(initialHorizon) ? initialHorizon : 72,
   heroChart: null,
 };
 
-async function loadOverviewPage() {
+function renderOverviewSkeletonShell() {
   const root = document.getElementById("page-root");
-  showLoading(root, "Checking your homes and building the outlook...");
+  if (!root) return;
+  if (overviewState.heroChart) {
+    overviewState.heroChart.destroy();
+    overviewState.heroChart = null;
+  }
+
+  const skeletonKpis = `
+    <section id="overview-kpi-strip" class="kpi-strip" aria-label="Portfolio key metrics">
+      ${[0, 1, 2, 3]
+        .map(
+          () => `
+          <article class="kpi-tile">
+            <div class="kpi-icon kpi-icon-blue" aria-hidden="true"></div>
+            <div class="kpi-tile-text" style="flex:1;">
+              <span class="skeleton-block skeleton-val"></span>
+              <span class="skeleton-block skeleton-line med" style="margin-bottom:0;"></span>
+            </div>
+          </article>`
+        )
+        .join("")}
+    </section>`;
+
+  root.innerHTML = `
+    <div class="home-dashboard">
+      ${buildHeroSectionHtml()}
+      <div id="overview-data-error"></div>
+      ${skeletonKpis}
+      <div class="home-split-grid">
+        <section id="overview-chart-card" class="card dash-card" aria-label="Real Use vs. Forecast">
+          <div class="dash-card-header">
+            <div>
+              <h2 class="dash-card-title">Real Use vs. Forecast</h2>
+              <p id="overview-chart-subtitle" class="dash-card-subtitle">${overviewState.horizonHours}-hour sample window in December 2013.</p>
+            </div>
+            <div id="horizon-controls" class="horizon-pills" role="group" aria-label="Time window">
+              ${[24, 48, 72]
+                .map(
+                  (hrs) => `
+                  <button type="button" data-seg-val="${hrs}" class="horizon-pill ${overviewState.horizonHours === hrs ? "active" : ""}">
+                    ${hrs}H
+                  </button>`
+                )
+                .join("")}
+            </div>
+          </div>
+          <div id="overview-chart-body" class="chart-box-compact">
+            <span class="skeleton-block skeleton-chart"></span>
+          </div>
+        </section>
+        <section id="overview-status-card" class="card dash-card" aria-label="Demand Status">
+          <div class="dash-card-header">
+            <h2 class="dash-card-title">Demand Status</h2>
+          </div>
+          <div class="demand-status-body">
+            <span class="skeleton-block skeleton-gauge"></span>
+            <div class="status-metrics-list">
+              <span class="skeleton-block skeleton-line"></span>
+              <span class="skeleton-block skeleton-line med"></span>
+              <span class="skeleton-block skeleton-line short" style="margin-bottom:0;"></span>
+            </div>
+          </div>
+        </section>
+      </div>
+      <div class="home-split-grid">
+        ${buildExplorePlatformCardHtml()}
+        <section id="overview-insights-card" class="card dash-card" aria-label="Key Insights">
+          <div class="dash-card-header" style="margin-bottom:12px;">
+            <h2 class="dash-card-title dash-title-with-icon">
+              <span class="dash-title-icon">${getIconSvg("lightbulb")}</span>
+              <span>Key Insights</span>
+            </h2>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <span class="skeleton-block skeleton-line"></span>
+            <span class="skeleton-block skeleton-line med"></span>
+            <span class="skeleton-block skeleton-line" style="margin-bottom:0;"></span>
+          </div>
+        </section>
+      </div>
+    </div>`;
+
+  bindOverviewEvents();
+  if (typeof markPageRender === "function") markPageRender("overview:shell");
+}
+
+async function loadOverviewPage() {
+  renderOverviewSkeletonShell();
   try {
-    const [ovRes, portRes, capRes, modelRes] = await Promise.allSettled([
-      getOverviewAnalytics(),
-      getPortfolioInsights(),
-      getCapacityAdequacy(),
-      getModelInsights(),
-    ]);
-    if (ovRes.status !== "fulfilled") throw ovRes.reason;
-    overviewState.data = ovRes.value;
-    overviewState.portfolio = portRes.status === "fulfilled" ? portRes.value : null;
-    overviewState.capacity = capRes.status === "fulfilled" ? capRes.value : null;
-    overviewState.modelInsights = modelRes.status === "fulfilled" ? modelRes.value : null;
+    const summary = await getDashboardSummary();
+    if (!summary || !summary.overview) {
+      throw new Error("Dashboard summary is missing overview analytics.");
+    }
+    overviewState.data = summary.overview;
+    overviewState.portfolio = summary.portfolio_insights || null;
+    overviewState.capacity = summary.capacity || null;
+    overviewState.forecastAccuracy = summary.forecast_accuracy || null;
     renderOverviewPage();
+    if (typeof markPageRender === "function") markPageRender("overview:data");
     renderTourBannerIfNeeded();
   } catch (err) {
-    showError(root, err, loadOverviewPage);
+    const errBox = document.getElementById("overview-data-error");
+    if (errBox) {
+      showError(errBox, err, loadOverviewPage);
+    } else {
+      showError(document.getElementById("page-root"), err, loadOverviewPage);
+    }
   }
 }
 
-function getAccuracyMetrics(modelInsights) {
-  const rows = modelInsights?.test_benchmark || [];
-  const calibrated =
-    rows.find((r) => /hour calibration|calibrated/i.test(String(r.model || ""))) || null;
-  const naive = rows.find((r) => /last week/i.test(String(r.model || ""))) || null;
-  const peakWape = calibrated && Number.isFinite(Number(calibrated.peak_wape)) ? Number(calibrated.peak_wape) : 5.74;
-  const naiveWape = naive && Number.isFinite(Number(naive.peak_wape)) ? Number(naive.peak_wape) : 6.26;
-  const accuracyPct = 100 - peakWape;
-  return { peakWape, naiveWape, accuracyPct };
+function getAccuracyMetrics(forecastAccuracy) {
+  if (forecastAccuracy && Number.isFinite(Number(forecastAccuracy.peak_wape))) {
+    const peakWape = Number(forecastAccuracy.peak_wape);
+    const naiveWape = Number(forecastAccuracy.naive_wape ?? 6.26);
+    const accuracyPct = Number(forecastAccuracy.accuracy_pct ?? (100 - peakWape));
+    return { peakWape, naiveWape, accuracyPct };
+  }
+  return { peakWape: 5.74, naiveWape: 6.26, accuracyPct: 94.26 };
 }
 
 function buildHeroIllustrationSvg() {
@@ -388,8 +476,7 @@ function buildKeyInsightsCardHtml(homes, peakKw, headroomKw, busiestHourWord, pe
 }
 
 function renderOverviewPage() {
-  const root = document.getElementById("page-root");
-  const { data, portfolio, capacity, modelInsights } = overviewState;
+  const { data, portfolio, capacity, forecastAccuracy } = overviewState;
   const slice = (data.actual_vs_predicted || []).slice(-overviewState.horizonHours);
 
   const homes = Number(capacity?.monitored_households ?? portfolio?.monitored_households ?? 60);
@@ -398,7 +485,7 @@ function renderOverviewPage() {
   const headroomKw = Number(capacity?.headroom_kw ?? limitKw - peakKw);
   const utilizationPct = Number(capacity?.utilization_pct ?? (limitKw > 0 ? (peakKw / limitKw) * 100 : 88));
 
-  const { peakWape, naiveWape, accuracyPct } = getAccuracyMetrics(modelInsights);
+  const { peakWape, naiveWape, accuracyPct } = getAccuracyMetrics(forecastAccuracy);
 
   const dist = data.hourly_distribution || [];
   const peakHourPt = dist.reduce(
@@ -407,52 +494,38 @@ function renderOverviewPage() {
   );
   const busiestHourWord = peakHourPt ? formatHourShortAmPm(peakHourPt.hour) : "7 pm";
 
-  const horizonControl = `
-    <div id="horizon-controls" class="horizon-pills" role="group" aria-label="Time window">
-      ${[24, 48, 72]
-        .map(
-          (hrs) => `
-          <button type="button" data-seg-val="${hrs}" class="horizon-pill ${overviewState.horizonHours === hrs ? "active" : ""}">
-            ${hrs}H
-          </button>`
-        )
-        .join("")}
-    </div>`;
+  const kpiEl = document.getElementById("overview-kpi-strip");
+  if (kpiEl) {
+    kpiEl.outerHTML = buildKpiStripHtml(peakKw, limitKw, headroomKw, accuracyPct);
+  }
 
-  const chartLegend = `
-    <div class="hero-chart-legend">
-      <span class="legend-item"><span class="legend-line-actual"></span><span>Actual Use</span></span>
-      <span class="legend-item"><span class="legend-line-forecast"></span><span>Forecast</span></span>
-      <span class="legend-item"><span class="legend-box-busy"></span><span>Busy Hours (5–7 pm)</span></span>
-    </div>`;
+  const statusEl = document.getElementById("overview-status-card");
+  if (statusEl) {
+    statusEl.outerHTML = buildDemandStatusCardHtml(peakKw, limitKw, headroomKw, utilizationPct);
+  }
 
-  root.innerHTML = `
-    <div class="home-dashboard">
-      ${buildHeroSectionHtml()}
-      ${buildKpiStripHtml(peakKw, limitKw, headroomKw, accuracyPct)}
-      <div class="home-split-grid">
-        <section class="card dash-card" aria-label="Real Use vs. Forecast">
-          <div class="dash-card-header">
-            <div>
-              <h2 class="dash-card-title">Real Use vs. Forecast</h2>
-              <p class="dash-card-subtitle">${overviewState.horizonHours}-hour sample window in December 2013.</p>
-            </div>
-            ${horizonControl}
-          </div>
-          <div class="chart-box-compact">
-            <canvas id="overview-hero-chart" role="img" aria-label="Actual versus forecast electricity demand"></canvas>
-          </div>
-          ${chartLegend}
-        </section>
-        ${buildDemandStatusCardHtml(peakKw, limitKw, headroomKw, utilizationPct)}
-      </div>
-      <div class="home-split-grid">
-        ${buildExplorePlatformCardHtml()}
-        ${buildKeyInsightsCardHtml(homes, peakKw, headroomKw, busiestHourWord, peakWape, naiveWape)}
-      </div>
-    </div>`;
+  const insightsEl = document.getElementById("overview-insights-card");
+  if (insightsEl) {
+    insightsEl.outerHTML = buildKeyInsightsCardHtml(homes, peakKw, headroomKw, busiestHourWord, peakWape, naiveWape);
+  }
 
-  bindOverviewEvents();
+  const chartBody = document.getElementById("overview-chart-body");
+  if (chartBody) {
+    chartBody.innerHTML = `<canvas id="overview-hero-chart" role="img" aria-label="Actual versus forecast electricity demand"></canvas>`;
+  }
+
+  const chartCard = document.getElementById("overview-chart-card");
+  if (chartCard && !chartCard.querySelector(".hero-chart-legend")) {
+    chartCard.insertAdjacentHTML(
+      "beforeend",
+      `<div class="hero-chart-legend">
+        <span class="legend-item"><span class="legend-line-actual"></span><span>Actual Use</span></span>
+        <span class="legend-item"><span class="legend-line-forecast"></span><span>Forecast</span></span>
+        <span class="legend-item"><span class="legend-box-busy"></span><span>Busy Hours (5–7 pm)</span></span>
+      </div>`
+    );
+  }
+
   renderHeroChart(slice);
   applyRolePermissions();
 }
@@ -463,8 +536,18 @@ function bindOverviewEvents() {
     wrap.addEventListener("click", (e) => {
       const btn = e.target.closest("button[data-seg-val]");
       if (!btn) return;
-      overviewState.horizonHours = Number(btn.getAttribute("data-seg-val"));
-      renderOverviewPage();
+      const hrs = Number(btn.getAttribute("data-seg-val"));
+      if (hrs === overviewState.horizonHours) return;
+      overviewState.horizonHours = hrs;
+      wrap.querySelectorAll("button[data-seg-val]").forEach((b) => {
+        b.classList.toggle("active", Number(b.getAttribute("data-seg-val")) === hrs);
+      });
+      const sub = document.getElementById("overview-chart-subtitle");
+      if (sub) sub.textContent = `${hrs}-hour sample window in December 2013.`;
+      if (overviewState.data) {
+        const slice = (overviewState.data.actual_vs_predicted || []).slice(-hrs);
+        renderHeroChart(slice);
+      }
     });
   }
 }

@@ -7,9 +7,11 @@ normalized CRUD operations, and analytical queries using mysql-connector-python.
 No ORM is used so every SQL query is explicit and easy to inspect.
 """
 
+import contextvars
 import copy
 import functools
 import json
+import logging
 import os
 import threading
 import time
@@ -20,7 +22,33 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import mysql.connector
+from mysql.connector import errors as mysql_errors
 from mysql.connector import pooling
+
+logger = logging.getLogger("peaksignal.db")
+
+# Per-request DB timing accumulator (milliseconds, query count)
+_DB_METRICS_VAR: contextvars.ContextVar[Optional[Dict[str, float]]] = contextvars.ContextVar(
+    "peaksignal_db_metrics", default=None
+)
+
+
+def reset_request_db_metrics() -> contextvars.Token:
+    """Initialize per-request DB timing counters and return reset token."""
+    return _DB_METRICS_VAR.set({"db_ms": 0.0, "queries": 0})
+
+
+def get_request_db_metrics() -> Dict[str, float]:
+    """Return accumulated DB time (ms) and query count for the current request."""
+    m = _DB_METRICS_VAR.get()
+    return dict(m) if m is not None else {"db_ms": 0.0, "queries": 0}
+
+
+def _record_db_timing(elapsed_ms: float) -> None:
+    m = _DB_METRICS_VAR.get()
+    if m is not None:
+        m["db_ms"] += elapsed_ms
+        m["queries"] += 1
 
 # Single source of truth for portfolio/scenario capacity utilization thresholds.
 # Boundary behaviour (inclusive at both ends of "Getting close"):
@@ -70,7 +98,7 @@ def invalidate_read_cache() -> None:
         _READ_CACHE.clear()
 
 
-def cached_read(ttl_sec: int = 300):
+def cached_read(ttl_sec: int = 300, use_deepcopy: bool = False):
     """Thread-safe TTL cache for read-only DB queries, invalidated on every write."""
     def decorator(func):
         @functools.wraps(func)
@@ -80,10 +108,11 @@ def cached_read(ttl_sec: int = 300):
             with _CACHE_LOCK:
                 entry = _READ_CACHE.get(key)
                 if entry is not None and now < entry[0]:
-                    return copy.deepcopy(entry[1])
+                    return copy.deepcopy(entry[1]) if use_deepcopy else entry[1]
             result = func(*args, **kwargs)
+            stored = copy.deepcopy(result) if use_deepcopy else result
             with _CACHE_LOCK:
-                _READ_CACHE[key] = (time.monotonic() + ttl_sec, copy.deepcopy(result))
+                _READ_CACHE[key] = (time.monotonic() + ttl_sec, stored)
             return result
         return wrapper
     return decorator
@@ -93,21 +122,36 @@ def _get_pool() -> pooling.MySQLConnectionPool:
     """Create the MySQL connection pool lazily on first database access."""
     global _POOL
     if _POOL is None:
-        _POOL = pooling.MySQLConnectionPool(
-            pool_name="peaksignal_pool",
-            pool_size=8,
-            host=os.getenv("MYSQL_HOST", "127.0.0.1"),
-            port=int(os.getenv("MYSQL_PORT", "3306")),
-            user=os.getenv("MYSQL_USER", "root"),
-            password=os.getenv("MYSQL_PASSWORD", ""),
-            database=os.getenv("MYSQL_DATABASE", "peaksignal"),
-        )
+        pool_kwargs: Dict[str, Any] = {
+            "pool_name": "peaksignal_pool",
+            "pool_size": int(os.getenv("MYSQL_POOL_SIZE", "8")),
+            "pool_reset_session": True,
+            "connect_timeout": int(os.getenv("MYSQL_CONNECT_TIMEOUT", "10")),
+            "host": os.getenv("MYSQL_HOST", "127.0.0.1"),
+            "port": int(os.getenv("MYSQL_PORT", "3306")),
+            "user": os.getenv("MYSQL_USER", "root"),
+            "password": os.getenv("MYSQL_PASSWORD", ""),
+            "database": os.getenv("MYSQL_DATABASE", "peaksignal"),
+        }
+        ssl_ca = os.getenv("MYSQL_SSL_CA", "").strip()
+        if ssl_ca:
+            pool_kwargs["ssl_ca"] = ssl_ca
+            pool_kwargs["ssl_verify_cert"] = True
+        if os.getenv("MYSQL_SSL_DISABLED", "").strip().lower() in ("1", "true", "yes"):
+            pool_kwargs["ssl_disabled"] = True
+        _POOL = pooling.MySQLConnectionPool(**pool_kwargs)
     return _POOL
 
 
 def get_connection():
-    """Borrow a pooled MySQL connection."""
-    return _get_pool().get_connection()
+    """Borrow a pooled MySQL connection, reconnecting if the idle socket dropped."""
+    conn = _get_pool().get_connection()
+    try:
+        if not conn.is_connected():
+            conn.reconnect(attempts=1, delay=0)
+    except Exception:
+        pass
+    return conn
 
 
 def _to_float(val: Any, default: float = 0.0) -> float:
@@ -129,42 +173,69 @@ def _utc_now_naive() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+def _run_select(sql: str, params: Tuple[Any, ...], fetch_many: bool) -> Any:
+    """Execute a parameterized SELECT query with one-shot stale-connection retry and timing."""
+    t0 = time.perf_counter()
+    for attempt in range(2):
+        conn = get_connection()
+        cur = None
+        try:
+            cur = conn.cursor(dictionary=True)
+            cur.execute(sql, params)
+            res = cur.fetchall() if fetch_many else cur.fetchone()
+            _record_db_timing((time.perf_counter() - t0) * 1000.0)
+            return res
+        except (mysql_errors.OperationalError, mysql_errors.InterfaceError) as exc:
+            if attempt == 0:
+                logger.warning("Transient MySQL read error, retrying once: %s", type(exc).__name__)
+                try:
+                    conn.reconnect(attempts=1, delay=0)
+                except Exception:
+                    pass
+                continue
+            raise
+        finally:
+            if cur is not None:
+                cur.close()
+            conn.close()
+
+
 def fetch_one(sql: str, params: Tuple[Any, ...] = ()) -> Optional[Dict[str, Any]]:
     """Execute a parameterized SELECT query and return one dict row or None."""
-    conn = get_connection()
-    try:
-        cur = conn.cursor(dictionary=True)
-        cur.execute(sql, params)
-        return cur.fetchone()
-    finally:
-        cur.close()
-        conn.close()
+    return _run_select(sql, params, fetch_many=False)
 
 
 def fetch_all(sql: str, params: Tuple[Any, ...] = ()) -> List[Dict[str, Any]]:
     """Execute a parameterized SELECT query and return all rows as dicts."""
-    conn = get_connection()
-    try:
-        cur = conn.cursor(dictionary=True)
-        cur.execute(sql, params)
-        return cur.fetchall()
-    finally:
-        cur.close()
-        conn.close()
+    return _run_select(sql, params, fetch_many=True)
 
 
 def execute_write(sql: str, params: Tuple[Any, ...] = ()) -> Tuple[int, int]:
     """Execute an INSERT/UPDATE/DELETE query and return (rowcount, lastrowid)."""
-    conn = get_connection()
-    try:
-        cur = conn.cursor()
-        cur.execute(sql, params)
-        conn.commit()
-        invalidate_read_cache()
-        return cur.rowcount, cur.lastrowid
-    finally:
-        cur.close()
-        conn.close()
+    t0 = time.perf_counter()
+    for attempt in range(2):
+        conn = get_connection()
+        cur = None
+        try:
+            cur = conn.cursor()
+            cur.execute(sql, params)
+            conn.commit()
+            invalidate_read_cache()
+            _record_db_timing((time.perf_counter() - t0) * 1000.0)
+            return cur.rowcount, cur.lastrowid
+        except (mysql_errors.OperationalError, mysql_errors.InterfaceError) as exc:
+            if attempt == 0:
+                logger.warning("Transient MySQL write error, retrying once: %s", type(exc).__name__)
+                try:
+                    conn.reconnect(attempts=1, delay=0)
+                except Exception:
+                    pass
+                continue
+            raise
+        finally:
+            if cur is not None:
+                cur.close()
+            conn.close()
 
 
 def check_db_connection() -> bool:
@@ -430,10 +501,18 @@ def get_explorer_analytics(
     tariff: str = "all",
     acorn: str = "all",
 ) -> Dict[str, Any]:
-    """Serve filtered hourly, daily, monthly, weekday/weekend, and 7x24 heatmap slices."""
+    """Serve filtered hourly, daily, monthly, weekday/weekend, and 7x24 heatmap slices (2 consolidated queries)."""
     where_sql, params = _build_explorer_where(start_date, end_date, tariff, acorn)
-    tot_row = fetch_one(f"SELECT COALESCE(SUM(row_count), 0) AS cnt FROM explorer_daily_hourly_agg {where_sql}", params)
-    rows_matched = int(tot_row["cnt"]) if tot_row else 0
+    cube_rows = fetch_all(
+        f"""
+        SELECT dayofweek, hour, is_weekend, is_peak,
+               SUM(sum_kwh) AS sum_kwh, SUM(row_count) AS row_count
+        FROM explorer_daily_hourly_agg {where_sql}
+        GROUP BY dayofweek, hour, is_weekend, is_peak
+        """,
+        params,
+    )
+    rows_matched = sum(int(r["row_count"]) for r in cube_rows)
     if rows_matched == 0:
         return {
             "rows_matched": 0, "hourly": [], "daily": [], "monthly": [],
@@ -441,62 +520,104 @@ def get_explorer_analytics(
             "insights": ["No historical records match the selected filters."],
         }
 
-    hourly_rows = fetch_all(
-        f"SELECT hour, SUM(sum_kwh)/SUM(row_count) AS mean_kwh FROM explorer_daily_hourly_agg {where_sql} GROUP BY hour ORDER BY hour",
-        params,
-    )
-    hourly = [{"hour": int(r["hour"]), "label": f"{int(r['hour']):02d}:00", "mean_kwh": round(_to_float(r["mean_kwh"]), 4)} for r in hourly_rows]
+    hourly_sum: Dict[int, float] = {}
+    hourly_cnt: Dict[int, int] = {}
+    wd_sum: Dict[int, float] = {}
+    wd_cnt: Dict[int, int] = {}
+    we_sum: Dict[int, float] = {}
+    we_cnt: Dict[int, int] = {}
+    hm_sum: Dict[Tuple[int, int], float] = {}
+    hm_cnt: Dict[Tuple[int, int], int] = {}
+    peak_sum = 0.0
+    peak_cnt = 0
+    off_sum = 0.0
+    off_cnt = 0
 
-    daily_rows = fetch_all(
-        f"SELECT obs_date, SUM(sum_kwh)/SUM(row_count) AS mean_kwh, MAX(max_kwh) AS max_kwh FROM explorer_daily_hourly_agg {where_sql} GROUP BY obs_date ORDER BY obs_date",
-        params,
-    )
-    if len(daily_rows) > 90:
-        daily_rows = daily_rows[:: max(1, len(daily_rows) // 90)]
-    daily = [{"date": _to_iso(r["obs_date"]), "mean_kwh": round(_to_float(r["mean_kwh"]), 4), "max_kwh": round(_to_float(r["max_kwh"]), 4)} for r in daily_rows]
+    for r in cube_rows:
+        dow = int(r["dayofweek"])
+        hr = int(r["hour"])
+        is_we = int(r["is_weekend"])
+        is_pk = int(r["is_peak"])
+        sk = _to_float(r["sum_kwh"])
+        rc = int(r["row_count"])
 
-    monthly_rows = fetch_all(
-        f"SELECT month_label, SUM(sum_kwh)/SUM(row_count) AS mean_kwh, SUM(sum_kwh) AS total_kwh FROM explorer_daily_hourly_agg {where_sql} GROUP BY month_label ORDER BY month_label",
-        params,
-    )
-    monthly = [{"month": str(r["month_label"]), "mean_kwh": round(_to_float(r["mean_kwh"]), 4), "total_kwh": round(_to_float(r["total_kwh"]), 1)} for r in monthly_rows]
+        hourly_sum[hr] = hourly_sum.get(hr, 0.0) + sk
+        hourly_cnt[hr] = hourly_cnt.get(hr, 0) + rc
+        if is_we == 0:
+            wd_sum[hr] = wd_sum.get(hr, 0.0) + sk
+            wd_cnt[hr] = wd_cnt.get(hr, 0) + rc
+        else:
+            we_sum[hr] = we_sum.get(hr, 0.0) + sk
+            we_cnt[hr] = we_cnt.get(hr, 0) + rc
 
-    wd_rows = fetch_all(
-        f"""
-        SELECT hour,
-               SUM(CASE WHEN is_weekend = 0 THEN sum_kwh ELSE 0 END) / NULLIF(SUM(CASE WHEN is_weekend = 0 THEN row_count ELSE 0 END), 0) AS weekday_kwh,
-               SUM(CASE WHEN is_weekend = 1 THEN sum_kwh ELSE 0 END) / NULLIF(SUM(CASE WHEN is_weekend = 1 THEN row_count ELSE 0 END), 0) AS weekend_kwh
-        FROM explorer_daily_hourly_agg {where_sql}
-        GROUP BY hour ORDER BY hour
-        """,
-        params,
-    )
+        hm_key = (dow, hr)
+        hm_sum[hm_key] = hm_sum.get(hm_key, 0.0) + sk
+        hm_cnt[hm_key] = hm_cnt.get(hm_key, 0) + rc
+
+        if is_pk == 1:
+            peak_sum += sk
+            peak_cnt += rc
+        else:
+            off_sum += sk
+            off_cnt += rc
+
+    hourly = [
+        {"hour": hr, "label": f"{hr:02d}:00", "mean_kwh": round(hourly_sum[hr] / hourly_cnt[hr], 4)}
+        for hr in sorted(hourly_cnt)
+    ]
     weekday_vs_weekend = [
-        {"hour": int(r["hour"]), "label": f"{int(r['hour']):02d}:00", "weekday_kwh": round(_to_float(r["weekday_kwh"]), 4), "weekend_kwh": round(_to_float(r["weekend_kwh"]), 4)}
-        for r in wd_rows
+        {
+            "hour": hr,
+            "label": f"{hr:02d}:00",
+            "weekday_kwh": round(wd_sum[hr] / wd_cnt[hr], 4) if wd_cnt.get(hr) else 0.0,
+            "weekend_kwh": round(we_sum[hr] / we_cnt[hr], 4) if we_cnt.get(hr) else 0.0,
+        }
+        for hr in sorted(hourly_cnt)
     ]
-
     day_names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-    hm_rows = fetch_all(
-        f"SELECT dayofweek, hour, SUM(sum_kwh)/SUM(row_count) AS mean_kwh FROM explorer_daily_hourly_agg {where_sql} GROUP BY dayofweek, hour ORDER BY dayofweek, hour",
-        params,
-    )
     heatmap = [
-        {"dayofweek": int(r["dayofweek"]), "day": day_names[int(r["dayofweek"])], "hour": int(r["hour"]), "mean_kwh": round(_to_float(r["mean_kwh"]), 4)}
-        for r in hm_rows
+        {
+            "dayofweek": dow,
+            "day": day_names[dow],
+            "hour": hr,
+            "mean_kwh": round(hm_sum[(dow, hr)] / hm_cnt[(dow, hr)], 4),
+        }
+        for (dow, hr) in sorted(hm_cnt)
     ]
 
-    peak_row = fetch_one(
+    date_rows = fetch_all(
         f"""
-        SELECT
-            SUM(CASE WHEN is_peak = 1 THEN sum_kwh ELSE 0 END) / NULLIF(SUM(CASE WHEN is_peak = 1 THEN row_count ELSE 0 END), 0) AS peak_mean,
-            SUM(CASE WHEN is_peak = 0 THEN sum_kwh ELSE 0 END) / NULLIF(SUM(CASE WHEN is_peak = 0 THEN row_count ELSE 0 END), 0) AS off_mean
+        SELECT obs_date, month_label,
+               SUM(sum_kwh) AS sum_kwh, SUM(row_count) AS row_count, MAX(max_kwh) AS max_kwh
         FROM explorer_daily_hourly_agg {where_sql}
+        GROUP BY obs_date, month_label
+        ORDER BY obs_date
         """,
         params,
     )
-    peak_mean = _to_float(peak_row["peak_mean"]) if peak_row else 0.0
-    off_mean = _to_float(peak_row["off_mean"]) if peak_row else 0.0
+    month_sum: Dict[str, float] = {}
+    month_cnt: Dict[str, int] = {}
+    for r in date_rows:
+        m = str(r["month_label"])
+        month_sum[m] = month_sum.get(m, 0.0) + _to_float(r["sum_kwh"])
+        month_cnt[m] = month_cnt.get(m, 0) + int(r["row_count"])
+
+    monthly = [
+        {"month": m, "mean_kwh": round(month_sum[m] / month_cnt[m], 4), "total_kwh": round(month_sum[m], 1)}
+        for m in sorted(month_cnt)
+    ]
+    sampled_dates = date_rows[:: max(1, len(date_rows) // 90)] if len(date_rows) > 90 else date_rows
+    daily = [
+        {
+            "date": _to_iso(r["obs_date"]),
+            "mean_kwh": round(_to_float(r["sum_kwh"]) / int(r["row_count"]), 4),
+            "max_kwh": round(_to_float(r["max_kwh"]), 4),
+        }
+        for r in sampled_dates
+    ]
+
+    peak_mean = peak_sum / peak_cnt if peak_cnt > 0 else 0.0
+    off_mean = off_sum / off_cnt if off_cnt > 0 else 0.0
     ratio = round(peak_mean / off_mean, 2) if off_mean > 0 else 1.0
     peak_hr = max(hourly, key=lambda x: x["mean_kwh"])
     low_hr = min(hourly, key=lambda x: x["mean_kwh"])
@@ -577,6 +698,7 @@ def get_peak_load_analytics(elevated_threshold: float = 0.65, critical_threshold
 # ---------------------------------------------------------------------------
 # Households & Portfolio CRUD
 # ---------------------------------------------------------------------------
+@cached_read(ttl_sec=300)
 def get_all_household_ids() -> List[str]:
     """Return sorted list of all household IDs in the reference table."""
     return [str(r["household_id"]) for r in fetch_all("SELECT household_id FROM households ORDER BY household_id")]
@@ -1135,6 +1257,7 @@ def get_portfolio_peak_contributors(portfolio_id: Optional[int] = None, limit: i
     }
 
 
+@cached_read(ttl_sec=300)
 def get_household_demand_profile(household_id: str, portfolio_id: Optional[int] = None) -> Dict[str, Any]:
     """Return a single household's 24-hour diurnal curve compared against the active portfolio mean."""
     rows = fetch_all(
@@ -1215,10 +1338,16 @@ def get_portfolio_insights(portfolio_id: Optional[int] = None) -> Dict[str, Any]
     monitored = len(h_ids)
     coverage_pct = round((monitored / total_avail) * 100, 1)
 
-    peak_row = fetch_one("SELECT SUM(sum_kwh)/SUM(row_count) AS peak_avg FROM explorer_daily_hourly_agg WHERE is_peak = 1")
-    daily_row = fetch_one("SELECT SUM(sum_kwh)/SUM(row_count) AS daily_avg FROM explorer_daily_hourly_agg")
-    per_hh_peak = round(_to_float(peak_row["peak_avg"]) if peak_row else 0.0, 4)
-    per_hh_daily = round(_to_float(daily_row["daily_avg"]) if daily_row else 0.0, 4)
+    agg_row = fetch_one(
+        """
+        SELECT
+            SUM(sum_kwh) / NULLIF(SUM(row_count), 0) AS daily_avg,
+            SUM(CASE WHEN is_peak = 1 THEN sum_kwh ELSE 0 END) / NULLIF(SUM(CASE WHEN is_peak = 1 THEN row_count ELSE 0 END), 0) AS peak_avg
+        FROM explorer_daily_hourly_agg
+        """
+    )
+    per_hh_peak = round(_to_float(agg_row["peak_avg"]) if agg_row else 0.0, 4)
+    per_hh_daily = round(_to_float(agg_row["daily_avg"]) if agg_row else 0.0, 4)
     est_peak = round(per_hh_peak * monitored, 2)
 
     return {
@@ -1236,6 +1365,7 @@ def get_portfolio_insights(portfolio_id: Optional[int] = None) -> Dict[str, Any]
     }
 
 
+@cached_read(ttl_sec=300)
 def generate_capacity_planning_report(portfolio_id: Optional[int] = None) -> Dict[str, Any]:
     """Compile capacity adequacy, top peak contributors, and 5 latest non-deleted scenario runs."""
     adequacy = get_portfolio_capacity_adequacy(portfolio_id)
@@ -1475,6 +1605,7 @@ def purge_soft_deleted(older_than_days: int = 30) -> Dict[str, int]:
     }
 
 
+@cached_read(ttl_sec=120)
 def list_recently_deleted(limit: int = 20) -> Dict[str, Any]:
     """Return recently soft-deleted predictions, clear batches, portfolios, and scenario runs."""
     pred_rows = fetch_all(
@@ -1561,5 +1692,89 @@ def list_recently_deleted(limit: int = 20) -> Dict[str, Any]:
             }
             for r in scen_rows
         ],
+    }
+
+
+@cached_read(ttl_sec=300)
+def get_dashboard_summary(portfolio_id: Optional[int] = None) -> Dict[str, Any]:
+    """
+    Consolidated dashboard summary endpoint payload.
+    Combines overview telemetry, portfolio capacity adequacy (coincident peak),
+    forecast accuracy benchmarks, and latest stored prediction in one cached call.
+    """
+    overview = get_analytics_snapshot("overview")
+    model_insights = get_analytics_snapshot("model_insights")
+    capacity = get_portfolio_capacity_adequacy(portfolio_id)
+    portfolio_insights = get_portfolio_insights(portfolio_id)
+    total_houses = get_total_household_count()
+
+    agg_row = fetch_one(
+        "SELECT COALESCE(SUM(sum_kwh), 0) AS total_kwh, SUM(sum_kwh)/NULLIF(SUM(row_count), 0) AS avg_kwh FROM explorer_daily_hourly_agg"
+    )
+    total_consumption_kwh = round(_to_float(agg_row["total_kwh"]) if agg_row else 0.0, 2)
+    avg_consumption_kwh = round(
+        _to_float(agg_row["avg_kwh"]) if agg_row and agg_row["avg_kwh"] is not None else 0.0, 4
+    )
+
+    latest_pred_row = fetch_one(
+        """
+        SELECT id, predicted_kwh, raw_model_prediction, is_peak_period, model_used, created_at
+        FROM prediction_history
+        WHERE is_deleted = 0
+        ORDER BY id DESC
+        LIMIT 1
+        """
+    )
+    if latest_pred_row:
+        latest_predicted_demand = {
+            "source": "prediction_history",
+            "prediction_id": int(latest_pred_row["id"]),
+            "predicted_kwh": round(_to_float(latest_pred_row["predicted_kwh"]), 4),
+            "is_peak_period": bool(latest_pred_row["is_peak_period"]),
+            "model_used": str(latest_pred_row["model_used"]),
+            "created_at": _to_iso(latest_pred_row["created_at"]),
+        }
+    elif overview and overview.get("kpis"):
+        kpis = overview["kpis"]
+        latest_predicted_demand = {
+            "source": "overview_snapshot",
+            "prediction_id": None,
+            "predicted_kwh": round(_to_float(kpis.get("next_hour_forecast_kwh")), 4),
+            "is_peak_period": False,
+            "model_used": "LightGBM",
+            "created_at": str(kpis.get("next_hour_timestamp") or ""),
+        }
+    else:
+        latest_predicted_demand = None
+
+    test_bench = (model_insights or {}).get("test_benchmark") or []
+    calibrated = next(
+        (r for r in test_bench if "calibrated" in str(r.get("model", "")).lower() or "hour calibration" in str(r.get("model", "")).lower()),
+        None,
+    )
+    naive = next((r for r in test_bench if "last week" in str(r.get("model", "")).lower()), None)
+    peak_wape = round(_to_float(calibrated["peak_wape"], 5.74), 2) if calibrated and calibrated.get("peak_wape") is not None else 5.74
+    naive_wape = round(_to_float(naive["peak_wape"], 6.26), 2) if naive and naive.get("peak_wape") is not None else 6.26
+    accuracy_pct = round(100.0 - peak_wape, 2)
+
+    return {
+        "total_houses": total_houses,
+        "monitored_households": capacity.get("monitored_households", 0),
+        "total_electricity_consumption_kwh": total_consumption_kwh,
+        "average_consumption_kwh": avg_consumption_kwh,
+        "community_peak_demand_kw": capacity.get("coincident_peak_kw", 0.0),
+        "allocated_capacity_kw": capacity.get("allocated_capacity_kw", 0.0),
+        "headroom_kw": capacity.get("headroom_kw", 0.0),
+        "utilization_pct": capacity.get("utilization_pct", 0.0),
+        "capacity_status": capacity.get("status", "OK"),
+        "latest_predicted_demand": latest_predicted_demand,
+        "forecast_accuracy": {
+            "peak_wape": peak_wape,
+            "naive_wape": naive_wape,
+            "accuracy_pct": accuracy_pct,
+        },
+        "capacity": capacity,
+        "portfolio_insights": portfolio_insights,
+        "overview": overview,
     }
 

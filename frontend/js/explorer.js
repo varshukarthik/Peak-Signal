@@ -54,11 +54,20 @@ async function initExplorerPage() {
     ]);
     explorerState.data = expData;
     explorerState.portfolioHouseholds = port.household_ids || [];
-    if (!explorerState.selectedHousehold && explorerState.portfolioHouseholds.length) {
+    const needsProfile = !explorerState.selectedHousehold && explorerState.portfolioHouseholds.length;
+    if (needsProfile) {
       explorerState.selectedHousehold = explorerState.portfolioHouseholds[0];
-      explorerState.hhProfile = await getHouseholdDemandProfile(explorerState.selectedHousehold).catch(() => null);
     }
     renderExplorerPage();
+    if (typeof markPageRender === "function") markPageRender("explorer:data");
+    if (needsProfile) {
+      getHouseholdDemandProfile(explorerState.selectedHousehold)
+        .then((profile) => {
+          explorerState.hhProfile = profile;
+          if (profile) renderExplorerPage();
+        })
+        .catch(() => null);
+    }
   } catch (err) {
     showError(root, err, initExplorerPage);
   }

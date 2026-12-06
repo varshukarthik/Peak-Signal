@@ -377,6 +377,11 @@ function getBaseChartOptions({
   return {
     responsive: true,
     maintainAspectRatio: false,
+    animation: false,
+    animations: false,
+    transitions: {
+      active: { animation: { duration: 0 } },
+    },
     layout: {
       padding: { top: topPad, right: rightPad, left: 4, bottom: 4 },
     },

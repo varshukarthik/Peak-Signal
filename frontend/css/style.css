@@ -793,6 +793,25 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.1); }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* Progressive Skeleton Loaders */
+@keyframes ps-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.skeleton-block {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--tint) 25%, var(--border-subtle) 50%, var(--tint) 75%);
+  background-size: 200% 100%;
+  animation: ps-shimmer 1.4s ease-in-out infinite;
+}
+.skeleton-line { height: 14px; width: 100%; margin-bottom: 10px; }
+.skeleton-line.short { width: 45%; }
+.skeleton-line.med { width: 70%; }
+.skeleton-val { height: 24px; width: 90px; margin-bottom: 6px; }
+.skeleton-chart { height: 220px; width: 100%; border-radius: 10px; }
+.skeleton-gauge { height: 112px; width: 190px; margin: 0 auto 14px; border-radius: 95px 95px 0 0; }
+
 /* Alerts & Banners */
 .alert-banner {
   display: flex;

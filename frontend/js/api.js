@@ -54,10 +54,39 @@ function buildApiUrl(path, params) {
 }
 
 const _inFlightGets = new Map();
+const _memoryGetCache = new Map();
 const _API_CACHE_PREFIX = "ps_api_cache:";
 const _API_CACHE_TTL_MS = 60000;
 
+window.__PEAKSIGNAL_PERF__ = window.__PEAKSIGNAL_PERF__ || {
+  requests: [],
+  pageRenders: {},
+};
+
+function recordApiPerf(path, durationMs, source, serverMs = null) {
+  try {
+    window.__PEAKSIGNAL_PERF__.requests.push({
+      path,
+      durationMs: Math.round(durationMs * 10) / 10,
+      source,
+      serverMs: serverMs !== null ? Number(serverMs) : null,
+      ts: Date.now(),
+    });
+    if (window.__PEAKSIGNAL_PERF__.requests.length > 100) {
+      window.__PEAKSIGNAL_PERF__.requests.shift();
+    }
+  } catch (_) {}
+}
+
+function markPageRender(pageName) {
+  try {
+    const ms = Math.round(performance.now() * 10) / 10;
+    window.__PEAKSIGNAL_PERF__.pageRenders[pageName] = ms;
+  } catch (_) {}
+}
+
 function _clearApiGetCache() {
+  _memoryGetCache.clear();
   try {
     for (let i = sessionStorage.length - 1; i >= 0; i--) {
       const k = sessionStorage.key(i);
@@ -67,19 +96,27 @@ function _clearApiGetCache() {
 }
 
 function _readApiGetCache(cacheKey) {
+  const mem = _memoryGetCache.get(cacheKey);
+  if (mem && Date.now() < mem.expiresAt) return mem.data;
+  if (mem) _memoryGetCache.delete(cacheKey);
   try {
     const raw = sessionStorage.getItem(cacheKey);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (Date.now() < parsed.expiresAt) return parsed.data;
+    if (Date.now() < parsed.expiresAt) {
+      _memoryGetCache.set(cacheKey, parsed);
+      return parsed.data;
+    }
     sessionStorage.removeItem(cacheKey);
   } catch (_) {}
   return null;
 }
 
 function _writeApiGetCache(cacheKey, data) {
+  const entry = { expiresAt: Date.now() + _API_CACHE_TTL_MS, data };
+  _memoryGetCache.set(cacheKey, entry);
   try {
-    sessionStorage.setItem(cacheKey, JSON.stringify({ expiresAt: Date.now() + _API_CACHE_TTL_MS, data }));
+    sessionStorage.setItem(cacheKey, JSON.stringify(entry));
   } catch (_) {}
 }
 
@@ -96,11 +133,15 @@ async function apiRequest(path, options = {}) {
   } else if (!noCache) {
     const cacheKey = `${_API_CACHE_PREFIX}${fullUrl}`;
     const cached = _readApiGetCache(cacheKey);
-    if (cached !== null) return cached;
+    if (cached !== null) {
+      recordApiPerf(path, 0, "cache");
+      return cached;
+    }
     if (_inFlightGets.has(cacheKey)) return _inFlightGets.get(cacheKey);
   }
 
   const execFetch = async () => {
+    const t0 = performance.now();
     const controller = new AbortController();
     const timerId = setTimeout(() => controller.abort(), timeoutMs);
     const actor = getActiveActor();
@@ -120,6 +161,8 @@ async function apiRequest(path, options = {}) {
       });
       const text = await response.text();
       const data = text ? JSON.parse(text) : null;
+      const serverMs = response.headers.get("X-Process-Time-Ms");
+      recordApiPerf(path, performance.now() - t0, "network", serverMs);
 
       if (!response.ok) {
         let detail = `API error (${response.status}): ${response.statusText}`;
@@ -184,6 +227,12 @@ async function getSamplePresets() {
 }
 
 /* ---------------- Historical Analytics ---------------- */
+async function getDashboardSummary(portfolioId = null) {
+  return apiRequest("/api/dashboard/summary", {
+    params: portfolioId ? { portfolio_id: portfolioId } : null,
+  });
+}
+
 async function getOverviewAnalytics() {
   return apiRequest("/analytics/overview");
 }
