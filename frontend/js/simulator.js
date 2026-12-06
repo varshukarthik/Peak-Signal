@@ -126,7 +126,7 @@ const simState = {
   humidity: 0.75,
   isWeekend: 0,
   isHoliday: 0,
-  festivalName: "Diwali",
+  festivalName: "Christmas",
   festivalAdj: 15,
   altCapacityKw: 60,
   reductionPct: 10,
@@ -285,8 +285,8 @@ function compute24hPeakCaption(baseVals, scenVals, scenName = "Scenario", extraN
     const dirWord = Math.abs(ukDiff) < 0.05
       ? "stays about the same"
       : ukDiff > 0
-      ? `is ${Math.abs(ukDiff).toFixed(1)} kW higher`
-      : `is ${Math.abs(ukDiff).toFixed(1)} kW lower`;
+        ? `is ${Math.abs(ukDiff).toFixed(1)} kW higher`
+        : `is ${Math.abs(ukDiff).toFixed(1)} kW lower`;
     const main = `Busiest hour in ${scenName} is ${peakHourWord} (${scenPeakVal.toFixed(1)} kW across ${hhCount} homes). Busy evening use (5–7 pm) ${dirWord} than normal.`;
     return extraNote ? `${main} ${extraNote}` : main;
   }
@@ -393,11 +393,11 @@ function renderSimulatorPage() {
       ${buildRecentlyDeletedScenariosHtml()}
       ${buildPageHelpDetailsHtml("simulator.html")}
       ${createProvenanceFooterHtml({
-        dataset: "UKPN / UCI London Smart Meter Trial (180 households, 1,576,800 hourly readings)",
-        windowText: "Train Jan–Oct 2013; held-out test Nov–Dec 2013",
-        modelText: "Calibrated LightGBM (lags >= 24h) + planner scenario overrides",
-        calibrationText: "October hourly residual bias adjustment",
-      })}
+    dataset: "UKPN / UCI London Smart Meter Trial (180 households, 1,576,800 hourly readings)",
+    windowText: "Train Jan–Oct 2013; held-out test Nov–Dec 2013",
+    modelText: "Calibrated LightGBM (lags >= 24h) + planner scenario overrides",
+    calibrationText: "October hourly residual bias adjustment",
+  })}
     </div>
   `;
   bindSimulatorEvents();
@@ -573,15 +573,15 @@ function buildScenarioResultHtml(r) {
 
   const chartAreaHtml = simState.scenShowAsTable
     ? render24hComparisonTableHtml({
-        caption: `24-hour group baseline versus ${r.scenario_name || presetMeta.simpleLabel} demand (kW)`,
-        baseLabel: baseLegendLabel,
-        scenLabel: scenLegendLabel,
-        baseSeries: baseSeriesKw,
-        scenSeries: scenSeriesKw,
-        labels: chartLabels,
-        unit: "kW",
-        decimals: 2,
-      })
+      caption: `24-hour group baseline versus ${r.scenario_name || presetMeta.simpleLabel} demand (kW)`,
+      baseLabel: baseLegendLabel,
+      scenLabel: scenLegendLabel,
+      baseSeries: baseSeriesKw,
+      scenSeries: scenSeriesKw,
+      labels: chartLabels,
+      unit: "kW",
+      decimals: 2,
+    })
     : `<div class="chart-box chart-box-md"><canvas id="scen-result-chart" role="img" aria-label="24-hour group baseline versus what-if electricity demand in kW"></canvas></div>${legendHtml}`;
 
   return `
@@ -689,13 +689,13 @@ function buildSlidersCard() {
     bodyHtml: `
       <div class="page-stack" style="gap:14px;">
         ${createFormGroupHtml({
-          title: simple ? "Weather & yesterday's per-home use" : "Weather & prior-day per-home load",
-          bodyHtml: `<div class="page-stack" style="gap:12px;">${tempField}${lagField}</div>`,
-        })}
+      title: simple ? "Weather & yesterday's per-home use" : "Weather & prior-day per-home load",
+      bodyHtml: `<div class="page-stack" style="gap:12px;">${tempField}${lagField}</div>`,
+    })}
         ${createFormGroupHtml({
-          title: "Tariff & price band",
-          bodyHtml: `<div class="grid-2" style="gap:12px;">${touSelect}${bandSelect}</div>`,
-        })}
+      title: "Tariff & price band",
+      bodyHtml: `<div class="grid-2" style="gap:12px;">${touSelect}${bandSelect}</div>`,
+    })}
         <button type="button" id="run-slider-sim-btn" class="btn btn-tint" style="width:100%;">${simple ? "Update custom 24-hour test" : "Run ML counterfactual comparison"}</button>
       </div>`,
   });
@@ -741,15 +741,15 @@ function buildSliderOutcomeCard() {
 
   const sliderVisualHtml = simState.sliderShowAsTable
     ? render24hComparisonTableHtml({
-        caption: `24-hour group normal versus custom counterfactual demand (${hh} homes, kW)`,
-        baseLabel: baseLegendLabel,
-        scenLabel: modLegendLabel,
-        baseSeries: origSeriesKw,
-        scenSeries: modSeriesKw,
-        labels: HOURS_24_LABELS,
-        unit: "kW",
-        decimals: 2,
-      })
+      caption: `24-hour group normal versus custom counterfactual demand (${hh} homes, kW)`,
+      baseLabel: baseLegendLabel,
+      scenLabel: modLegendLabel,
+      baseSeries: origSeriesKw,
+      scenSeries: modSeriesKw,
+      labels: HOURS_24_LABELS,
+      unit: "kW",
+      decimals: 2,
+    })
     : `<div class="chart-box chart-box-md"><canvas id="sim-slider-chart" role="img" aria-label="24-hour group normal versus custom counterfactual demand in kW"></canvas></div>${legendHtml}`;
 
   return createCardHtml({
@@ -888,22 +888,22 @@ function buildScenarioHistoryCard() {
          </table>
        </div>`
     : createEmptyStateHtml({
-        title: simple ? "No saved plans yet" : "No saved scenario runs yet",
-        message: simple
-          ? "Pick a situation above and press \"Save this plan\" to keep it here for later."
-          : "Select a preset above and choose \"Run and save to audit log\" to store a scenario simulation.",
-      });
+      title: simple ? "No saved plans yet" : "No saved scenario runs yet",
+      message: simple
+        ? "Pick a situation above and press \"Save this plan\" to keep it here for later."
+        : "Select a preset above and choose \"Run and save to audit log\" to store a scenario simulation.",
+    });
 
   const maxPage = Math.max(0, Math.ceil(simState.historyTotal / 10) - 1);
   return `
     <div id="scen-audit-log">
       ${createCardHtml({
-        title: simple ? `Saved plans (${simState.historyTotal})` : `Scenario simulation audit log (${simState.historyTotal})`,
-        subtitle: simple
-          ? "Plans you saved, showing the power limit tested and whether your group stayed under it"
-          : "Persisted scenario runs with tested capacity limit, scope, baseline comparison, and status (<80% OK / 80-100% Getting close / >100% Over limit)",
-        icon: "history",
-        bodyHtml: `
+    title: simple ? `Saved plans (${simState.historyTotal})` : `Scenario simulation audit log (${simState.historyTotal})`,
+    subtitle: simple
+      ? "Plans you saved, showing the power limit tested and whether your group stayed under it"
+      : "Persisted scenario runs with tested capacity limit, scope, baseline comparison, and status (<80% OK / 80-100% Getting close / >100% Over limit)",
+    icon: "history",
+    bodyHtml: `
           <div id="scen-history-list">${historyContent}</div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;">
             <span class="text-muted tabular-nums" style="font-size:13px;">Page ${simState.historyPage + 1} of ${maxPage + 1}</span>
@@ -912,7 +912,7 @@ function buildScenarioHistoryCard() {
               <button type="button" id="scen-next-btn" class="btn btn-secondary btn-sm" ${simState.historyPage >= maxPage ? "disabled" : ""}>Next</button>
             </div>
           </div>`,
-      })}
+  })}
     </div>`;
 }
 
