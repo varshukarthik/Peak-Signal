@@ -122,9 +122,10 @@ def _get_pool() -> pooling.MySQLConnectionPool:
     """Create the MySQL connection pool lazily on first database access."""
     global _POOL
     if _POOL is None:
+        pool_size = max(1, int(os.getenv("MYSQL_POOL_SIZE", "3")))
         pool_kwargs: Dict[str, Any] = {
             "pool_name": "peaksignal_pool",
-            "pool_size": int(os.getenv("MYSQL_POOL_SIZE", "8")),
+            "pool_size": pool_size,
             "pool_reset_session": True,
             "connect_timeout": int(os.getenv("MYSQL_CONNECT_TIMEOUT", "10")),
             "host": os.getenv("MYSQL_HOST", "127.0.0.1"),
@@ -139,7 +140,18 @@ def _get_pool() -> pooling.MySQLConnectionPool:
             pool_kwargs["ssl_verify_cert"] = True
         if os.getenv("MYSQL_SSL_DISABLED", "").strip().lower() in ("1", "true", "yes"):
             pool_kwargs["ssl_disabled"] = True
-        _POOL = pooling.MySQLConnectionPool(**pool_kwargs)
+        try:
+            _POOL = pooling.MySQLConnectionPool(**pool_kwargs)
+        except mysql_errors.OperationalError as exc:
+            if exc.errno == 1040 and pool_size > 1:
+                logger.warning(
+                    "MySQL pool_size=%d hit Too many connections (1040); retrying with pool_size=1",
+                    pool_size,
+                )
+                pool_kwargs["pool_size"] = 1
+                _POOL = pooling.MySQLConnectionPool(**pool_kwargs)
+            else:
+                raise
     return _POOL
 
 
@@ -243,7 +255,8 @@ def check_db_connection() -> bool:
     try:
         row = fetch_one("SELECT 1 AS ok")
         return bool(row and row.get("ok") == 1)
-    except Exception:
+    except Exception as exc:
+        logger.warning("Database health check failed: %s: %s", type(exc).__name__, exc)
         return False
 
 
